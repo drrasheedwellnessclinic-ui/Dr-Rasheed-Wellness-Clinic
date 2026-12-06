@@ -317,7 +317,7 @@ const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
 const VIEWS = {
   doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
-  receptionist: [["reception","Reception"],["patients","Patients"],["followups","Follow-ups"],["tasks","Tasks"]],
+  receptionist: [["reception","Reception"],["patients","Patients"],["tasks","Tasks"]],
   pharmacist:   [["pharmacy","Pharmacy"],["tasks","Tasks"]]
 };
 
@@ -354,6 +354,27 @@ function waNumber(phone){
   else if(d.startsWith("0")) d = COUNTRY_CODE + d.slice(1);
   else if(d.length === 10 && d.startsWith("3")) d = COUNTRY_CODE + d;
   return d.length >= 11 ? d : null;
+}
+// Patient phone numbers are for the doctor only (kept in a doctor-only table once protect-phone-numbers.sql is run)
+const seesPhones = () => S.me?.role === "doctor";
+const showPhone = p => seesPhones() && p?.phone ? esc(p.phone) : "";
+let phoneTable = true;
+async function withPhones(list){
+  list = (list || []).filter(Boolean);
+  if(!seesPhones() || !list.length || !phoneTable) return list;
+  const ids = [...new Set(list.map(p => p.id))], map = new Map();
+  for(let i = 0; i < ids.length; i += 200){
+    const {data, error} = await sb.from("patient_contacts").select("patient_id, phone").in("patient_id", ids.slice(i, i + 200));
+    if(error){ phoneTable = false; return list; }   // not set up yet: numbers are still on the patient row
+    data.forEach(r => map.set(r.patient_id, r.phone));
+  }
+  list.forEach(p => { if(map.has(p.id)) p.phone = map.get(p.id); });
+  return list;
+}
+// Search by name, phone or MR number on the server, so phone numbers never reach reception's screen
+async function searchIds(q){
+  const {data, error} = await sb.rpc("search_patient_ids", {q});
+  return error ? null : data.map(r => typeof r === "string" ? r : r.search_patient_ids ?? r.id);
 }
 const waLink = (phone, text) => { const n = waNumber(phone); return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null; };
 const fmtDate = d => d ? new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}) : "";
@@ -665,12 +686,15 @@ async function searchPatients(raw){
   const box = $("results"); if(!box) return;
   const f = searchFilter(raw);
   if(!f){ box.innerHTML = ""; return; }
-  const q = sb.from("patients").select("*").limit(20).or(f);
+  const ids = await searchIds(raw.trim());
+  let q = sb.from("patients").select("*").limit(20);
+  q = ids ? q.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]) : q.or(f);
   const {data, error} = await q.order("full_name");
+  await withPhones(data || []);
   if(error){ fail(error, "Search failed"); return; }
   box.innerHTML = data.length ? data.map(p => {
     const inQ = S.list.some(v => v.patient_id === p.id && v.status !== "done");
-    return `<li><span><b>${esc(p.full_name)}</b> <span class="muted">${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}, ${esc(p.phone ?? "")}</span></span>
+    return `<li><span><b>${esc(p.full_name)}</b> <span class="muted">${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? ", " + showPhone(p) : ""}</span></span>
       ${inQ ? `<span class="chip s-waiting">In queue</span>` : `<button class="btn small" data-add="${p.id}">Add to queue</button>`}</li>`;
   }).join("") : `<li class="muted">No match. Register them below.</li>`;
 }
@@ -833,11 +857,12 @@ async function showCheckin(raw){
   const {data: p, error} = await sb.from("patients").select("*").eq("mr_number", n).maybeSingle();
   if(error){ fail(error, "Couldn’t look up patient"); return; }
   if(!p){ toast(`No patient with MR number ${mr(n)}.`, true); return; }
+  await withPhones([p]);
   const {data: vs} = await sb.from("visits").select("id, token, status").eq("patient_id", p.id).eq("visit_date", today());
   const v = (vs || []).sort((a, b) => b.token - a.token)[0];
   const canQueue = ["doctor", "receptionist"].includes(S.me.role) && (!v || v.status === "done");
   const {el, close} = showModal(`<div class="patient-head" style="margin-bottom:.8rem"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div>
-      <span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${p.phone ? ", " + esc(p.phone) : ""}</span></div>
+      <span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? ", " + showPhone(p) : ""}</span></div>
     <p class="checkin ${v ? "yes" : "no"}">${v ? `Checked in today: token ${v.token}, ${STATUS[v.status].toLowerCase()}` : "Not checked in today"}</p>
     <div class="actions">
       ${canQueue ? `<button class="btn" id="ciQueue">Add to today’s queue</button>` : ""}
@@ -969,6 +994,7 @@ async function openVisit(id){
     .select("id, visit_date, diagnosis, prescription_items(medicine, frequency, days)")
     .eq("patient_id", v.patient_id).neq("id", id).neq("diagnosis", "")
     .order("visit_date", {ascending:false}).limit(10);
+  await withPhones([v.patients]);
   S.visit = v; S.history = hist || [];
   S.draft = (items || []).map(m => ({medicine:m.medicine, frequency:m.frequency, days:m.days, instructions:m.instructions, dispense_status:m.dispense_status}));
   drawConsult();
@@ -976,7 +1002,7 @@ async function openVisit(id){
 function drawConsult(){
   const v = S.visit, p = v.patients, locked = v.status !== "waiting", dis = locked ? "disabled" : "";
   $("right").innerHTML = `<div class="panel">
-    <div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}, ${esc(p.phone ?? "")} · token ${v.token}</span><button class="btn ghost small" id="fullRec">Full record</button></div>
+    <div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? ", " + showPhone(p) : ""} · token ${v.token}</span><button class="btn ghost small" id="fullRec">Full record</button></div>
     ${S.history.length ? `<h3>Past visits</h3><ul class="history">${S.history.map(h => `<li><b>${fmtDate(h.visit_date)}</b>: ${esc(h.diagnosis)}<br><span class="muted">${(h.prescription_items||[]).map(m => esc(m.medicine) + " " + esc(m.frequency) + (m.days ? " × " + esc(m.days) + "d" : "")).join(", ") || "No medicines"}</span></li>`).join("")}</ul>` : `<p class="muted">First visit to the clinic.</p>`}
     <h3>Vitals ${hasVitals(v) && !locked ? `<span class="muted" style="font-weight:400;font-size:.85rem">recorded at reception; correct them if needed</span>` : ""}</h3>
     ${vitalsForm(v, dis)}
@@ -1200,9 +1226,11 @@ async function renderPatients(){
 async function loadPatientList(reset){
   if(reset){ pPage = 0; S.patients = []; }
   let q = sb.from("patients").select("*, visits(visit_date)", {count:"exact"});
-  const f = searchFilter(pQuery); if(f) q = q.or(f);
+  const f = searchFilter(pQuery);
+  if(f){ const ids = await searchIds(pQuery.trim()); q = ids ? q.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]) : q.or(f); }
   const {data, error, count} = await q.order("mr_number", {ascending:false}).range(pPage * PAGE, pPage * PAGE + PAGE - 1);
   if(error){ fail(error, "Couldn’t load patients"); return; }
+  await withPhones(data);
   S.patients = S.patients.concat(data); pPage++;
   drawPatientList(count ?? S.patients.length);
 }
@@ -1225,7 +1253,7 @@ function drawPatientList(count){
   S.pCount = count;
   drawPatientTools();
   if(pSelect){
-    list.innerHTML = S.patients.length ? S.patients.map(p => `<li><label class="qitem pitem pick-row"><span class="qname"><input type="checkbox" data-chk="${p.id}" ${pChecked.has(p.id) ? "checked" : ""}> ${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${p.phone ? " · " + esc(p.phone) : ""}</span></span>
+    list.innerHTML = S.patients.length ? S.patients.map(p => `<li><label class="qitem pitem pick-row"><span class="qname"><input type="checkbox" data-chk="${p.id}" ${pChecked.has(p.id) ? "checked" : ""}> ${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? " · " + showPhone(p) : ""}</span></span>
       <span class="when">${(p.visits || []).length} visit${(p.visits || []).length === 1 ? "" : "s"}</span></label></li>`).join("") : `<div class="empty">No patients to select.</div>`;
     const countLine = () => { $("pcount").textContent = count ? `${count} patient${count === 1 ? "" : "s"} ${pQuery.trim() ? "found" : "registered"} · ${pChecked.size} selected` : ""; };
     list.querySelectorAll("[data-chk]").forEach(c => c.onchange = () => { c.checked ? pChecked.add(c.dataset.chk) : pChecked.delete(c.dataset.chk); drawPatientTools(); countLine(); });
@@ -1238,7 +1266,7 @@ function drawPatientList(count){
   list.innerHTML = S.patients.length ? S.patients.map(p => {
     const dates = (p.visits || []).map(v => v.visit_date).sort(), last = dates[dates.length - 1];
     return `<li><button class="qitem pitem" data-pid="${p.id}" aria-current="${S.patientId === p.id}">
-      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${p.phone ? " · " + esc(p.phone) : ""}</span></span>
+      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? " · " + showPhone(p) : ""}</span></span>
       <span class="when">${dates.length} visit${dates.length === 1 ? "" : "s"}${last ? "<br>" + fmtDate(last) : ""}</span></button></li>`;
   }).join("") : `<div class="empty">${pQuery.trim() ? "No patient matches that search." : "No patients registered yet. Reception registers them."}</div>`;
   list.querySelectorAll("[data-pid]").forEach(b => b.onclick = () => { openPatient(b.dataset.pid); if(matchMedia("(max-width:820px)").matches) $("right").scrollIntoView(); });
@@ -1279,6 +1307,7 @@ async function openPatient(id){
     sb.from("visits").select("*, prescription_items(*)").eq("patient_id", id).order("visit_date", {ascending:false}).order("token", {ascending:false})
   ]);
   if(error || e2){ fail(error || e2, "Couldn’t open record"); return; }
+  await withPhones([p]);
   visits.forEach(v => { v.patients = p; v.prescription_items.sort((a, b) => a.position - b.position); });
   S.record = {p, visits};
   drawRecord(false);
@@ -1288,19 +1317,20 @@ function drawRecord(editing){
   const inQueue = visits.some(v => v.visit_date === today() && v.status !== "done");
   const head = editing ? `<div class="grid g2">
       <div><label for="e-name">Full name</label><input id="e-name" value="${esc(p.full_name)}"></div>
-      <div><label for="e-phone">Phone</label><input id="e-phone" inputmode="tel" value="${esc(p.phone ?? "")}"></div>
+      <div><label for="e-phone">Phone</label>${isDoc ? `<input id="e-phone" inputmode="tel" value="${esc(p.phone ?? "")}">`
+        : `<input id="e-phone" inputmode="tel" value="" placeholder="Hidden. Type a new number only to replace it" autocomplete="off">`}</div>
       <div><label for="e-age">Age</label><input id="e-age" inputmode="numeric" value="${esc(p.age ?? "")}"></div>
       <div><label for="e-sex">Sex</label><select id="e-sex">${["F","M","Other"].map(x => `<option value="${x}" ${p.sex === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
     </div>
     <div class="actions"><button class="btn" id="saveP">Save details</button><button class="btn ghost" id="cancelP">Cancel</button></div>`
   : `<div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div>
-      <span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${p.phone ? ", " + esc(p.phone) : ""}${p.created_at ? " · registered " + fmtDate(String(p.created_at).slice(0, 10)) : ""}</span></div>
+      <span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? ", " + showPhone(p) : ""}${p.created_at ? " · registered " + fmtDate(String(p.created_at).slice(0, 10)) : ""}</span></div>
     <div class="actions" style="margin-top:.25rem">
       ${inQueue ? `<span class="chip s-waiting">In today’s queue</span>` : `<button class="btn" id="queueP">Add to today’s queue</button>`}
       <button class="btn ghost" id="editP">Edit details</button>
       ${window.ClinicQR ? `<button class="btn ghost" id="cardP">Print patient card</button>` : ""}
       ${isDoc ? `<button class="btn danger" id="delP">Delete patient</button>` : ""}
-      ${waLink(p.phone, "") ? `<a class="btn wa" href="${esc(waLink(p.phone, `Assalam-o-Alaikum ${p.full_name}, this is ${S.clinic.clinic_name}. `))}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+      ${isDoc && waLink(p.phone, "") ? `<a class="btn wa" href="${esc(waLink(p.phone, `Assalam-o-Alaikum ${p.full_name}, this is ${S.clinic.clinic_name}. `))}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
       ${isDoc && visits.some(v => v.diagnosis) ? `<button class="btn ghost" id="printRec">Print or save record</button>` : ""}
     </div>`;
   const label = {pending:"", given:"", out:" (out of stock)"};
@@ -1326,7 +1356,11 @@ function drawRecord(editing){
       const name = val("e-name"); if(!name){ toast("Name can’t be empty", true); return; }
       const ageTxt = val("e-age"), age = ageTxt === "" ? null : parseInt(ageTxt, 10);
       if(ageTxt !== "" && (isNaN(age) || age < 0 || age > 130)){ toast("Age must be a number between 0 and 130", true); return; }
-      const {data, error} = await sb.from("patients").update({full_name:name, phone:val("e-phone") || null, age, sex:$("e-sex").value}).eq("id", p.id).select().single();
+      const upd = {full_name:name, age, sex:$("e-sex").value};
+      if(isDoc) upd.phone = val("e-phone");            // the doctor sees and can clear the number
+      else if(val("e-phone")) upd.phone = val("e-phone"); // reception can only replace it, never read it
+      const {data, error} = await sb.from("patients").update(upd).eq("id", p.id).select().single();
+      if(!error){ data.phone = isDoc ? val("e-phone") : null; }
       if(error){ fail(error, "Couldn’t save details"); return; }
       S.record.p = data; S.record.visits.forEach(v => v.patients = data);
       const inList = S.patients.find(x => x.id === p.id); if(inList) Object.assign(inList, data);
@@ -1373,6 +1407,7 @@ async function loadFollowups(){
   data.filter(v => !(v.patients.visits || []).some(x => x.visit_date > v.visit_date))
       .forEach(v => { if(!latest[v.patient_id] || v.visit_date > latest[v.patient_id].visit_date) latest[v.patient_id] = v; });
   S.fu = Object.values(latest).sort((a, b) => a.follow_up.localeCompare(b.follow_up));
+  await withPhones(S.fu.map(v => v.patients));
   S.fuContacts = {};
   if(S.fu.length){
     const {data: c, error: ce} = await sb.from("follow_up_contacts").select("visit_id, contacted_at, profiles(full_name)")
@@ -1452,7 +1487,7 @@ async function refreshHome(){
   const vs = visitsRes.data || [];
   const n = st => vs.filter(v => v.status === st).length;
   let fuToday = 0, fuOver = 0, fuDone = 0;
-  if(role !== "pharmacist"){
+  if(isDoc){
     await loadFollowups();
     fuToday = S.fu.filter(v => v.follow_up === t).length;
     fuOver = S.fu.filter(v => v.follow_up < t).length;
@@ -1466,7 +1501,8 @@ async function refreshHome(){
     : [stat(n("waiting"), "Waiting to be seen", isDoc ? "doctor" : "reception", n("waiting") ? "hot" : ""),
        stat(n("pharmacy"), "At pharmacy", isDoc ? "pharmacy" : "reception"),
        stat(n("done"), "Completed today", isDoc ? "doctor" : "reception"),
-       stat(fuToday, `Follow-ups due today${fuOver ? ` <em>+ ${fuOver} overdue</em>` : ""}`, "followups", fuToday + fuOver ? "hot" : "")];
+       isDoc ? stat(fuToday, `Follow-ups due today${fuOver ? ` <em>+ ${fuOver} overdue</em>` : ""}`, "followups", fuToday + fuOver ? "hot" : "")
+             : stat(myOpen.length, "Open tasks", "tasks", myOpen.length ? "hot" : "")];
   $("hStats").innerHTML = cards.join("");
   $("hStats").querySelectorAll("[data-go]").forEach(b => b.onclick = () => goView(b.dataset.go));
 
@@ -1478,7 +1514,7 @@ async function refreshHome(){
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${a}" aria-label="${label}"><i style="width:${b ? Math.min(100, Math.round(a / b * 100)) : 0}%"></i></div>${extra}</div>`;
     $("hTargets").innerHTML = `<h2>Today’s targets</h2>
       ${bar("Patients seen", seen, target, isDoc ? `<div class="target-edit"><label for="tgt">Daily target</label><input id="tgt" inputmode="numeric" value="${target}"><button class="btn ghost small" id="tgtSave">Save</button></div>` : "")}
-      ${bar("Follow-up reminders sent", fuDone, fuToday + fuOver)}
+      ${isDoc ? bar("Follow-up reminders sent", fuDone, fuToday + fuOver) : ""}
       ${tasksOk ? bar(isDoc ? "Staff tasks done" : "My tasks done", doneToday, dueToday.length) : ""}`;
     if($("tgtSave")) $("tgtSave").onclick = e => busy(e.currentTarget, async () => {
       const v = parseInt(val("tgt"), 10);
@@ -1698,7 +1734,7 @@ function waRecipients(){
 async function renderWhatsApp(){
   $("left").innerHTML = `<h2>WhatsApp</h2><p class="muted">Loading patients…</p>`;
   $("right").innerHTML = "";
-  try{ W.all = await loadAllPatients(); }
+  try{ W.all = await withPhones(await loadAllPatients()); }
   catch(err){ fail(err, "Couldn’t load patients"); return; }
   for(const [id, p] of W.picked){ const fresh = W.all.find(x => x.id === id); if(fresh) W.picked.set(id, fresh); }
   if(!W.body) W.body = WA_TEMPLATES[0][2];

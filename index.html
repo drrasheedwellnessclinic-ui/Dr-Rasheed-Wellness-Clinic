@@ -111,6 +111,12 @@ textarea{min-height:4.5rem;resize:vertical}
 .visit-head{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.35rem}
 .visit-head .btn{margin-left:auto}
 .visit p{margin:.25rem 0}
+a.btn{display:inline-block;text-decoration:none;text-align:center}
+.btn.wa{background:#25d366;border-color:#25d366;color:#0b2e17}
+.fu-filters{display:flex;flex-direction:column;gap:.4rem}
+.fu-filters button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.6rem .75rem;cursor:pointer}
+.fu-filters button[aria-pressed="true"]{border-color:var(--teal);box-shadow:inset 5px 0 0 var(--lime);font-weight:700}
+.fu-filters .n{font-weight:700;min-width:1.8rem;text-align:center;border-radius:999px;padding:0 .45rem}
 
 .login{min-height:100vh;display:grid;place-items:center;padding:1rem}
 .login .panel{width:100%;max-width:380px;padding:1.5rem}
@@ -165,6 +171,7 @@ textarea{min-height:4.5rem;resize:vertical}
 const SUPABASE_URL = "https://igaggkrsdhwczlcejkml.supabase.co";
 const SUPABASE_KEY = "sb_publishable_A6yG_seBWEqHxyd-xRQbYw_JF5cFE-s";
 const CLINIC_TIME_ZONE = "Asia/Karachi";
+const COUNTRY_CODE = "92";  // used to turn 0300… numbers into WhatsApp links
 const MR_PREFIX = "DRW-";   // patient MR numbers look like DRW-00001
 /* ============================================ */
 
@@ -172,8 +179,8 @@ const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed"];
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
 const VIEWS = {
-  doctor:       [["doctor","Consultation"],["patients","Patients"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
-  receptionist: [["reception","Reception"],["patients","Patients"]],
+  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
+  receptionist: [["reception","Reception"],["patients","Patients"],["followups","Follow-ups"]],
   pharmacist:   [["pharmacy","Pharmacy"]]
 };
 
@@ -200,6 +207,18 @@ function searchFilter(raw){
   }
   return `full_name.ilike.*${t}*,phone.ilike.*${t}*`;
 }
+const addDays = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const daysBetween = (a, b) => Math.round((new Date(b + "T00:00:00Z") - new Date(a + "T00:00:00Z")) / 86400000);
+// WhatsApp: 0300 1234567 / +92 300 1234567 / 0092… all become 923001234567
+function waNumber(phone){
+  let d = String(phone || "").replace(/\D/g, "");
+  if(!d) return null;
+  if(d.startsWith("00")) d = d.slice(2);
+  else if(d.startsWith("0")) d = COUNTRY_CODE + d.slice(1);
+  else if(d.length === 10 && d.startsWith("3")) d = COUNTRY_CODE + d;
+  return d.length >= 11 ? d : null;
+}
+const waLink = (phone, text) => { const n = waNumber(phone); return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null; };
 const fmtDate = d => d ? new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}) : "";
 function toast(msg, bad){
   const t=$("toast"); t.textContent=msg; t.classList.toggle("bad",!!bad); t.classList.add("show");
@@ -289,6 +308,7 @@ function renderView(){
   else if(S.view === "doctor") renderDoctor();
   else if(S.view === "pharmacy") renderPharmacy();
   else if(S.view === "patients") renderPatients();
+  else if(S.view === "followups") renderFollowups();
   else renderSettings();
 }
 
@@ -646,6 +666,7 @@ function drawRecord(editing){
     <div class="actions" style="margin-top:.25rem">
       ${inQueue ? `<span class="chip s-waiting">In today’s queue</span>` : `<button class="btn" id="queueP">Add to today’s queue</button>`}
       <button class="btn ghost" id="editP">Edit details</button>
+      ${waLink(p.phone, "") ? `<a class="btn wa" href="${esc(waLink(p.phone, `Assalam-o-Alaikum ${p.full_name}, this is ${S.clinic.clinic_name}. `))}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
       ${isDoc && visits.some(v => v.diagnosis) ? `<button class="btn ghost" id="printRec">Print or save record</button>` : ""}
     </div>`;
   const label = {pending:"", given:"", out:" (out of stock)"};
@@ -687,6 +708,75 @@ function drawRecord(editing){
   });
   if($("printRec")) $("printRec").onclick = () => printRecord(p, visits);
   $("right").querySelectorAll("[data-printv]").forEach(b => b.onclick = () => { const v = visits[+b.dataset.printv]; printVisit(v, v.prescription_items); });
+}
+
+/* ---------- follow-ups and WhatsApp reminders ---------- */
+let fuFilter = null;
+function followUpMessage(p, due){
+  const c = S.clinic, t = today();
+  const when = due === t ? "is due today" : due < t ? `was due on ${fmtDate(due)}` : `is due on ${fmtDate(due)}`;
+  return `Assalam-o-Alaikum ${p.full_name}, this is a reminder from ${c.clinic_name}. Your follow-up visit ${when}. `
+    + `Please visit the clinic${c.phone ? " or call us on " + c.phone : ""} to book a time. MR no: ${mr(p.mr_number)}.`;
+}
+async function renderFollowups(){
+  fuFilter = null;   // open on the most urgent group each time
+  $("left").innerHTML = `<h2>Follow-ups</h2><p class="muted" style="margin-top:0">Patients asked to come back who haven’t visited since.</p><div class="fu-filters" id="fuf"></div>`;
+  $("right").innerHTML = `<p class="muted">Loading…</p>`;
+  await loadFollowups(); drawFollowups();
+}
+async function loadFollowups(){
+  const t = today();
+  const {data, error} = await sb.from("visits")
+    .select("id, patient_id, visit_date, follow_up, diagnosis, patients(id, full_name, mr_number, phone, age, sex, visits(visit_date))")
+    .not("follow_up", "is", null).gte("follow_up", addDays(t, -90)).lte("follow_up", addDays(t, 14))
+    .order("follow_up");
+  if(error){ fail(error, "Couldn’t load follow-ups"); S.fu = []; return; }
+  // Only follow-ups the patient hasn't come back for, and only the latest one per patient
+  const latest = {};
+  data.filter(v => !(v.patients.visits || []).some(x => x.visit_date > v.visit_date))
+      .forEach(v => { if(!latest[v.patient_id] || v.visit_date > latest[v.patient_id].visit_date) latest[v.patient_id] = v; });
+  S.fu = Object.values(latest).sort((a, b) => a.follow_up.localeCompare(b.follow_up));
+  S.fuContacts = {};
+  if(S.fu.length){
+    const {data: c, error: ce} = await sb.from("follow_up_contacts").select("visit_id, contacted_at, profiles(full_name)")
+      .in("visit_id", S.fu.map(v => v.id)).order("contacted_at", {ascending:false});
+    if(!ce) c.forEach(x => { if(!S.fuContacts[x.visit_id]) S.fuContacts[x.visit_id] = x; });
+  }
+}
+function drawFollowups(){
+  const t = today(), isDoc = S.me.role === "doctor";
+  const groups = {
+    overdue:  ["Overdue", S.fu.filter(v => v.follow_up < t), "s-out"],
+    today:    ["Due today", S.fu.filter(v => v.follow_up === t), "s-waiting"],
+    upcoming: ["Next 14 days", S.fu.filter(v => v.follow_up > t), "s-pharmacy"]
+  };
+  if(!fuFilter) fuFilter = ["overdue", "today", "upcoming"].find(k => groups[k][1].length) || "overdue";
+  $("fuf").innerHTML = Object.entries(groups).map(([k, [label, list, cls]]) =>
+    `<button data-f="${k}" aria-pressed="${fuFilter === k}"><span>${label}</span><span class="n chip ${cls}">${list.length}</span></button>`).join("");
+  $("fuf").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { fuFilter = b.dataset.f; drawFollowups(); });
+  const [label, list] = groups[fuFilter];
+  const fmtTime = ts => new Date(ts).toLocaleString("en-GB", {day:"numeric", month:"short", hour:"numeric", minute:"2-digit"});
+  $("right").innerHTML = `<h2>${label}</h2>` + (list.length ? list.map((v, i) => {
+    const p = v.patients, c = S.fuContacts[v.id], link = waLink(p.phone, followUpMessage(p, v.follow_up));
+    const late = daysBetween(v.follow_up, t);
+    const badge = late > 0 ? `<span class="chip s-out">${late} day${late === 1 ? "" : "s"} overdue</span>`
+      : late === 0 ? `<span class="chip s-waiting">Due today</span>` : `<span class="chip s-pharmacy">Due ${fmtDate(v.follow_up)}</span>`;
+    return `<article class="visit">
+      <div class="visit-head"><b>${esc(p.full_name)}</b><span class="mr" style="margin:0">${mr(p.mr_number)}</span>${badge}</div>
+      <p class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")} · ${p.phone ? esc(p.phone) : "No phone number"} · last visit ${fmtDate(v.visit_date)}${isDoc && v.diagnosis ? " · " + esc(v.diagnosis) : ""}</p>
+      ${c ? `<p style="color:var(--green)">Reminder sent ${fmtTime(c.contacted_at)}${c.profiles ? " by " + esc(c.profiles.full_name) : ""}</p>` : ""}
+      <div class="actions" style="margin-top:.5rem">
+        ${link ? `<a class="btn wa" href="${esc(link)}" target="_blank" rel="noopener" data-wa="${v.id}">${c ? "Send again on WhatsApp" : "Send WhatsApp reminder"}</a>`
+               : `<span class="muted">Add a phone number in the patient’s record to send a reminder.</span>`}
+        <button class="btn ghost small" data-rec="${p.id}">Open record</button>
+      </div></article>`;
+  }).join("") : `<div class="empty">${fuFilter === "overdue" ? "No overdue follow-ups." : fuFilter === "today" ? "No follow-ups due today." : "No follow-ups in the next 14 days."}</div>`);
+  $("right").querySelectorAll("[data-rec]").forEach(b => b.onclick = () => goRecord(b.dataset.rec));
+  $("right").querySelectorAll("[data-wa]").forEach(a => a.addEventListener("click", async () => {
+    // WhatsApp opens in a new tab or the app; note the reminder so the team can see it was sent
+    const {data, error} = await sb.from("follow_up_contacts").insert({visit_id: a.dataset.wa}).select("visit_id, contacted_at, profiles(full_name)").single();
+    if(!error){ S.fuContacts[a.dataset.wa] = data; drawFollowups(); }
+  }));
 }
 
 /* ---------- clinic details (doctor) ---------- */

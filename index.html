@@ -43,6 +43,43 @@ header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bott
 .bar{max-width:1320px;margin:0 auto;padding:.7rem 1rem;display:flex;gap:.75rem 1rem;align-items:center;flex-wrap:nowrap}
 .brand{margin-right:auto;display:flex;align-items:center;gap:.9rem;line-height:1.15;flex:none}
 .brand-logo{height:52px;width:auto;display:block}
+.brand-link{display:block;border-radius:8px}
+.brand-link:hover{opacity:.8}
+.home-head h1{font-size:1.7rem;margin:0}
+.home-head p{margin:.2rem 0 1rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem;margin-bottom:1rem}
+.stat{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.9rem 1rem;cursor:pointer;color:var(--ink)}
+.stat b{font-size:2rem;line-height:1}
+.stat span{color:var(--ink-soft);font-size:.92rem}
+.stat em{font-style:normal;color:var(--red)}
+.stat.hot{box-shadow:inset 5px 0 0 var(--lime);border-color:var(--teal)}
+.stat:disabled{cursor:default}
+.home-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
+.home-col{display:flex;flex-direction:column;gap:1rem}
+.home-col .panel + .panel{margin-top:0}
+@media (max-width:900px){.home-grid{grid-template-columns:1fr}}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.5rem}
+.panel-head h2{margin:0}
+.target{margin:.2rem 0 1rem}
+.target-row{display:flex;justify-content:space-between;margin-bottom:.3rem}
+.meter{height:10px;background:var(--paper);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--lime)}
+.target-edit{display:flex;gap:.5rem;align-items:center;margin-top:.5rem}
+.target-edit label{margin:0;white-space:nowrap}
+.target-edit input{width:5rem;padding:.3rem .5rem}
+.news{list-style:none;padding:0;margin:0;display:flex;flex-direction:column}
+.news li{padding:.6rem 0;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:flex-start;gap:.25rem}
+.news li:first-child{border-top:0}
+.news a{color:var(--ink);font-weight:700;text-decoration:none}
+.news a:hover{text-decoration:underline}
+.news .muted{font-size:.85rem}
+.task-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.5rem}
+.task{display:flex;justify-content:space-between;gap:.75rem;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.65rem .75rem}
+.task.is-done .task-title b{text-decoration:line-through;color:var(--ink-soft)}
+.task-details{margin:.25rem 0;font-size:.92rem;white-space:pre-wrap}
+.task-meta{margin-top:.3rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;font-size:.88rem}
+.task-actions{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end}
+.badge{display:inline-block;min-width:1.3rem;padding:0 .35rem;border-radius:999px;background:var(--red);color:#fff;font-size:.75rem;font-weight:700;text-align:center;margin-left:.2rem}
 .brand small{display:block;font-size:.85rem;color:var(--ink-soft);border-left:1px solid var(--line);padding-left:.9rem}
 .tabs{display:flex;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px;min-width:0;overflow-x:auto;scrollbar-width:none}
 .tabs button{border:0;background:none;padding:.35rem .8rem;border-radius:999px;cursor:pointer;color:var(--ink-soft);white-space:nowrap}
@@ -57,6 +94,7 @@ header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bott
 main{max-width:1320px;margin:0 auto;padding:1.25rem 1rem 3rem}
 .layout{display:grid;grid-template-columns:300px 1fr;gap:1.25rem;align-items:start}
 .layout > section{min-width:0}
+.layout.full{grid-template-columns:1fr}
 @media (max-width:820px){
   .layout{grid-template-columns:1fr}
   header.top{position:static}
@@ -199,9 +237,9 @@ const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed"];
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
 const VIEWS = {
-  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["whatsapp","WhatsApp"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
-  receptionist: [["reception","Reception"],["patients","Patients"],["followups","Follow-ups"]],
-  pharmacist:   [["pharmacy","Pharmacy"]]
+  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
+  receptionist: [["reception","Reception"],["patients","Patients"],["followups","Follow-ups"],["tasks","Tasks"]],
+  pharmacist:   [["pharmacy","Pharmacy"],["tasks","Tasks"]]
 };
 
 const app = document.getElementById("app");
@@ -293,7 +331,7 @@ async function afterLogin(user){
   if(error){ showLogin("Couldn’t load your staff details: " + error.message); return; }
   if(!prof){ await sb.auth.signOut(); showLogin("This login isn’t set up as staff yet. Ask the doctor to add it."); return; }
   S.me = prof;
-  S.view = VIEWS[prof.role][0][0];
+  S.view = "home";   // everyone starts on the dashboard
   await Promise.all([loadClinic(), loadMeds()]);
   renderShell();
   startLive();
@@ -312,14 +350,16 @@ async function loadMeds(){
 function renderShell(){
   const tabs = VIEWS[S.me.role];
   app.innerHTML = `<header class="top"><div class="bar">
-      <div class="brand" id="brand"><picture><source srcset="logo-on-dark.png" media="(prefers-color-scheme: dark)"><img class="brand-logo" src="logo-print.png" alt="${esc(S.clinic.clinic_name)}"></picture><small>${esc(S.me.full_name)}<br>${ROLE_NAME[S.me.role]}</small></div>
+      <div class="brand" id="brand"><a href="#" id="homeLink" class="brand-link" title="Go to the dashboard" aria-label="Dashboard"><picture><source srcset="logo-on-dark.png" media="(prefers-color-scheme: dark)"><img class="brand-logo" src="logo-print.png" alt="${esc(S.clinic.clinic_name)}"></picture></a><small>${esc(S.me.full_name)}<br>${ROLE_NAME[S.me.role]}</small></div>
       ${tabs.length > 1 ? `<div class="tabs" role="group" aria-label="Screen">${tabs.map(([k,l]) => `<button data-view="${k}" aria-pressed="${S.view===k}">${l}</button>`).join("")}</div>` : ""}
       <div class="who"><button class="btn ghost small" id="pwBtn">Change password</button><button class="btn ghost small" id="outBtn">Sign out</button></div>
     </div></header>
     <main><div class="layout"><section id="left"></section><section id="right"></section></div></main>`;
   app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { S.view = b.dataset.view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); });
   $("outBtn").onclick = () => sb.auth.signOut();
+  $("homeLink").onclick = e => { e.preventDefault(); goView("home"); };
   fitHeader();
+  updateTaskBadge();
   $("pwBtn").onclick = showPasswordDialog;
   renderView();
 }
@@ -336,6 +376,10 @@ window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = set
 if(document.fonts) document.fonts.ready.then(() => fitHeader());
 
 function renderView(){
+  if($("left")) $("left").hidden = false;
+  app.querySelector(".layout")?.classList.toggle("full", S.view === "home");
+  if(S.view === "home") return renderHome();
+  if(S.view === "tasks") return renderTasks();
   if(S.view === "reception") renderReception();
   else if(S.view === "doctor") renderDoctor();
   else if(S.view === "pharmacy") renderPharmacy();
@@ -352,6 +396,7 @@ function startLive(){
   channel = sb.channel("clinic-live")
     .on("postgres_changes", {event:"*", schema:"public", table:"visits"}, scheduleRefresh)
     .on("postgres_changes", {event:"*", schema:"public", table:"prescription_items"}, scheduleRefresh)
+    .on("postgres_changes", {event:"*", schema:"public", table:"tasks"}, onTaskChange)
     .subscribe();
   poll = setInterval(() => refreshList(), 60000);
   document.addEventListener("visibilitychange", onVisible);
@@ -365,6 +410,7 @@ function onVisible(){ if(document.visibilityState === "visible") refreshList(); 
 function scheduleRefresh(){ clearTimeout(refreshTimer); refreshTimer = setTimeout(refreshList, 400); }
 async function refreshList(){
   if(!S.me) return;
+  if(S.view === "home") return refreshHome();
   if(S.view === "reception" || S.view === "doctor"){ await loadQueue(); drawQueue(); }
   else if(S.view === "pharmacy"){ await loadPharmacyList(); drawPharmacyList(); if(S.selected) await openPharmacy(S.selected, true); }
 }
@@ -810,6 +856,209 @@ function drawFollowups(){
     const {data, error} = await sb.from("follow_up_contacts").insert({visit_id: a.dataset.wa}).select("visit_id, contacted_at, profiles(full_name)").single();
     if(!error){ S.fuContacts[a.dataset.wa] = data; drawFollowups(); }
   }));
+}
+
+/* ---------- dashboard (home) ---------- */
+function goView(view){ S.view = view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); window.scrollTo(0, 0); }
+const SETUP_NOTE = `<p class="muted" style="font-size:.9rem">Needs a one-time setup: run <b>tasks-and-dashboard.sql</b> in Supabase.</p>`;
+
+async function renderHome(){
+  const role = S.me.role, isDoc = role === "doctor";
+  const hour = Number(new Intl.DateTimeFormat("en-GB", {timeZone:CLINIC_TIME_ZONE, hour:"numeric", hourCycle:"h23"}).format(new Date()));
+  const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const dateLong = new Date(today() + "T00:00").toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  $("left").innerHTML = "";
+  $("left").hidden = true;
+  $("right").innerHTML = `<div class="home-head"><h1>${greet}, ${esc(S.me.full_name)}</h1><p class="muted">${dateLong}</p></div>
+    <div class="stats" id="hStats"><div class="stat"><span class="muted">Loading…</span></div></div>
+    <div class="home-grid">
+      <div class="home-col">
+        ${role === "pharmacist" ? "" : `<section class="panel" id="hTargets"><h2>Today’s targets</h2><p class="muted">Loading…</p></section>`}
+        <section class="panel" id="hTasks"><h2>${isDoc ? "Staff tasks" : "My tasks"}</h2><p class="muted">Loading…</p></section>
+      </div>
+      <div class="home-col">
+        ${role === "pharmacist" ? "" : `<section class="panel" id="hNews"><h2>Health news</h2><p class="muted">Loading…</p></section>`}
+      </div>
+    </div>`;
+  await refreshHome();
+  if(role !== "pharmacist") loadNews();
+}
+async function refreshHome(){
+  if(S.view !== "home" || !$("hStats")) return;
+  const role = S.me.role, isDoc = role === "doctor", t = today();
+  const [visitsRes, pharmRes, tasksRes] = await Promise.all([
+    sb.from("visits").select("id, status").eq("visit_date", t),
+    sb.from("visits").select("id", {count:"exact", head:true}).eq("status", "pharmacy"),
+    sb.from("tasks").select("*, assignee:profiles!tasks_assigned_to_fkey(full_name, role)").order("due_date").order("created_at")
+  ]);
+  const vs = visitsRes.data || [];
+  const n = st => vs.filter(v => v.status === st).length;
+  let fuToday = 0, fuOver = 0, fuDone = 0;
+  if(role !== "pharmacist"){
+    await loadFollowups();
+    fuToday = S.fu.filter(v => v.follow_up === t).length;
+    fuOver = S.fu.filter(v => v.follow_up < t).length;
+    fuDone = S.fu.filter(v => v.follow_up <= t && S.fuContacts[v.id]).length;
+  }
+  const tasksOk = !tasksRes.error, tasks = tasksRes.data || [];
+  const myOpen = tasks.filter(k => k.status === "open" && (isDoc || k.assigned_to === S.me.id));
+  const stat = (num, label, view, cls = "") => `<button class="stat ${cls}" ${view ? `data-go="${view}"` : "disabled"}><b>${num}</b><span>${label}</span></button>`;
+  const cards = role === "pharmacist"
+    ? [stat(pharmRes.count ?? 0, "Prescriptions to dispense", "pharmacy", (pharmRes.count || 0) ? "hot" : ""), stat(n("done"), "Completed today", "pharmacy"), stat(myOpen.length, "Open tasks", "tasks")]
+    : [stat(n("waiting"), "Waiting to be seen", isDoc ? "doctor" : "reception", n("waiting") ? "hot" : ""),
+       stat(n("pharmacy"), "At pharmacy", isDoc ? "pharmacy" : "reception"),
+       stat(n("done"), "Completed today", isDoc ? "doctor" : "reception"),
+       stat(fuToday, `Follow-ups due today${fuOver ? ` <em>+ ${fuOver} overdue</em>` : ""}`, "followups", fuToday + fuOver ? "hot" : "")];
+  $("hStats").innerHTML = cards.join("");
+  $("hStats").querySelectorAll("[data-go]").forEach(b => b.onclick = () => goView(b.dataset.go));
+
+  if($("hTargets")){
+    const target = Number(S.clinic.daily_target) || 30, seen = n("pharmacy") + n("done");
+    const dueToday = tasks.filter(k => k.due_date <= t && (k.status === "open" || (k.done_at && k.done_at.slice(0, 10) >= t)));
+    const doneToday = dueToday.filter(k => k.status === "done").length;
+    const bar = (label, a, b, extra = "") => `<div class="target"><div class="target-row"><span>${label}</span><b>${a} / ${b}</b></div>
+      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${a}" aria-label="${label}"><i style="width:${b ? Math.min(100, Math.round(a / b * 100)) : 0}%"></i></div>${extra}</div>`;
+    $("hTargets").innerHTML = `<h2>Today’s targets</h2>
+      ${bar("Patients seen", seen, target, isDoc ? `<div class="target-edit"><label for="tgt">Daily target</label><input id="tgt" inputmode="numeric" value="${target}"><button class="btn ghost small" id="tgtSave">Save</button></div>` : "")}
+      ${bar("Follow-up reminders sent", fuDone, fuToday + fuOver)}
+      ${tasksOk ? bar(isDoc ? "Staff tasks done" : "My tasks done", doneToday, dueToday.length) : ""}`;
+    if($("tgtSave")) $("tgtSave").onclick = e => busy(e.currentTarget, async () => {
+      const v = parseInt(val("tgt"), 10);
+      if(!(v > 0 && v < 1000)){ toast("Enter a number of patients, like 30", true); return; }
+      const {data, error} = await sb.from("clinic_settings").update({daily_target: v}).eq("id", 1).select().single();
+      if(error){ toast(/daily_target/.test(error.message) ? "Run tasks-and-dashboard.sql in Supabase first." : "Couldn’t save: " + error.message, true); return; }
+      S.clinic = data; toast("Daily target saved"); refreshHome();
+    });
+  }
+
+  const box = $("hTasks");
+  if(!tasksOk){ box.innerHTML = `<h2>${isDoc ? "Staff tasks" : "My tasks"}</h2>${SETUP_NOTE}`; return; }
+  const list = myOpen.slice(0, 8);
+  box.innerHTML = `<div class="panel-head"><h2>${isDoc ? "Staff tasks" : "My tasks"}</h2><button class="btn ghost small" data-go="tasks">${isDoc ? "Assign a task" : "All my tasks"}</button></div>
+    ${list.length ? `<ul class="task-list">${list.map(k => taskRow(k, {compact:true})).join("")}</ul>${myOpen.length > list.length ? `<p class="muted">+ ${myOpen.length - list.length} more</p>` : ""}`
+      : `<p class="muted">${isDoc ? "No open tasks. Assign one to reception or pharmacy." : "Nothing to do right now."}</p>`}`;
+  box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => goView(b.dataset.go));
+  wireTaskButtons(box, refreshHome);
+}
+async function loadNews(){
+  const box = $("hNews"); if(!box) return;
+  const isDoc = S.me.role === "doctor";
+  let items = null;
+  try{
+    const {data, error} = await sb.functions.invoke("health-news");
+    if(!error && data && Array.isArray(data.items)) items = data.items;
+  }catch(e){ /* not set up yet */ }
+  if(!$("hNews")) return;
+  if(!items){
+    box.innerHTML = `<h2>Health news</h2>${isDoc ? `<p class="muted" style="font-size:.9rem">Shows recent health news from Pakistan and WHO (dengue, outbreaks, smog, heat) so you can warn patients. It needs a one-time setup in Supabase: deploy the <b>health-news</b> function.</p>` : `<p class="muted">Not available yet.</p>`}`;
+    return;
+  }
+  const when = d => { if(!d) return ""; const days = Math.round((Date.now() - Date.parse(d)) / 86400000); return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`; };
+  box.innerHTML = `<h2>Health news</h2><p class="muted" style="margin-top:0;font-size:.9rem">Recent headlines from Pakistan and WHO. Read the full story before advising patients.</p>
+    ${items.length ? `<ul class="news">${items.map((it, i) => `<li><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.title)}</a>
+      <span class="muted">${esc(it.source)}${it.date ? " · " + when(it.date) : ""}</span>
+      ${isDoc ? `<button class="btn ghost small" data-news="${i}">Message patients about this</button>` : ""}</li>`).join("")}</ul>` : `<p class="muted">No health news in the last few weeks.</p>`}`;
+  box.querySelectorAll("[data-news]").forEach(b => b.onclick = () => {
+    const it = items[+b.dataset.news];
+    W.body = `Assalam-o-Alaikum {name},\n\n[Your advice to patients about: ${it.title}]\n\n{clinic}`;
+    resetSending(); goView("whatsapp");
+  });
+}
+
+/* ---------- tasks ---------- */
+let taskFilter = "open";
+function taskDue(k){
+  const t = today();
+  if(k.status === "done") return `<span class="chip s-done">Done${k.done_at ? " " + new Date(k.done_at).toLocaleDateString("en-GB", {day:"numeric", month:"short"}) : ""}</span>`;
+  if(k.due_date < t) return `<span class="chip s-out">Overdue · ${fmtDate(k.due_date)}</span>`;
+  if(k.due_date === t) return `<span class="chip s-waiting">Due today</span>`;
+  return `<span class="chip s-pharmacy">Due ${fmtDate(k.due_date)}</span>`;
+}
+function taskRow(k, {compact = false} = {}){
+  const isDoc = S.me.role === "doctor", mine = k.assigned_to === S.me.id;
+  const who = k.assignee ? `${esc(k.assignee.full_name)} (${ROLE_NAME[k.assignee.role] || ""})` : "";
+  return `<li class="task ${k.status === "done" ? "is-done" : ""}">
+    <div class="task-main">
+      <div class="task-title">${k.urgent ? `<span class="chip s-out">Urgent</span> ` : ""}<b>${esc(k.title)}</b></div>
+      ${k.details && !compact ? `<p class="task-details">${esc(k.details)}</p>` : ""}
+      <div class="task-meta">${taskDue(k)}${isDoc && who ? ` <span class="muted">${who}</span>` : ""}</div>
+    </div>
+    <div class="task-actions">
+      ${(isDoc || mine) ? (k.status === "open" ? `<button class="btn small" data-done="${k.id}">Mark done</button>` : `<button class="btn ghost small" data-reopen="${k.id}">Reopen</button>`) : ""}
+      ${isDoc && !compact ? `<button class="btn danger small" data-del="${k.id}">Delete</button>` : ""}
+    </div></li>`;
+}
+function wireTaskButtons(box, after){
+  box.querySelectorAll("[data-done],[data-reopen]").forEach(b => b.onclick = e => busy(e.currentTarget, async () => {
+    const id = b.dataset.done || b.dataset.reopen;
+    const {error} = await sb.from("tasks").update({status: b.dataset.done ? "done" : "open"}).eq("id", id);
+    if(error){ fail(error, "Couldn’t update task"); return; }
+    toast(b.dataset.done ? "Task done" : "Task reopened"); await after(); updateTaskBadge();
+  }));
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = e => busy(e.currentTarget, async () => {
+    if(!window.confirm("Delete this task?")) return;
+    const {error} = await sb.from("tasks").delete().eq("id", b.dataset.del);
+    if(error){ fail(error, "Couldn’t delete task"); return; }
+    toast("Task deleted"); await after();
+  }));
+}
+async function renderTasks(){
+  const isDoc = S.me.role === "doctor";
+  if(isDoc){
+    const {data: staff} = await sb.from("profiles").select("id, full_name, role").order("role");
+    const rank = {receptionist:0, pharmacist:1, doctor:2};
+    const people = (staff || []).slice().sort((a, b) => rank[a.role] - rank[b.role] || a.full_name.localeCompare(b.full_name));
+    $("left").innerHTML = `<h2>Assign a task</h2><div class="panel grid">
+      <div><label for="t-title">Task</label><input id="t-title" placeholder="e.g. Call Usman Tariq about his HbA1c report" autocomplete="off"></div>
+      <div><label for="t-details">Details (optional)</label><textarea id="t-details" style="min-height:3.5rem"></textarea></div>
+      <div><label for="t-who">Assign to</label><select id="t-who">${people.map(p => `<option value="${p.id}">${esc(p.full_name)} (${p.role === "doctor" ? "me" : ROLE_NAME[p.role]})</option>`).join("")}</select></div>
+      <div class="grid g2" style="align-items:end">
+        <div><label for="t-due">Due</label><input type="date" id="t-due" value="${today()}"></div>
+        <label style="display:flex;gap:.5rem;align-items:center;color:var(--ink);padding-bottom:.6rem"><input type="checkbox" id="t-urgent" style="width:auto"> Urgent</label>
+      </div>
+      <div><button class="btn" id="t-add">Assign task</button></div></div>`;
+    $("t-add").onclick = e => busy(e.currentTarget, async () => {
+      const title = val("t-title"); if(!title){ toast("Write what needs to be done", true); return; }
+      const row = {title, details: val("t-details"), assigned_to: $("t-who").value, due_date: $("t-due").value || today(), urgent: $("t-urgent").checked};
+      const {error} = await sb.from("tasks").insert(row);
+      if(error){ toast(/tasks/.test(error.message) && /exist|relation/.test(error.message) ? "Run tasks-and-dashboard.sql in Supabase first." : "Couldn’t assign: " + error.message, true); return; }
+      const who = $("t-who").selectedOptions[0].textContent.replace(/\s*\(.*\)$/, "");
+      $("t-title").value = ""; $("t-details").value = ""; $("t-urgent").checked = false;
+      toast(`Task assigned to ${who}`); drawTasks();
+    });
+  } else {
+    $("left").innerHTML = `<h2>My tasks</h2><p class="muted">Tasks the doctor has given you. Tap <b>Mark done</b> when finished.</p>`;
+  }
+  $("right").innerHTML = `<div class="tabs" role="group" aria-label="Show tasks" style="margin-bottom:.8rem">
+      <button data-tf="open" aria-pressed="${taskFilter === "open"}">To do</button><button data-tf="done" aria-pressed="${taskFilter === "done"}">Done</button></div>
+    <div id="taskBox"><p class="muted">Loading…</p></div>`;
+  $("right").querySelectorAll("[data-tf]").forEach(b => b.onclick = () => { taskFilter = b.dataset.tf; $("right").querySelectorAll("[data-tf]").forEach(x => x.setAttribute("aria-pressed", x === b)); drawTasks(); });
+  drawTasks();
+}
+async function drawTasks(){
+  const box = $("taskBox"); if(!box) return;
+  let q = sb.from("tasks").select("*, assignee:profiles!tasks_assigned_to_fkey(full_name, role)").eq("status", taskFilter);
+  q = taskFilter === "open" ? q.order("due_date").order("created_at") : q.order("done_at", {ascending:false}).limit(50);
+  const {data, error} = await q;
+  if(error){ box.innerHTML = SETUP_NOTE; return; }
+  const list = taskFilter === "open" ? data.sort((a, b) => (b.urgent - a.urgent) || a.due_date.localeCompare(b.due_date)) : data;
+  box.innerHTML = list.length ? `<ul class="task-list">${list.map(k => taskRow(k)).join("")}</ul>`
+    : `<div class="empty">${taskFilter === "open" ? (S.me.role === "doctor" ? "No open tasks." : "Nothing to do right now.") : "No finished tasks yet."}</div>`;
+  wireTaskButtons(box, drawTasks);
+}
+// Shows how many open tasks a staff member has on their Tasks tab
+async function updateTaskBadge(){
+  if(!S.me || S.me.role === "doctor") return;
+  const {count, error} = await sb.from("tasks").select("id", {count:"exact", head:true}).eq("assigned_to", S.me.id).eq("status", "open");
+  const b = app.querySelector('[data-view="tasks"]'); if(!b || error) return;
+  b.innerHTML = count ? `Tasks <span class="badge">${count}</span>` : "Tasks";
+}
+function onTaskChange(payload){
+  const k = payload?.new;
+  if(payload?.eventType === "INSERT" && k && S.me && k.assigned_to === S.me.id && S.me.role !== "doctor") toast(`New task: ${k.title}`);
+  updateTaskBadge();
+  if(S.view === "tasks") drawTasks();
+  if(S.view === "home") refreshHome();
 }
 
 /* ---------- WhatsApp messages to one patient or a group ---------- */

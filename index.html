@@ -16,6 +16,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="clinical-lists.js"></script>
+<script src="qr.js"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -79,6 +81,18 @@ header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bott
 .task-details{margin:.25rem 0;font-size:.92rem;white-space:pre-wrap}
 .task-meta{margin-top:.3rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;font-size:.88rem}
 .task-actions{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end}
+.picks{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}
+.picks .more{display:contents}
+.picks .more[hidden]{display:none}
+.pick{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:.25rem .7rem;font-size:.88rem;cursor:pointer;text-align:left}
+.pick[aria-pressed="true"]{background:var(--lime);border-color:var(--lime);color:#231f20;font-weight:700}
+.pick-more{border-style:dashed;color:var(--ink-soft)}
+.pick-group{margin-top:.5rem}
+.pick-label{display:block;font-size:.8rem;color:var(--ink-soft);margin-top:.4rem}
+.pick-group .picks{margin-top:.2rem}
+.checkin{font-weight:700;padding:.6rem .8rem;border-radius:8px;margin:0}
+.checkin.yes{background:var(--green-wash);color:var(--green)}
+.checkin.no{background:var(--amber-wash);color:var(--amber)}
 .badge{display:inline-block;min-width:1.3rem;padding:0 .35rem;border-radius:999px;background:var(--red);color:#fff;font-size:.75rem;font-weight:700;text-align:center;margin-left:.2rem}
 .brand small{display:block;font-size:.85rem;color:var(--ink-soft);border-left:1px solid var(--line);padding-left:.9rem}
 .tabs{display:flex;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px;min-width:0;overflow-x:auto;scrollbar-width:none}
@@ -210,6 +224,17 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .sheet .vblock{border-top:.75pt solid #bbb;padding-top:2.5mm;margin-top:3mm;break-inside:avoid}
 .sheet .vdate{font-weight:700;font-size:11pt;margin-bottom:1mm}
 .sheet .vblock .clin{border:0;padding:1mm 0 2mm}
+.sheet .adv{white-space:pre-line}
+.sheet .hd-right{display:flex;align-items:center;gap:4mm}
+.sheet .hd-qr{text-align:center;font-size:6.5pt;color:#555;line-height:1.1}
+.sheet .rx-qr{width:19mm;height:19mm;display:block;margin:0 auto .5mm}
+.pcard{width:85.6mm;height:54mm;border:.3mm dashed #999;border-radius:3mm;padding:4mm;display:flex;align-items:center;gap:3mm;box-sizing:border-box;color:#1a1a1a;font-family:"Atkinson Hyperlegible",Arial,sans-serif}
+.pc-left{flex:1;min-width:0}
+.pc-logo{height:10mm;width:auto;display:block}
+.pc-name{font-weight:700;font-size:11pt;margin-top:2.5mm;line-height:1.2}
+.pc-mr{font-size:13pt;font-weight:700;letter-spacing:.03em}
+.pc-note{font-size:7pt;color:#555;margin-top:1.5mm;line-height:1.35}
+.pc-qr{width:31mm;height:31mm;display:block;flex:none}
 @media print{
   @page{margin:9mm 10mm}
   html,body{background:#fff;padding:0;margin:0}
@@ -233,7 +258,7 @@ const COUNTRY_CODE = "92";  // used to turn 0300… numbers into WhatsApp links
 const MR_PREFIX = "DRW-";   // patient MR numbers look like DRW-00001
 /* ============================================ */
 
-const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed"];
+const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed","Once","Weekly","As directed"];
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
 const VIEWS = {
@@ -441,7 +466,7 @@ function drawQueue(){
 /* ---------- reception ---------- */
 async function renderReception(){
   $("right").innerHTML = `
-    <div class="panel"><h2>Find a returning patient</h2>
+    <div class="panel"><div class="panel-head"><h2>Find a returning patient</h2><button class="btn ghost small" id="scanBtn">Scan patient QR</button></div>
       <input id="search" placeholder="Search by name, phone or MR number" aria-label="Search patients" autocomplete="off">
       <ul class="history results" id="results" style="margin-top:.6rem"></ul></div>
     <div class="panel"><h2>Register a new patient</h2>
@@ -456,6 +481,7 @@ async function renderReception(){
   $("search").oninput = e => { clearTimeout(timer); timer = setTimeout(() => searchPatients(e.target.value), 300); };
   $("results").onclick = e => { const b = e.target.closest("[data-add]"); if(b) busy(b, () => addToQueue(b.dataset.add)); };
   $("register").onclick = e => busy(e.currentTarget, registerPatient);
+  $("scanBtn").onclick = openScanner;
   drawQueue();
   await loadQueue(); drawQueue();
 }
@@ -493,6 +519,163 @@ async function registerPatient(){
   await loadQueue(); drawQueue();
 }
 
+/* ---------- quick-pick buttons on the consultation screen ---------- */
+const CL = window.CLINICAL || {complaints:[], diagnoses:[], advice:[], investigations:{}, medicines:[]};
+const MED_DEFAULTS = new Map(CL.medicines.map(m => [m[0].toLowerCase(), m]));
+const allMedNames = () => [...new Set([...CL.medicines.map(m => m[0]), ...S.meds])].sort((a, b) => a.localeCompare(b));
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function listParts(text, sep){
+  const splitter = sep === "\n" ? /\n+/ : new RegExp("\\s*" + reEsc(sep.trim()) + "\\s*");
+  return String(text || "").split(splitter).map(s => s.trim()).filter(Boolean);
+}
+const partHas = (part, item) => part.toLowerCase().startsWith(item.toLowerCase().replace(/[.:]\s*$/, ""));
+function toggleListItem(el, item, sep){
+  const parts = listParts(el.value, sep), i = parts.findIndex(p => partHas(p, item));
+  if(i >= 0) parts.splice(i, 1); else parts.push(item);
+  el.value = parts.join(sep);
+  el.dispatchEvent(new Event("input"));
+}
+// A row of tappable buttons that add or remove items in a text box
+function chipBox(id, items, limit = 0){
+  const shown = limit ? items.slice(0, limit) : items, more = limit ? items.slice(limit) : [];
+  const btn = it => `<button type="button" class="pick" data-pick-item="${esc(it)}" aria-pressed="false">${esc(it.length > 60 ? it.slice(0, 57) + "…" : it)}</button>`;
+  return `<div class="picks" id="${id}">${shown.map(btn).join("")}${more.length ? `<span class="more" hidden>${more.map(btn).join("")}</span><button type="button" class="pick pick-more" data-more>More…</button>` : ""}</div>`;
+}
+function wireChips(boxId, fieldId, sep){
+  const box = $(boxId), field = $(fieldId); if(!box || !field) return;
+  const sync = () => { const parts = listParts(field.value, sep); box.querySelectorAll("[data-pick-item]").forEach(b => b.setAttribute("aria-pressed", parts.some(p => partHas(p, b.dataset.pickItem)))); };
+  box.addEventListener("click", e => {
+    const b = e.target.closest("button"); if(!b) return;
+    if(b.hasAttribute("data-more")){ const m = box.querySelector(".more"); m.hidden = !m.hidden; b.textContent = m.hidden ? "More…" : "Fewer"; return; }
+    toggleListItem(field, b.dataset.pickItem, sep);
+  });
+  field.addEventListener("input", sync); sync();
+}
+function investigationPicks(){
+  return Object.entries(CL.investigations).map(([group, items]) => `<div class="pick-group"><span class="pick-label">${esc(group)}</span>${chipBox("inv-" + group.replace(/\W+/g, ""), items)}</div>`).join("");
+}
+function fillMedDefaults(){
+  const d = MED_DEFAULTS.get(val("m-name").toLowerCase()), hint = $("m-hint");
+  if(!d){ if(hint) hint.hidden = true; return; }
+  const sel = $("m-freq");
+  if(![...sel.options].some(o => o.value === d[1])) sel.add(new Option(d[1], d[1]));
+  sel.value = d[1]; $("m-days").value = d[2]; $("m-note").value = d[3];
+  if(hint) hint.hidden = false;
+}
+
+/* ---------- patient QR codes and scanning ---------- */
+const clinicWaNumber = () => waNumber(S.clinic.whatsapp || S.clinic.phone);
+// What the patient's QR holds: a WhatsApp link to the clinic with their MR number, or just the MR number
+function patientQRText(p){
+  const n = clinicWaNumber(), m = mr(p.mr_number);
+  return n ? `https://wa.me/${n}?text=${encodeURIComponent(`Assalam-o-Alaikum. MR ${m}`)}` : m;   // kept short so the code stays easy to scan
+}
+function qrImg(text, cls){
+  if(!window.ClinicQR) return "";
+  return `<img class="${cls}" alt="QR code" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(window.ClinicQR.svg(text))}">`;
+}
+function mrFromScan(raw){
+  let t = String(raw || ""); try{ t = decodeURIComponent(t); }catch(e){}
+  const m = t.match(new RegExp(reEsc(MR_PREFIX.replace(/-$/, "")) + "-?\\s*0*(\\d+)", "i")) || t.match(/^\s*0*(\d{1,7})\s*$/);
+  return m ? Number(m[1]) : null;
+}
+function showModal(html, label){
+  const m = document.createElement("div");
+  m.className = "modal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", label);
+  m.innerHTML = `<div class="panel">${html}</div>`;
+  document.body.appendChild(m);
+  const close = () => { m.dispatchEvent(new Event("closing")); m.remove(); };
+  m.addEventListener("keydown", e => { if(e.key === "Escape") close(); });
+  m.addEventListener("click", e => { if(e.target === m) close(); });
+  return {el: m, close};
+}
+function loadScript(src){
+  return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
+}
+async function openScanner(){
+  const {el, close} = showModal(`<h2 style="margin-top:0">Scan patient QR</h2>
+    <video id="scanVideo" playsinline muted style="width:100%;border-radius:8px;background:#000;max-height:50vh"></video>
+    <p class="muted" id="scanStatus">Starting camera…</p>
+    <form id="scanManual" class="grid" style="grid-template-columns:1fr auto;align-items:end">
+      <div><label for="scanMr">Or type the MR number</label><input id="scanMr" placeholder="e.g. DRW-00012 or 12" autocomplete="off"></div>
+      <button class="btn" type="submit">Find</button></form>
+    <div class="actions"><button class="btn ghost" id="scanClose" type="button">Close</button></div>`, "Scan patient QR");
+  let stream = null, timer = null, done = false;
+  const stop = () => { done = true; clearInterval(timer); if(stream) stream.getTracks().forEach(t => t.stop()); };
+  el.addEventListener("closing", stop);
+  $("scanClose").onclick = close;
+  $("scanManual").onsubmit = e => { e.preventDefault(); const v = val("scanMr"); if(v){ close(); showCheckin(v); } };
+  const status = t => { if($("scanStatus")) $("scanStatus").textContent = t; };
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}, audio: false});
+  }catch(e){ status("The camera isn’t available here. Allow camera access in the browser, or type the MR number below."); return; }
+  if(done){ stop(); return; }
+  const video = $("scanVideo"); video.srcObject = stream; await video.play().catch(() => {});
+  let detect = null;
+  try{
+    if("BarcodeDetector" in window && (await BarcodeDetector.getSupportedFormats()).includes("qr_code")){
+      const bd = new BarcodeDetector({formats: ["qr_code"]});
+      detect = async () => { const r = await bd.detect(video); return r[0]?.rawValue || null; };
+    }
+  }catch(e){}
+  if(!detect){
+    try{ if(!window.jsQR) await loadScript("https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"); }catch(e){}
+    if(window.jsQR){
+      const cv = document.createElement("canvas"), ctx = cv.getContext("2d", {willReadFrequently: true});
+      detect = async () => {
+        if(!video.videoWidth) return null;
+        const scale = Math.min(1, 640 / video.videoWidth);
+        cv.width = Math.round(video.videoWidth * scale); cv.height = Math.round(video.videoHeight * scale);
+        ctx.drawImage(video, 0, 0, cv.width, cv.height);
+        const img = ctx.getImageData(0, 0, cv.width, cv.height);
+        return window.jsQR(img.data, img.width, img.height)?.data || null;
+      };
+    }
+  }
+  if(!detect){ status("This browser can’t read QR codes. Type the MR number below."); return; }
+  status("Point the camera at the patient’s QR code.");
+  let busyScan = false;
+  timer = setInterval(async () => {
+    if(busyScan || done) return; busyScan = true;
+    try{ const text = await detect(); if(text && !done){ close(); showCheckin(text); } }catch(e){}
+    busyScan = false;
+  }, 250);
+}
+async function showCheckin(raw){
+  const n = mrFromScan(raw);
+  if(n == null){ toast("That isn’t a patient QR code from this clinic.", true); return; }
+  const {data: p, error} = await sb.from("patients").select("*").eq("mr_number", n).maybeSingle();
+  if(error){ fail(error, "Couldn’t look up patient"); return; }
+  if(!p){ toast(`No patient with MR number ${mr(n)}.`, true); return; }
+  const {data: vs} = await sb.from("visits").select("id, token, status").eq("patient_id", p.id).eq("visit_date", today());
+  const v = (vs || []).sort((a, b) => b.token - a.token)[0];
+  const canQueue = ["doctor", "receptionist"].includes(S.me.role) && (!v || v.status === "done");
+  const {el, close} = showModal(`<div class="patient-head" style="margin-bottom:.8rem"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div>
+      <span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${p.phone ? ", " + esc(p.phone) : ""}</span></div>
+    <p class="checkin ${v ? "yes" : "no"}">${v ? `Checked in today: token ${v.token}, ${STATUS[v.status].toLowerCase()}` : "Not checked in today"}</p>
+    <div class="actions">
+      ${canQueue ? `<button class="btn" id="ciQueue">Add to today’s queue</button>` : ""}
+      <button class="btn ghost" id="ciRecord">Open record</button>
+      <button class="btn ghost" id="ciClose">Close</button></div>`, "Patient check-in");
+  $("ciClose").onclick = close;
+  $("ciRecord").onclick = () => { close(); goRecord(p.id); };
+  if($("ciQueue")) $("ciQueue").onclick = e => busy(e.currentTarget, async () => {
+    const {data: nv, error: e2} = await sb.from("visits").insert({patient_id: p.id}).select("token").single();
+    if(e2){ fail(e2, "Couldn’t add to queue"); return; }
+    close(); toast(`${p.full_name} checked in: token ${nv.token}`);
+    if(S.view === "reception" || S.view === "doctor"){ await loadQueue(); drawQueue(); }
+    if(S.view === "home") refreshHome();
+  });
+}
+function printCard(p){
+  const c = S.clinic, n = clinicWaNumber();
+  doPrint(`<div class="pcard">
+    <div class="pc-left"><img class="pc-logo" src="logo-print.png" alt="${esc(c.clinic_name)}">
+      <div class="pc-name">${esc(p.full_name)}</div><div class="pc-mr">${mr(p.mr_number)}</div>
+      <div class="pc-note">${n ? "Scan to message the clinic on WhatsApp" : "Show this card at reception"}${c.whatsapp || c.phone ? "<br>" + esc(c.whatsapp || c.phone) : ""}</div></div>
+    ${qrImg(patientQRText(p), "pc-qr")}</div>`);
+}
+
 /* ---------- doctor ---------- */
 async function renderDoctor(){
   $("right").innerHTML = `<div class="empty">Pick a patient from the queue to start the consultation.</div>`;
@@ -528,23 +711,32 @@ function drawConsult(){
     </div>
     <h3>Condition</h3>
     <label for="complaint">Complaints and findings</label><textarea id="complaint" ${dis}>${esc(v.complaint)}</textarea>
-    <div style="margin-top:.75rem"><label for="dx">Diagnosis</label><input id="dx" value="${esc(v.diagnosis)}" ${dis}></div>
+    ${locked ? "" : chipBox("cmpPicks", CL.complaints, 18)}
+    <div style="margin-top:.9rem"><label for="dx">Diagnosis</label><input id="dx" list="dxlist" value="${esc(v.diagnosis)}" autocomplete="off" ${dis}>
+      <datalist id="dxlist">${CL.diagnoses.map(d => `<option value="${esc(d)}">`).join("")}</datalist></div>
+    ${locked ? "" : chipBox("dxPicks", CL.diagnoses, 16)}
     <h3>Medicines</h3>
     <div class="scroll"><table class="meds"><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th>${locked ? "<th>Pharmacy</th>" : "<th></th>"}</tr></thead><tbody id="medRows"></tbody></table></div>
     ${locked ? "" : `<div class="grid g-med" style="margin-top:.6rem">
-        <div><label for="m-name">Add medicine</label><input id="m-name" list="medlist" placeholder="Type or pick" autocomplete="off"><datalist id="medlist">${S.meds.map(m => `<option value="${esc(m)}">`).join("")}</datalist></div>
+        <div><label for="m-name">Add medicine</label><input id="m-name" list="medlist" placeholder="Type or pick" autocomplete="off"><datalist id="medlist">${allMedNames().map(m => `<option value="${esc(m)}">`).join("")}</datalist></div>
         <div><label for="m-freq">When</label><select id="m-freq">${FREQ.map(f => `<option>${f}</option>`).join("")}</select></div>
         <div><label for="m-days">Days</label><input id="m-days" inputmode="numeric" value="5"></div>
       </div>
       <div class="grid" style="grid-template-columns:1fr auto;margin-top:.6rem;align-items:end">
         <div><label for="m-note">Instructions</label><input id="m-note" placeholder="e.g. After food" autocomplete="off"></div>
         <button class="btn ghost" id="addMed">Add</button>
-      </div>`}
+      </div>
+      <p class="muted" id="m-hint" hidden style="font-size:.88rem;margin:.4rem 0 0">Usual adult dose filled in. Check and change it before adding.</p>`}
+    <h3>Investigations</h3>
+    <label for="inv">Tests advised</label><textarea id="inv" style="min-height:3rem" ${dis}>${esc(v.investigations ?? "")}</textarea>
+    ${locked ? "" : investigationPicks()}
     <h3>Advice and follow-up</h3>
     <div class="grid g2">
-      <div><label for="advice">Advice</label><textarea id="advice" ${dis}>${esc(v.advice)}</textarea></div>
-      <div><label for="fu">Follow-up date</label><input type="date" id="fu" value="${esc(v.follow_up ?? "")}" ${dis}></div>
+      <div><label for="advice">Advice</label><textarea id="advice" style="min-height:6rem" ${dis}>${esc(v.advice)}</textarea></div>
+      <div><label for="fu">Follow-up date</label><input type="date" id="fu" value="${esc(v.follow_up ?? "")}" ${dis}>
+        ${locked ? "" : `<div class="picks" id="fuPicks">${[[3,"3 days"],[7,"1 week"],[14,"2 weeks"],[30,"1 month"],[90,"3 months"]].map(([d, l]) => `<button type="button" class="pick" data-fu="${d}">${l}</button>`).join("")}<button type="button" class="pick" data-fu="">None</button></div>`}</div>
     </div>
+    ${locked ? "" : chipBox("advPicks", CL.advice, 8)}
     <div class="actions">
       ${locked
         ? `<span class="chip s-${v.status}">${v.status === "done" ? "Completed" : "Sent to pharmacy"}</span><button class="btn ghost" id="reopen">Edit prescription</button>`
@@ -558,9 +750,17 @@ function drawConsult(){
     $("addMed").onclick = () => {
       const name = val("m-name"); if(!name){ toast("Type or pick a medicine first", true); return; }
       S.draft.push({medicine:name, frequency:$("m-freq").value, days:val("m-days"), instructions:val("m-note"), dispense_status:"pending"});
-      $("m-name").value = ""; $("m-note").value = ""; drawMeds(false); $("m-name").focus();
+      $("m-name").value = ""; $("m-note").value = ""; $("m-freq").value = FREQ[0]; $("m-days").value = "5";
+      if($("m-hint")) $("m-hint").hidden = true; drawMeds(false); $("m-name").focus();
     };
     $("m-name").onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); $("addMed").click(); } };
+    $("m-name").addEventListener("change", fillMedDefaults);
+    $("m-name").addEventListener("input", () => { if(MED_DEFAULTS.has(val("m-name").toLowerCase())) fillMedDefaults(); else if($("m-hint")) $("m-hint").hidden = true; });
+    wireChips("cmpPicks", "complaint", ", ");
+    wireChips("dxPicks", "dx", "; ");
+    Object.keys(CL.investigations).forEach(g => wireChips("inv-" + g.replace(/\W+/g, ""), "inv", ", "));
+    wireChips("advPicks", "advice", "\n");
+    $("fuPicks").onclick = e => { const b = e.target.closest("[data-fu]"); if(b) $("fu").value = b.dataset.fu ? addDays(today(), +b.dataset.fu) : ""; };
     $("send").onclick = e => busy(e.currentTarget, () => saveVisit(true));
     $("saveDraft").onclick = e => busy(e.currentTarget, () => saveVisit(false));
     $("print").onclick = e => busy(e.currentTarget, async () => { if(await saveVisit(false, true)) printVisit(S.visit, S.draft); });
@@ -592,7 +792,14 @@ async function saveVisit(send, quiet){
     }
   }
   if(send) fields.status = S.draft.length ? "pharmacy" : "done";
-  const {data, error} = await sb.from("visits").update(fields).eq("id", v.id).select("*, patients(*)").single();
+  fields.investigations = val("inv");
+  let {data, error} = await sb.from("visits").update(fields).eq("id", v.id).select("*, patients(*)").single();
+  if(error && /investigations/.test(error.message)){
+    // Database not updated yet: save everything else and say how to fix it
+    delete fields.investigations;
+    ({data, error} = await sb.from("visits").update(fields).eq("id", v.id).select("*, patients(*)").single());
+    if(!error) toast("Saved, but tests advised need a one-time setup: run consultation-tools.sql in Supabase.", true);
+  }
   if(error){ fail(error, "Couldn’t save visit"); return false; }
   S.visit = data;
   S.draft.forEach(m => m.dispense_status = "pending");
@@ -686,10 +893,12 @@ function goRecord(patientId){
 async function renderPatients(){
   $("left").innerHTML = `<h2>Patients</h2>
     <input id="psearch" placeholder="Name, phone or MR number" aria-label="Search patients" autocomplete="off" value="${esc(pQuery)}">
+    <button class="btn ghost small" id="pscan" style="margin-top:.5rem">Scan patient QR</button>
     <p class="muted" id="pcount" style="margin:.5rem 0;font-size:.9rem"></p>
     <ul class="queue" id="plist"></ul>
     <div class="actions" id="pmore" style="margin-top:.6rem"></div>`;
   let timer;
+  $("pscan").onclick = openScanner;
   $("psearch").oninput = e => { clearTimeout(timer); timer = setTimeout(() => { pQuery = e.target.value; loadPatientList(true); }, 300); };
   $("right").innerHTML = `<div class="empty">Pick a patient to see their record.</div>`;
   const first = S.patientId;
@@ -745,6 +954,7 @@ function drawRecord(editing){
     <div class="actions" style="margin-top:.25rem">
       ${inQueue ? `<span class="chip s-waiting">In today’s queue</span>` : `<button class="btn" id="queueP">Add to today’s queue</button>`}
       <button class="btn ghost" id="editP">Edit details</button>
+      ${window.ClinicQR ? `<button class="btn ghost" id="cardP">Print patient card</button>` : ""}
       ${waLink(p.phone, "") ? `<a class="btn wa" href="${esc(waLink(p.phone, `Assalam-o-Alaikum ${p.full_name}, this is ${S.clinic.clinic_name}. `))}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
       ${isDoc && visits.some(v => v.diagnosis) ? `<button class="btn ghost" id="printRec">Print or save record</button>` : ""}
     </div>`;
@@ -756,7 +966,8 @@ function drawRecord(editing){
       ${v.complaint ? `<p><span class="muted">Complaints:</span> ${esc(v.complaint)}</p>` : ""}
       <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis) || "<span class='muted'>Not recorded yet</span>"}</p>
       ${v.prescription_items.length ? `<div class="scroll"><table class="meds"><tbody>${v.prescription_items.map(m => `<tr><td>${esc(m.medicine)}${label[m.dispense_status] || ""}</td><td>${esc(m.frequency)}</td><td>${m.days ? esc(m.days) + " days" : ""}</td><td>${esc(m.instructions)}</td></tr>`).join("")}</tbody></table></div>` : ""}
-      ${v.advice ? `<p><span class="muted">Advice:</span> ${esc(v.advice)}</p>` : ""}
+      ${v.investigations ? `<p><span class="muted">Tests advised:</span> ${esc(v.investigations)}</p>` : ""}
+      ${v.advice ? `<p style="white-space:pre-line"><span class="muted">Advice:</span> ${esc(v.advice)}</p>` : ""}
       ${v.follow_up ? `<p><span class="muted">Follow-up:</span> ${fmtDate(v.follow_up)}</p>` : ""}
     </article>`
   : `<li><b>${fmtDate(v.visit_date)}</b> <span class="chip s-${v.status}">${STATUS[v.status]}</span></li>`;
@@ -780,6 +991,7 @@ function drawRecord(editing){
     return;
   }
   $("editP").onclick = () => drawRecord(true);
+  if($("cardP")) $("cardP").onclick = () => printCard(p);
   if($("queueP")) $("queueP").onclick = e => busy(e.currentTarget, async () => {
     const {error} = await sb.from("visits").insert({patient_id: p.id});
     if(error){ fail(error, "Couldn’t add to queue"); return; }
@@ -1287,6 +1499,7 @@ function renderSettings(){
     <div><label for="c-qual">Qualifications</label><input id="c-qual" value="${esc(c.qualifications)}" placeholder="e.g. MBBS, FCPS (Medicine)"></div>
     <div><label for="c-addr">Address</label><input id="c-addr" value="${esc(c.address)}"></div>
     <div><label for="c-ph">Phone</label><input id="c-ph" value="${esc(c.phone)}"></div>
+    <div><label for="c-wa">Clinic WhatsApp number (for patient QR codes)</label><input id="c-wa" inputmode="tel" value="${esc(c.whatsapp ?? "")}" placeholder="Leave empty to use the phone number above"></div>
     <div><button class="btn" id="saveClinic">Save clinic details</button></div></div>
     <div class="panel">
       <h2>Signature</h2>
@@ -1304,6 +1517,8 @@ function renderSettings(){
   showSig(c.signature, "This is how it prints above your name.");
   $("saveClinic").onclick = e => busy(e.currentTarget, async () => {
     const upd = {clinic_name:val("c-name") || "Dr Rasheed Wellness Clinic", doctor_name:val("c-doc"), qualifications:val("c-qual"), address:val("c-addr"), phone:val("c-ph")};
+    if("whatsapp" in c) upd.whatsapp = val("c-wa");
+    else if(val("c-wa")) toast("To save the WhatsApp number, first run consultation-tools.sql in Supabase.", true);
     const {data, error} = await sb.from("clinic_settings").update(upd).eq("id",1).select().single();
     if(error){ fail(error, "Couldn’t save"); return; }
     S.clinic = data; toast("Clinic details saved");
@@ -1445,10 +1660,11 @@ const medsTable = items => items.length
       <tbody>${items.map((m, i) => `<tr><td class="n">${i + 1}</td><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${esc(m.instructions)}</td></tr>`).join("")}</tbody></table>`
   : `<p>No medicines prescribed.</p>`;
 const field = (label, value) => value ? `<div><span class="lbl">${label}</span>${value}</div>` : "";
-function printHeader(){
+function printHeader(p){
   const c = S.clinic;
+  const qr = p && window.ClinicQR ? `<div class="hd-qr">${qrImg(patientQRText(p), "rx-qr")}<span>${clinicWaNumber() ? "WhatsApp us" : mr(p.mr_number)}</span></div>` : "";
   return `<div class="hd"><img class="print-logo" src="logo-print.png" alt="${esc(c.clinic_name)}">
-    <div class="dr"><b>${esc(c.doctor_name)}</b>${c.qualifications ? `<span class="q">${esc(c.qualifications)}</span>` : ""}${esc(c.address)}${c.phone ? "<br>Phone: " + esc(c.phone) : ""}</div></div>`;
+    <div class="hd-right"><div class="dr"><b>${esc(c.doctor_name)}</b>${c.qualifications ? `<span class="q">${esc(c.qualifications)}</span>` : ""}${esc(c.address)}${c.phone ? "<br>Phone: " + esc(c.phone) : ""}</div>${qr}</div></div>`;
 }
 // The doctor's signature, if one has been uploaded in Clinic details
 function signatureBlock(){
@@ -1477,16 +1693,17 @@ function clinicalBlock(v){
 }
 function printVisit(v, items){
   const p = v.patients;
-  doPrint(`${printHeader()}
+  doPrint(`${printHeader(p)}
     ${patientStrip(p, v.visit_date)}
     ${clinicalBlock(v)}
     <div class="rx">Rx</div>
     ${medsTable(items)}
     <div class="after"><div>
-        ${v.advice ? `<div class="sec"><span class="lbl">Advice</span>${esc(v.advice)}</div>` : ""}
+        ${v.investigations ? `<div class="sec"><span class="lbl">Investigations</span>${esc(v.investigations)}</div>` : ""}
+        ${v.advice ? `<div class="sec adv"><span class="lbl">Advice</span>${esc(v.advice)}</div>` : ""}
         ${v.follow_up ? `<div class="sec"><span class="lbl">Follow-up</span><b>${fmtDate(v.follow_up)}</b></div>` : ""}
       </div>${signatureBlock()}</div>
-    <div class="foot"><span>${esc(S.clinic.clinic_name)}</span><span>Please bring this prescription on your next visit.</span></div>`);
+    <div class="foot"><span>${esc(S.clinic.clinic_name)}${clinicWaNumber() ? " · Scan the code at the top to message us on WhatsApp" : ""}</span><span>Please bring this prescription on your next visit.</span></div>`);
 }
 function printRecord(p, visits){
   const done = visits.filter(v => v.diagnosis);
@@ -1497,7 +1714,8 @@ function printRecord(p, visits){
       <div class="vdate">${fmtDate(v.visit_date)}</div>
       ${clinicalBlock(v)}
       ${medsTable(v.prescription_items)}
-      ${v.advice ? `<div class="sec" style="margin-top:2mm"><span class="lbl">Advice</span>${esc(v.advice)}</div>` : ""}
+      ${v.investigations ? `<div class="sec" style="margin-top:2mm"><span class="lbl">Investigations</span>${esc(v.investigations)}</div>` : ""}
+      ${v.advice ? `<div class="sec adv" style="margin-top:2mm"><span class="lbl">Advice</span>${esc(v.advice)}</div>` : ""}
       ${v.follow_up ? `<div class="sec"><span class="lbl">Follow-up</span>${fmtDate(v.follow_up)}</div>` : ""}
     </div>`).join("")}
     <div class="after"><div></div>${signatureBlock()}</div>

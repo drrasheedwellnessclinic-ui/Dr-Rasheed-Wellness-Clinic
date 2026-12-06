@@ -194,9 +194,43 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .chip-p{display:inline-flex;align-items:center;gap:.3rem;background:var(--teal-wash);color:var(--teal);border-radius:999px;padding:.2rem .3rem .2rem .7rem;font-size:.9rem}
 .chip-p button{border:0;background:none;cursor:pointer;font-size:1.1rem;line-height:1;color:inherit;padding:0 .3rem}
 
-.login{min-height:100vh;display:grid;place-items:center;padding:1rem}
+.login{position:relative;min-height:100vh;display:grid;place-items:center;padding:2rem 1rem;overflow:hidden}
 .login .panel{width:100%;max-width:380px;padding:1.5rem}
-.login-logo{display:block;width:100%;max-width:280px;height:auto;margin:0 auto 1.25rem}
+.login-curve{position:absolute;right:-10%;bottom:-12%;width:min(900px,120vw);opacity:.55;pointer-events:none}
+.login-card{position:relative;width:100%;max-width:410px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:2rem 1.75rem 1.6rem;box-shadow:0 20px 50px -30px rgba(0,0,0,.35);transition:opacity .35s,transform .35s}
+.login-card.leave{opacity:0;transform:translateY(-10px)}
+.llogo{position:relative;width:100%;max-width:300px;aspect-ratio:900/378;margin:0 auto 1.1rem}
+.llogo img,.flyer img{position:absolute;inset:0;width:100%;height:100%}
+.lg .dark{display:none}
+@media (prefers-color-scheme:dark){.lg .light{display:none}.lg .dark{display:block}}
+.play .script{-webkit-mask-image:linear-gradient(100deg,#000 40%,transparent 52%);mask-image:linear-gradient(100deg,#000 40%,transparent 52%);-webkit-mask-size:260% 100%;mask-size:260% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:lwrite 1.45s cubic-bezier(.45,.05,.35,1) both}
+@keyframes lwrite{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
+.play .words{animation:lrise .55s 1.15s ease-out both}
+@keyframes lrise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.play .steth{-webkit-mask-image:linear-gradient(90deg,#000 45%,transparent 55%);mask-image:linear-gradient(90deg,#000 45%,transparent 55%);-webkit-mask-size:260% 100%;mask-size:260% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:lwrite .7s 1.5s ease-out both,lglow 1s 2.15s ease-in-out both}
+@keyframes lglow{0%,100%{filter:none}45%{filter:drop-shadow(0 0 6px rgba(222,233,51,.95)) drop-shadow(0 0 14px rgba(222,233,51,.6))}}
+.hello{text-align:center;margin:0}
+.hello b{display:block;font-size:1.35rem;line-height:1.25}
+.hello span{color:var(--ink-soft);font-size:.95rem}
+.play + .hello{animation:lrise .5s 1.9s ease-out both}
+.lform{margin-top:1.3rem;display:grid;gap:.9rem}
+.lfield{display:flex;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:9px}
+.lfield:focus-within{outline:3px solid var(--focus);outline-offset:1px}
+.lfield input{flex:1;border:0;background:none;font-size:16px;padding:.7rem .8rem;min-height:46px;outline:none}
+.eye{border:0;background:none;color:var(--ink-soft);cursor:pointer;padding:0 .75rem;min-height:44px;font-size:.85rem}
+.caps{color:var(--amber);font-size:.85rem;margin-top:.3rem}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.92rem}
+.lrow label{display:flex;gap:.45rem;align-items:center;margin:0;color:var(--ink);font-size:.92rem;cursor:pointer}
+.lrow input{width:18px;height:18px;accent-color:var(--teal)}
+.linkbtn{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:.4rem 0}
+.lgo{width:100%;min-height:50px;font-size:1.02rem;border-radius:10px}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-3px;margin-right:.5rem;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.shake{animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.ok-box{background:var(--green-wash);color:var(--green);border-radius:9px;padding:.7rem .8rem;font-size:.92rem}
+.flyer{position:fixed;z-index:50;pointer-events:none;transform-origin:0 0}
+@media (prefers-reduced-motion:reduce){.play .script,.play .words,.play .steth,.play + .hello,.shake,.login-card{animation:none!important;transition:none!important}}
 
 .modal{position:fixed;inset:0;background:rgba(10,25,28,.55);z-index:20;display:grid;place-items:center;padding:1rem}
 .modal .panel{width:100%;max-width:380px}
@@ -344,34 +378,141 @@ function start(){
     return;
   }
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  sb.auth.onAuthStateChange((event) => { if(event === "SIGNED_OUT") showLogin(); });
-  sb.auth.getSession().then(({data}) => data.session ? afterLogin(data.session.user) : showLogin());
+  // Opened from a "reset password" email: ask for a new password before going in
+  const recovering = /type=recovery/.test(location.hash);
+  sb.auth.onAuthStateChange((event) => {
+    if(event === "SIGNED_OUT") showLogin();
+    if(event === "PASSWORD_RECOVERY") showNewPassword();
+  });
+  sb.auth.getSession().then(({data}) => {
+    if(recovering){ if(data.session) showNewPassword(); return; }
+    data.session ? afterLogin(data.session.user) : showLogin();
+  });
 }
 
+const store = {get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k, v){ try{ v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} }};
+function greeting(){
+  const h = Number(new Intl.DateTimeFormat("en-GB", {timeZone: CLINIC_TIME_ZONE, hour: "numeric", hourCycle: "h23"}).format(new Date()));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+const LOGIN_LOGO = `<img class="light script" src="login-script.png" alt=""><img class="light words" src="login-words.png" alt=""><img class="light steth" src="login-steth.png" alt="">
+  <img class="dark script" src="login-dark-script.png" alt=""><img class="dark words" src="login-dark-words.png" alt="">`;
+function loginShell(inner){
+  const dateTxt = new Intl.DateTimeFormat("en-GB", {timeZone: CLINIC_TIME_ZONE, weekday: "long", day: "numeric", month: "long"}).format(new Date());
+  app.innerHTML = `<div class="login">
+    <svg class="login-curve" viewBox="0 0 900 500" aria-hidden="true"><path d="M30 470 C 260 420, 420 300, 560 330 S 820 470, 880 250" fill="none" stroke="#dee933" stroke-width="5" stroke-linecap="round"/><circle cx="880" cy="250" r="12" fill="#dee933"/></svg>
+    <section class="login-card" id="lcard" aria-labelledby="lhello">
+      <div class="llogo lg play" id="llogo" role="img" aria-label="Dr Rasheed Wellness Clinic">${LOGIN_LOGO}</div>
+      <p class="hello" id="lhello"><b>${greeting()}</b><span>${dateTxt}</span></p>
+      ${inner}
+    </section></div>`;
+}
+function shakeCard(){ const c = $("lcard"); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); }
 function showLogin(msg){
   stopLive();
   S.me = null;
-  app.innerHTML = `<div class="login"><form class="panel" id="loginForm">
-    <picture><source srcset="logo-on-dark.png" media="(prefers-color-scheme: dark)"><img class="login-logo" src="logo.png" alt="Dr Rasheed Wellness Clinic"></picture><p class="muted" style="margin-top:0;text-align:center">Sign in with your staff email.</p>
-    <div class="grid">
-      <div><label for="lemail">Email</label><input id="lemail" type="email" autocomplete="username" required></div>
-      <div><label for="lpass">Password</label><input id="lpass" type="password" autocomplete="current-password" required></div>
-    </div>
-    <div class="actions"><button class="btn" id="lbtn" type="submit">Sign in</button></div>
-    ${msg ? `<div class="error-box">${esc(msg)}</div>` : ""}
-    <div id="lerr"></div>
-  </form></div>`;
+  const saved = store.get("clinic-email");
+  loginShell(`<form class="lform" id="loginForm" novalidate>
+      <div><label for="lemail">Email</label><div class="lfield"><input id="lemail" type="email" autocomplete="username" value="${esc(saved || "")}" required></div></div>
+      <div><label for="lpass">Password</label><div class="lfield"><input id="lpass" type="password" autocomplete="current-password" required><button class="eye" id="leye" type="button" aria-pressed="false" aria-label="Show password">Show</button></div>
+        <div class="caps" id="lcaps" role="status" hidden>Caps Lock is on</div></div>
+      <div class="lrow"><label><input type="checkbox" id="lremember" ${saved ? "checked" : ""}> Remember my email</label><button class="linkbtn" type="button" id="lforgot">Forgot password?</button></div>
+      <div id="lerr">${msg ? `<div class="error-box" style="margin:0">${esc(msg)}</div>` : ""}</div>
+      <button class="btn lgo" id="lbtn" type="submit">Sign in</button>
+    </form>
+    <form class="lform" id="resetForm" hidden novalidate>
+      <p style="margin:0">Enter your staff email and we’ll send you a link to set a new password.</p>
+      <div><label for="remail">Email</label><div class="lfield"><input id="remail" type="email" autocomplete="username" required></div></div>
+      <div id="rmsg"></div>
+      <button class="btn lgo" type="submit" id="rbtn">Send reset link</button>
+      <button class="linkbtn" type="button" id="rback">Back to sign in</button>
+    </form>`);
+  (saved ? $("lpass") : $("lemail")).focus();
+  $("leye").onclick = () => {
+    const show = $("lpass").type === "password";
+    $("lpass").type = show ? "text" : "password";
+    $("leye").textContent = show ? "Hide" : "Show";
+    $("leye").setAttribute("aria-pressed", show); $("leye").setAttribute("aria-label", show ? "Hide password" : "Show password");
+    $("lpass").focus();
+  };
+  const caps = e => { if(e.getModifierState) $("lcaps").hidden = !e.getModifierState("CapsLock"); };
+  $("lpass").addEventListener("keydown", caps); $("lpass").addEventListener("keyup", caps);
+  $("lpass").addEventListener("blur", () => { $("lcaps").hidden = true; });
+  $("lforgot").onclick = () => { $("loginForm").hidden = true; $("resetForm").hidden = false; $("rmsg").innerHTML = ""; $("remail").value = val("lemail"); $("remail").focus(); };
+  $("rback").onclick = () => { $("resetForm").hidden = true; $("loginForm").hidden = false; $("lemail").focus(); };
+  $("resetForm").onsubmit = e => {
+    e.preventDefault();
+    const email = val("remail"); if(!email){ $("remail").focus(); return; }
+    busy($("rbtn"), async () => {
+      const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+      $("rmsg").innerHTML = !error
+        ? `<div class="ok-box">If that email belongs to a staff account, a reset link is on its way. Check the inbox and the spam folder.</div>`
+        : /not authori[sz]ed|rate limit|429|too many/i.test(error.message)
+          ? `<div class="error-box" style="margin:0">The clinic can’t send reset emails to this address yet. Ask the doctor to reset your password.</div>`
+          : `<div class="error-box" style="margin:0">Couldn’t send the link: ${esc(error.message)}</div>`;
+      if(!error) $("rbtn").textContent = "Send again";
+    });
+  };
   $("loginForm").onsubmit = e => {
     e.preventDefault();
-    busy($("lbtn"), async () => {
-      const {data, error} = await sb.auth.signInWithPassword({email: val("lemail"), password: $("lpass").value});
-      if(error){ $("lerr").innerHTML = `<div class="error-box">${error.message.includes("Invalid") ? "Email or password is wrong." : esc(error.message)}</div>`; return; }
-      await afterLogin(data.user);
+    const email = val("lemail"), pw = $("lpass").value, btn = $("lbtn");
+    if(!email || !pw){ $("lerr").innerHTML = `<div class="error-box" style="margin:0">Enter your email and password.</div>`; shakeCard(); return; }
+    $("lerr").innerHTML = "";
+    btn.disabled = true; btn.innerHTML = `<span class="spin" aria-hidden="true"></span>Signing in…`;
+    (async () => {
+      const {data, error} = await sb.auth.signInWithPassword({email, password: pw});
+      if(error){
+        btn.disabled = false; btn.textContent = "Sign in";
+        $("lerr").innerHTML = `<div class="error-box" style="margin:0">${/invalid/i.test(error.message) ? "Email or password is wrong." : esc(error.message)}</div>`;
+        shakeCard(); $("lpass").select(); return;
+      }
+      store.set("clinic-email", $("lremember").checked ? email : null);
+      await afterLogin(data.user, $("llogo").getBoundingClientRect());
+    })();
+  };
+}
+// Opened from a reset email: choose a new password, then go straight in
+function showNewPassword(){
+  stopLive();
+  loginShell(`<form class="lform" id="npForm" novalidate>
+      <p style="margin:0;text-align:center">Choose a new password for your account.</p>
+      <div><label for="np1">New password (at least 8 characters)</label><div class="lfield"><input id="np1" type="password" autocomplete="new-password" minlength="8" required></div></div>
+      <div><label for="np2">Type it again</label><div class="lfield"><input id="np2" type="password" autocomplete="new-password" required></div></div>
+      <div id="nperr"></div>
+      <button class="btn lgo" id="npbtn" type="submit">Save new password</button></form>`);
+  $("np1").focus();
+  $("npForm").onsubmit = e => {
+    e.preventDefault();
+    const bad = m => { $("nperr").innerHTML = `<div class="error-box" style="margin:0">${m}</div>`; shakeCard(); };
+    if($("np1").value.length < 8) return bad("Use at least 8 characters.");
+    if($("np1").value !== $("np2").value) return bad("The two passwords don’t match.");
+    busy($("npbtn"), async () => {
+      const {data, error} = await sb.auth.updateUser({password: $("np1").value});
+      if(error) return bad("Couldn’t save it: " + esc(error.message) + ". Ask for a new reset link.");
+      history.replaceState(null, "", location.pathname);
+      toast("Password changed");
+      await afterLogin(data.user, $("llogo").getBoundingClientRect());
     });
   };
 }
-
-async function afterLogin(user){
+// After signing in, the logo glides from the sign-in card up into the header
+function flyLogo(from){
+  const target = $("brand")?.querySelector("img");
+  if(!from || !target || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const to = target.getBoundingClientRect();
+  if(!to.width) return;
+  const fly = document.createElement("div");
+  fly.className = "flyer lg";
+  fly.innerHTML = LOGIN_LOGO;
+  Object.assign(fly.style, {left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px"});
+  document.body.appendChild(fly);
+  target.style.opacity = "0";
+  const sc = to.height / from.height, tw = from.width * sc;
+  const anim = fly.animate([{transform: "none"}, {transform: `translate(${to.left + (to.width - tw) / 2 - from.left}px, ${to.top - from.top}px) scale(${sc})`}],
+    {duration: 650, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards"});
+  anim.onfinish = () => { target.style.transition = "opacity .25s"; target.style.opacity = ""; fly.animate([{opacity: 1}, {opacity: 0}], {duration: 250, fill: "forwards"}).onfinish = () => fly.remove(); };
+}
+async function afterLogin(user, fromRect){
   const {data: prof, error} = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
   if(error){ showLogin("Couldn’t load your staff details: " + error.message); return; }
   if(!prof){ await sb.auth.signOut(); showLogin("This login isn’t set up as staff yet. Ask the doctor to add it."); return; }
@@ -379,6 +520,7 @@ async function afterLogin(user){
   S.view = "home";   // everyone starts on the dashboard
   await Promise.all([loadClinic(), loadMeds()]);
   renderShell();
+  flyLogo(fromRect);
   startLive();
 }
 

@@ -263,6 +263,25 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .sheet .ur{line-height:1.7;font-size:1em}
 .sheet td .ur,.sheet .sec div.ur{display:block;text-align:right}
 .meds td .ur{display:block;text-align:right}
+/* Billing */
+.paylist{list-style:none;margin:.3rem 0 0;padding:0}
+.payrow{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;padding:.6rem 0;border-top:1px solid var(--line)}
+.payrow .qname{flex:1 1 13rem;min-width:0}
+.payrow .qname span{display:block;font-weight:400;color:var(--ink-soft);font-size:.88rem}
+.pay-amt{display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap}
+.pay-amt input{width:6.5rem}
+.payrow select{width:auto}
+.pay-sum{font-size:.92rem;color:var(--ink-soft);text-align:right}
+.pay-sum b{color:var(--ink)}
+.fee-due{color:var(--amber)}
+.justpaid{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;background:var(--green-wash);color:var(--green);border-radius:8px;padding:.5rem .7rem;margin:.4rem 0}
+details.paid summary{cursor:pointer;margin-top:.8rem;color:var(--ink-soft)}
+.meds input.qty,.meds input.price{width:4.6rem;padding:.35rem .45rem}
+.meds td.amt,.meds th.amt{text-align:right;white-space:nowrap}
+.meds tr.off td{color:var(--ink-soft)}
+.rx-total{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:.4rem .8rem;margin:.7rem 0 0;font-size:1.05rem}
+.rx-total b{font-size:1.2rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sheet .hd{display:flex;justify-content:space-between;align-items:center;gap:6mm;padding-bottom:3mm;border-bottom:1.5pt solid #231f20}
 .sheet .print-logo{height:17mm;width:auto;display:block}
 .sheet .dr{text-align:right;font-size:8.5pt;line-height:1.4;color:#444}
@@ -295,6 +314,12 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .sheet .vdate{font-weight:700;font-size:11pt;margin-bottom:1mm}
 .sheet .vblock .clin{border:0;padding:1mm 0 2mm}
 .sheet .adv{white-space:pre-line}
+.sheet table.bill td.r,.sheet table.bill th.r{text-align:right;white-space:nowrap;width:1%;min-width:0}
+.sheet table.bill tfoot td{border:0;padding-top:1.2mm;font-size:10pt}
+.sheet table.bill tfoot tr:first-child td{border-top:.75pt solid #999;padding-top:2mm}
+.sheet table.bill tfoot .big td{font-weight:700;font-size:11.5pt}
+.sheet .paynote{margin-top:4mm;font-size:8.5pt;color:#444}
+.sheet .paynote div{margin-bottom:.8mm}
 .sheet .hd-right{display:flex;align-items:center;gap:4mm}
 .sheet .hd-qr{text-align:center;font-size:6.5pt;color:#555;line-height:1.1}
 .sheet .rx-qr{width:19mm;height:19mm;display:block;margin:0 auto .5mm}
@@ -466,6 +491,7 @@ function loginShell(inner){
 function shakeCard(){ const c = $("lcard"); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); }
 function showLogin(msg){
   stopLive();
+  justPaid = null; paidOpen = false; S.rxBill = {}; for(const k in payEdit) delete payEdit[k];
   const afterSplash = !!$("splash");
   S.me = null;
   const saved = store.get("clinic-email");
@@ -578,7 +604,7 @@ async function afterLogin(user, fromRect, fromSplash){
   if(!prof){ await sb.auth.signOut(); showLogin("This login isn’t set up as staff yet. Ask the doctor to add it."); return; }
   S.me = prof;
   S.view = "home";   // everyone starts on the dashboard
-  await Promise.all([loadClinic(), loadMeds(), fromSplash ? waitSplash() : null]);
+  await Promise.all([loadClinic(), loadMeds(), checkBilling(), fromSplash ? waitSplash() : null]);
   if(fromSplash && $("splash")) fromRect = $("splashLogo").getBoundingClientRect();
   renderShell();
   hideSplash(false);
@@ -591,8 +617,32 @@ async function loadClinic(){
   S.clinic = data || {clinic_name:"Dr Rasheed Wellness Clinic", doctor_name:"", qualifications:"", address:"", phone:""};
 }
 async function loadMeds(){
-  const {data} = await sb.from("medicines").select("name").order("name");
+  let {data, error} = await sb.from("medicines").select("name, price").order("name");
+  if(error) ({data} = await sb.from("medicines").select("name").order("name"));
   S.meds = (data || []).map(m => m.name);
+  S.prices = new Map((data || []).filter(m => m.price != null).map(m => [m.name.toLowerCase(), Number(m.price)]));
+}
+
+/* ---------- billing ---------- */
+const money = n => { const x = Number(n || 0); return "Rs " + x.toLocaleString("en-US", Number.isInteger(x) ? {} : {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
+const num = x => { const t = String(x ?? "").replace(/,/g, "").trim(); return t === "" ? NaN : Number(t); };
+const PAY = {cash: "Cash", card: "Card", online: "Online transfer"};
+const KIND = {consultation: "Consultation fee", medicines: "Medicines"};
+const receiptNo = n => "R-" + String(n ?? "").padStart(6, "0");
+// Midnight at the clinic (Pakistan time has no daylight saving)
+const dayStartIso = () => new Date(today() + "T00:00:00+05:00").toISOString();
+// Billing works once billing.sql has been run in Supabase
+async function checkBilling(){ const {error} = await sb.from("bills").select("id").limit(1); S.billsOk = !error; }
+// Add a patient to today's queue, and charge the consultation fee
+async function newVisit(patientId){
+  const res = await sb.from("visits").insert({patient_id: patientId}).select("id, token").single();
+  if(res.error || !S.billsOk) return res;
+  const fee = Number(S.clinic.consultation_fee) || 0;
+  if(fee > 0){
+    const {error} = await sb.from("bills").insert({visit_id: res.data.id, patient_id: patientId, kind: "consultation", amount: fee});
+    if(error) fail(error, "Added to the queue, but the consultation fee wasn’t recorded");
+  }
+  return res;
 }
 
 /* ---------- shell ---------- */
@@ -662,6 +712,7 @@ function startLive(){
     .on("postgres_changes", {event:"*", schema:"public", table:"visits"}, scheduleRefresh)
     .on("postgres_changes", {event:"*", schema:"public", table:"prescription_items"}, scheduleRefresh)
     .on("postgres_changes", {event:"*", schema:"public", table:"tasks"}, onTaskChange)
+    .on("postgres_changes", {event:"*", schema:"public", table:"bills"}, scheduleRefresh)
     .subscribe();
   poll = setInterval(() => refreshList(), 60000);
   document.addEventListener("visibilitychange", onVisible);
@@ -676,8 +727,11 @@ function scheduleRefresh(){ clearTimeout(refreshTimer); refreshTimer = setTimeou
 async function refreshList(){
   if(!S.me) return;
   if(S.view === "home") return refreshHome();
+  // Don't redraw a box someone is typing in
+  const typing = el => el && el.contains(document.activeElement) && document.activeElement.matches("input");
   if(S.view === "reception" || S.view === "doctor"){ await loadQueue(); drawQueue(); }
-  else if(S.view === "pharmacy"){ await loadPharmacyList(); drawPharmacyList(); if(S.selected) await openPharmacy(S.selected, true); }
+  if(S.view === "reception" && S.billsOk){ await loadBills(); if(!typing($("payPanel"))) drawPayments(); }
+  else if(S.view === "pharmacy"){ await loadPharmacyList(); drawPharmacyList(); if(S.selected && !typing($("right"))) await openPharmacy(S.selected, true); }
   // Reception saved vitals while the doctor has this patient open: show them, unless the doctor is already editing vitals
   if(S.view === "doctor" && S.visit && S.visit.status === "waiting" && !S.vitalsDirty && $("vs-sys")){
     const fresh = S.list.find(x => x.id === S.visit.id), keys = ["bp", "temperature", "weight", "pulse", "spo2"];
@@ -694,7 +748,7 @@ async function refreshList(){
 
 /* ---------- queue (reception + doctor) ---------- */
 async function loadQueue(){
-  const {data, error} = await sb.from("visits").select("*, patients(*)").eq("visit_date", today()).order("token");
+  const {data, error} = await sb.from("visits").select(`*, patients(*)${S.billsOk ? ", bills(kind, status, amount)" : ""}`).eq("visit_date", today()).order("token");
   if(error){ fail(error, "Couldn’t load the queue"); return; }
   S.list = data;
 }
@@ -703,10 +757,14 @@ function queueHtml(list, clickable, emptyMsg){
   return `<ul class="queue">${list.map(v => {
     const p = v.patients || {};
     const inner = `<span class="tok">${v.token}</span>
-      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${S.view === "reception" || S.view === "doctor" ? (hasVitals(v) ? ` · <b class="vt-ok">vitals taken</b>` : ` · no vitals yet`) : ""}</span></span>
+      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${S.view === "reception" || S.view === "doctor" ? (hasVitals(v) ? ` · <b class="vt-ok">vitals taken</b>` : ` · no vitals yet`) + feeTag(v) : ""}</span></span>
       <span class="chip s-${v.status}">${STATUS[v.status]}</span>`;
     return `<li>${clickable ? `<button class="qitem" data-open="${v.id}" aria-current="${S.selected===v.id}">${inner}</button>` : `<div class="qitem">${inner}</div>`}</li>`;
   }).join("")}</ul>`;
+}
+function feeTag(v){
+  const b = (v.bills || []).find(b => b.kind === "consultation");
+  return !b ? "" : b.status === "paid" ? " · fee paid" : ` · <b class="fee-due">fee due</b>`;
 }
 function drawQueue(){
   const left = $("left"); if(!left) return;
@@ -719,6 +777,7 @@ function drawQueue(){
 /* ---------- reception ---------- */
 async function renderReception(){
   $("right").innerHTML = `
+    ${S.billsOk ? `<div class="panel" id="payPanel"><h2>Payments</h2><p class="muted">Loading…</p></div>` : ""}
     <div class="panel" id="vitalsPanel"></div>
     <div class="panel"><div class="panel-head"><h2>Find a returning patient</h2><button class="btn ghost small" id="scanBtn">Scan patient QR</button></div>
       <input id="search" placeholder="Search by name, phone or MR number" aria-label="Search patients" autocomplete="off">
@@ -737,7 +796,57 @@ async function renderReception(){
   $("register").onclick = e => busy(e.currentTarget, registerPatient);
   $("scanBtn").onclick = openScanner;
   drawQueue();
-  await loadQueue(); drawQueue();
+  await Promise.all([loadQueue(), S.billsOk ? loadBills() : null]); drawQueue(); drawPayments();
+}
+
+async function loadBills(){
+  if(!S.billsOk) return;
+  const sel = "*, patients(full_name, mr_number), visits(token, visit_date)";
+  const [due, paid] = await Promise.all([
+    sb.from("bills").select(sel).eq("status", "due").order("created_at"),
+    sb.from("bills").select(sel).eq("status", "paid").gte("paid_at", dayStartIso()).order("paid_at", {ascending: false})
+  ]);
+  if(due.error){ fail(due.error, "Couldn’t load payments"); return; }
+  // A medicine bill of Rs 0 (nothing given) has nothing to collect
+  S.billsDue = due.data.filter(b => !(b.kind === "medicines" && Number(b.amount) === 0));
+  S.billsPaid = paid.data || [];
+}
+const payEdit = {};   // amounts and payment types typed but not yet saved, kept through live refreshes
+let paidOpen = false, justPaid = null;
+function drawPayments(){
+  const box = $("payPanel"); if(!box || !S.billsDue) return;
+  const paid = S.billsPaid, total = paid.reduce((a, b) => a + Number(b.amount), 0);
+  const split = Object.keys(PAY).map(k => [k, paid.filter(b => b.method === k).reduce((a, b) => a + Number(b.amount), 0)]).filter(x => x[1]);
+  const who = b => `<span class="qname">${esc(b.patients?.full_name)}<span>${mr(b.patients?.mr_number)}${b.visits ? ` · token ${b.visits.token}${b.visits.visit_date !== today() ? ", " + fmtDate(b.visits.visit_date) : ""}` : ""} · ${KIND[b.kind]}${b.kind === "medicines" ? ` (${b.items.length} item${b.items.length === 1 ? "" : "s"})` : ""}</span></span>`;
+  const methodSel = (b, e) => `<select data-method="${b.id}" aria-label="How ${esc(b.patients?.full_name)} paid">${Object.entries(PAY).map(([k, l]) => `<option value="${k}" ${(e.method || "cash") === k ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  box.innerHTML = `<div class="panel-head"><h2>Payments</h2><span class="pay-sum">Collected today <b>${money(total)}</b>${split.length > 1 ? `<br>${split.map(([k, n]) => PAY[k] + " " + money(n)).join(" · ")}` : ""}</span></div>
+    ${justPaid ? `<div class="justpaid"><span>${esc(justPaid.text)}</span><button class="btn small" data-receipt="${justPaid.visit}">Print receipt</button></div>` : ""}
+    ${S.billsDue.length ? `<h3 style="margin:.6rem 0 0">To collect</h3><ul class="paylist">${S.billsDue.map(b => { const e = payEdit[b.id] || {}; return `<li class="payrow">${who(b)}
+        <span class="pay-amt">${b.kind === "consultation" ? `<label class="sr" for="amt-${b.id}">Amount for ${esc(b.patients?.full_name)}</label>Rs <input id="amt-${b.id}" data-amt="${b.id}" inputmode="decimal" autocomplete="off" value="${esc(e.amount ?? Number(b.amount))}">` : `<b>${money(b.amount)}</b>`}</span>
+        ${methodSel(b, e)}<button class="btn small" data-collect="${b.id}">Collect</button></li>`; }).join("")}</ul>`
+      : `<p class="muted" style="margin:.2rem 0 0">Nothing to collect right now. The consultation fee appears here when a patient joins the queue, and the medicine bill when pharmacy dispenses.</p>`}
+    ${paid.length ? `<details class="paid" ${paidOpen ? "open" : ""}><summary>Paid today (${paid.length})</summary><ul class="paylist">${paid.map(b => `<li class="payrow">${who(b)}
+        <span class="pay-amt"><b>${money(b.amount)}</b> <span class="muted">${PAY[b.method] || ""}</span></span><button class="btn ghost small" data-receipt="${b.visit_id}">Receipt</button></li>`).join("")}</ul></details>` : ""}`;
+  box.querySelectorAll("[data-amt]").forEach(i => i.oninput = () => { (payEdit[i.dataset.amt] ||= {}).amount = i.value; });
+  box.querySelectorAll("[data-method]").forEach(sel => sel.onchange = () => { (payEdit[sel.dataset.method] ||= {}).method = sel.value; });
+  box.querySelectorAll("[data-collect]").forEach(btn => btn.onclick = () => busy(btn, () => collectBill(btn.dataset.collect)));
+  box.querySelectorAll("[data-receipt]").forEach(btn => btn.onclick = () => busy(btn, () => printReceipt(btn.dataset.receipt)));
+  const det = box.querySelector("details.paid"); if(det) det.ontoggle = () => { paidOpen = det.open; };
+}
+async function collectBill(id){
+  const b = S.billsDue.find(x => x.id === id); if(!b) return;
+  const e = payEdit[id] || {}, upd = {status: "paid", method: e.method || "cash"};
+  if(b.kind === "consultation"){
+    const a = num(e.amount ?? b.amount);
+    if(!(a >= 0)){ toast("Enter the fee as a number, for example 1000", true); return; }
+    upd.amount = a;
+  }
+  const {error} = await sb.from("bills").update(upd).eq("id", id).eq("status", "due");
+  if(error){ fail(error, "Couldn’t record the payment"); return; }
+  delete payEdit[id];
+  justPaid = {text: `${money(upd.amount ?? b.amount)} collected from ${b.patients?.full_name} (${PAY[upd.method].toLowerCase()})`, visit: b.visit_id};
+  toast("Payment recorded");
+  await Promise.all([loadBills(), loadQueue()]); drawPayments(); drawQueue();
 }
 async function searchPatients(raw){
   const box = $("results"); if(!box) return;
@@ -756,9 +865,10 @@ async function searchPatients(raw){
   }).join("") : `<li class="muted">No match. Register them below.</li>`;
 }
 async function addToQueue(patientId){
-  const {error} = await sb.from("visits").insert({patient_id: patientId});
+  const {error} = await newVisit(patientId);
   if(error){ fail(error, "Couldn’t add to queue"); return; }
   toast("Added to queue");
+  if(S.view === "reception"){ await loadBills(); drawPayments(); }
   if($("search")) { $("search").value = ""; $("results").innerHTML = ""; }
   await loadQueue(); drawQueue();
 }
@@ -769,8 +879,9 @@ async function registerPatient(){
   if(ageTxt !== "" && (isNaN(age) || age < 0 || age > 130)){ toast("Age must be a number between 0 and 130", true); return; }
   const {data: p, error} = await sb.from("patients").insert({full_name:name, phone:val("n-phone") || null, age, sex:$("n-sex").value}).select().single();
   if(error){ fail(error, "Couldn’t register patient"); return; }
-  const {error: e2} = await sb.from("visits").insert({patient_id: p.id});
+  const {error: e2} = await newVisit(p.id);
   if(e2){ fail(e2, "Patient registered but not added to queue"); return; }
+  if(S.view === "reception"){ await loadBills(); drawPayments(); }
   ["n-name","n-phone","n-age"].forEach(id => $(id).value = "");
   toast(`${name} registered as ${mr(p.mr_number)} and added to queue`);
   await loadQueue(); drawQueue();
@@ -928,10 +1039,11 @@ async function showCheckin(raw){
   $("ciClose").onclick = close;
   $("ciRecord").onclick = () => { close(); goRecord(p.id); };
   if($("ciQueue")) $("ciQueue").onclick = e => busy(e.currentTarget, async () => {
-    const {data: nv, error: e2} = await sb.from("visits").insert({patient_id: p.id}).select("token").single();
+    const {data: nv, error: e2} = await newVisit(p.id);
     if(e2){ fail(e2, "Couldn’t add to queue"); return; }
     close(); toast(`${p.full_name} checked in: token ${nv.token}`);
     if(S.view === "reception" || S.view === "doctor"){ await loadQueue(); drawQueue(); }
+    if(S.view === "reception"){ await loadBills(); drawPayments(); }
     if(S.view === "home") refreshHome();
   });
 }
@@ -1211,35 +1323,77 @@ async function renderPharmacy(){
   await loadPharmacyList(); drawPharmacyList();
   if(S.selected) openPharmacy(S.selected);
 }
+// How many to hand over: tablets, capsules and sachets from the dose and days (1-0-1 for 5 days = 10), anything else 1
+function estimateQty(m){
+  if(!/\b(tab|tabs|tablet|cap|caps|capsule|sachet)s?\b/i.test(m.medicine)) return 1;
+  const f = String(m.frequency || "").trim(), days = parseInt(m.days, 10);
+  const per = /^\d+(\s*[-+]\s*\d+)+$/.test(f) ? f.split(/[-+]/).reduce((a, x) => a + Number(x), 0) : 0;
+  return per && days ? per * days : 1;
+}
+S.rxBill = {};   // quantities and prices being entered at pharmacy, per prescription
 async function openPharmacy(id, silent){
   S.selected = id; drawPharmacyList();
-  const [{data: v, error}, {data: items}] = await Promise.all([
+  const [{data: v, error}, {data: items}, billRes] = await Promise.all([
     sb.from("visits").select("*, patients(*)").eq("id", id).single(),
-    sb.from("prescription_items").select("*").eq("visit_id", id).order("position")
+    sb.from("prescription_items").select("*").eq("visit_id", id).order("position"),
+    S.billsOk ? sb.from("bills").select("*").eq("visit_id", id).eq("kind", "medicines").maybeSingle() : {data: null}
   ]);
   if(error){ if(!silent) fail(error, "Couldn’t open prescription"); return; }
   S.visit = v; S.draft = items || [];
   const p = v.patients, done = v.status === "done", canEdit = v.status === "pharmacy";
   const label = {pending:["To give","s-waiting"], given:["Given","s-done"], out:["Out of stock","s-out"]};
+  const bill = billRes.data, billing = S.billsOk, paid = bill?.status === "paid";
+  const priceEdit = billing && !paid && (canEdit || done);
+  const d = S.rxBill[id] ||= {};
+  S.draft.forEach(m => {
+    if(d[m.id]) return;
+    const old = (bill?.items || []).find(x => x.name === m.medicine);
+    d[m.id] = old ? {qty: old.qty, price: old.price} : {qty: estimateQty(m), price: S.prices.get(m.medicine.toLowerCase()) ?? ""};
+  });
+  const lineAmt = m => m.dispense_status === "out" ? null : num(d[m.id].qty) * num(d[m.id].price);
+  const billCells = m => !billing ? "" : m.dispense_status === "out"
+    ? `<td colspan="3" class="muted">Not charged</td>`
+    : priceEdit
+      ? `<td><input class="qty" data-qty="${m.id}" inputmode="decimal" autocomplete="off" aria-label="Quantity of ${esc(m.medicine)}" value="${esc(d[m.id].qty)}"></td>
+         <td><input class="price" data-price="${m.id}" inputmode="decimal" autocomplete="off" aria-label="Price of one ${esc(m.medicine)} in rupees" placeholder="Rs" value="${esc(d[m.id].price)}"></td>
+         <td class="amt" id="amt-${m.id}">${isNaN(lineAmt(m)) ? "–" : money(lineAmt(m))}</td>`
+      : `<td>${esc(d[m.id].qty)}</td><td>${money(d[m.id].price)}</td><td class="amt">${money(lineAmt(m))}</td>`;
+  const totalNow = () => S.draft.reduce((a, m) => { const x = lineAmt(m); return a + (x === null || isNaN(x) ? 0 : x); }, 0);
   $("right").innerHTML = `<div class="panel">
     <div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")} · token ${v.token}${v.visit_date !== today() ? " · " + fmtDate(v.visit_date) : ""}</span></div>
     <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis)}</p>
-    <div class="scroll"><table class="meds"><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th><th>Status</th></tr></thead><tbody>
-    ${S.draft.map(m => `<tr><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${tx(m.instructions)}</td><td>
+    <div class="scroll"><table class="meds"><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th><th>Status</th>${billing ? `<th>Qty</th><th>Price each</th><th class="amt">Amount</th>` : ""}</tr></thead><tbody>
+    ${S.draft.map(m => `<tr class="${m.dispense_status === "out" ? "off" : ""}"><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${tx(m.instructions)}</td><td>
       ${canEdit ? `<select data-item="${m.id}" aria-label="Status of ${esc(m.medicine)}">
           <option value="pending" ${m.dispense_status==="pending"?"selected":""}>To give</option>
           <option value="given" ${m.dispense_status==="given"?"selected":""}>Given</option>
           <option value="out" ${m.dispense_status==="out"?"selected":""}>Out of stock</option></select>`
         : `<span class="chip ${label[m.dispense_status][1]}">${label[m.dispense_status][0]}</span>`}
-    </td></tr>`).join("")}</tbody></table></div>
+    </td>${billCells(m)}</tr>`).join("")}</tbody></table></div>
+    ${billing && S.draft.length ? `<div class="rx-total">${bill ? `<span class="chip ${paid ? "s-done" : "s-waiting"}">${paid ? `Paid at reception (${PAY[bill.method]?.toLowerCase() || "cash"})` : `Bill of ${money(bill.amount)} sent to reception`}</span>` : ""}<span>Total</span><b id="rxTotal">${money(totalNow())}</b></div>` : ""}
     <div class="actions">
-      ${done ? `<span class="chip s-done">Dispensed</span>` : canEdit ? `<button class="btn ghost small" id="allGiven">Mark all given</button><button class="btn" id="complete">Mark as dispensed</button>` : `<span class="chip s-waiting">Doctor is editing this prescription</span>`}
+      ${done ? `<span class="chip s-done">Dispensed</span>${priceEdit ? `<button class="btn" id="sendBill">${bill ? "Update bill" : "Send bill to reception"}</button>` : ""}`
+        : canEdit ? `<button class="btn ghost small" id="allGiven">Mark all given</button><button class="btn" id="complete">${billing ? "Dispense and send bill to reception" : "Mark as dispensed"}</button>` : `<span class="chip s-waiting">Doctor is editing this prescription</span>`}
       <button class="btn ghost" id="print">Print prescription</button>
     </div></div>`;
   $("right").querySelectorAll("[data-item]").forEach(s => s.onchange = async () => {
     const {error} = await sb.from("prescription_items").update({dispense_status:s.value}).eq("id", s.dataset.item);
     if(error){ fail(error, "Couldn’t update"); return; }
-    S.draft.find(m => m.id === s.dataset.item).dispense_status = s.value;
+    const was = S.draft.find(m => m.id === s.dataset.item), outChanged = (was.dispense_status === "out") !== (s.value === "out");
+    was.dispense_status = s.value;
+    if(billing && outChanged) await openPharmacy(v.id, true);
+  });
+  const recalc = () => {
+    S.draft.forEach(m => { const c = $("amt-" + m.id), x = lineAmt(m); if(c) c.textContent = x === null || isNaN(x) ? "–" : money(x); });
+    if($("rxTotal")) $("rxTotal").textContent = money(totalNow());
+  };
+  $("right").querySelectorAll("[data-qty]").forEach(i => i.oninput = () => { d[i.dataset.qty].qty = i.value; recalc(); });
+  $("right").querySelectorAll("[data-price]").forEach(i => i.oninput = () => { d[i.dataset.price].price = i.value; recalc(); });
+  if($("sendBill")) $("sendBill").onclick = e => busy(e.currentTarget, async () => {
+    const total = await saveMedicineBill(v, !!bill);
+    if(total === false) return;
+    toast(total ? `Bill of ${money(total)} sent to reception` : "Nothing was given, so there’s nothing to pay");
+    await openPharmacy(v.id, true);
   });
   if($("allGiven")) $("allGiven").onclick = e => busy(e.currentTarget, async () => {
     const {error} = await sb.from("prescription_items").update({dispense_status:"given"}).eq("visit_id", v.id).eq("dispense_status","pending");
@@ -1248,12 +1402,36 @@ async function openPharmacy(id, silent){
   });
   if($("complete")) $("complete").onclick = e => busy(e.currentTarget, async () => {
     if(S.draft.some(m => m.dispense_status === "pending")){ toast("Mark every medicine as given or out of stock", true); return; }
+    let total = null;
+    if(billing){ total = await saveMedicineBill(v, !!bill); if(total === false) return; }
     const {error} = await sb.from("visits").update({status:"done"}).eq("id", v.id);
     if(error){ fail(error, "Couldn’t complete"); return; }
-    toast("Marked as dispensed");
+    toast(total ? `Dispensed. Bill of ${money(total)} sent to reception` : "Marked as dispensed");
     await loadPharmacyList(); drawPharmacyList(); await openPharmacy(v.id, true);
   });
   $("print").onclick = () => printVisit(S.visit, S.draft);
+}
+
+// Turn the given medicines into a bill for reception, and remember each price for next time.
+// Returns the total, or false if something needs fixing first.
+async function saveMedicineBill(v, hasBill){
+  const d = S.rxBill[v.id] || {}, items = [];
+  for(const m of S.draft){
+    if(m.dispense_status !== "given") continue;
+    const qty = num(d[m.id]?.qty), price = num(d[m.id]?.price);
+    if(!(qty > 0)){ toast(`Enter how many of ${m.medicine} were given`, true); return false; }
+    if(!(price >= 0)){ toast(`Enter the price of one ${m.medicine}`, true); return false; }
+    items.push({name: m.medicine, qty, price});
+  }
+  const changed = items.filter(i => S.prices.get(i.name.toLowerCase()) !== i.price);
+  if(changed.length){
+    const {error} = await sb.from("medicines").upsert(changed.map(i => ({name: i.name, price: i.price})), {onConflict: "name"});
+    if(!error) changed.forEach(i => S.prices.set(i.name.toLowerCase(), i.price));
+  }
+  if(!items.length && !hasBill) return 0;
+  const {error} = await sb.from("bills").upsert({visit_id: v.id, patient_id: v.patient_id, kind: "medicines", items}, {onConflict: "visit_id,kind"});
+  if(error){ fail(error, "Couldn’t send the bill to reception"); return false; }
+  return items.reduce((a, i) => a + Math.round(i.qty * i.price * 100) / 100, 0);
 }
 
 /* ---------- patients log and records ---------- */
@@ -1430,7 +1608,7 @@ function drawRecord(editing){
   if($("cardP")) $("cardP").onclick = () => printCard(p);
   if($("delP")) $("delP").onclick = () => confirmDeletePatients([p], visits.length);
   if($("queueP")) $("queueP").onclick = e => busy(e.currentTarget, async () => {
-    const {error} = await sb.from("visits").insert({patient_id: p.id});
+    const {error} = await newVisit(p.id);
     if(error){ fail(error, "Couldn’t add to queue"); return; }
     toast(`${p.full_name} added to today’s queue`); await openPatient(p.id);
   });
@@ -1938,6 +2116,8 @@ function renderSettings(){
     <div><label for="c-qual">Qualifications</label><input id="c-qual" value="${esc(c.qualifications)}" placeholder="e.g. MBBS, FCPS (Medicine)"></div>
     <div><label for="c-addr">Address</label><input id="c-addr" value="${esc(c.address)}"></div>
     <div><label for="c-ph">Phone</label><input id="c-ph" value="${esc(c.phone)}"></div>
+    ${"consultation_fee" in c ? `<div><label for="c-fee">Consultation fee (Rs), charged when a patient joins the queue</label><input id="c-fee" inputmode="decimal" autocomplete="off" value="${Number(c.consultation_fee) || ""}" placeholder="e.g. 1000"></div>`
+      : `<p class="muted" style="margin:0">To charge fees and send medicine bills to reception, run <b>billing.sql</b> in Supabase, then reload the app.</p>`}
     <div><label for="c-wa">Clinic WhatsApp number (for patient QR codes)</label><input id="c-wa" inputmode="tel" value="${esc(c.whatsapp ?? "")}" placeholder="Leave empty to use the phone number above"></div>
     <div><button class="btn" id="saveClinic">Save clinic details</button></div></div>
     <div class="panel">
@@ -1956,6 +2136,11 @@ function renderSettings(){
   showSig(c.signature, "This is how it prints above your name.");
   $("saveClinic").onclick = e => busy(e.currentTarget, async () => {
     const upd = {clinic_name:val("c-name") || "Dr Rasheed Wellness Clinic", doctor_name:val("c-doc"), qualifications:val("c-qual"), address:val("c-addr"), phone:val("c-ph")};
+    if("consultation_fee" in c){
+      const fee = val("c-fee") === "" ? 0 : num(val("c-fee"));
+      if(!(fee >= 0)){ toast("Enter the consultation fee as a number, for example 1000", true); return; }
+      upd.consultation_fee = fee;
+    }
     if("whatsapp" in c) upd.whatsapp = val("c-wa");
     else if(val("c-wa")) toast("To save the WhatsApp number, first run consultation-tools.sql in Supabase.", true);
     const {data, error} = await sb.from("clinic_settings").update(upd).eq("id",1).select().single();
@@ -2144,6 +2329,32 @@ function printVisit(v, items){
         ${v.follow_up ? `<div class="sec"><span class="lbl">Follow-up</span><b>${fmtDate(v.follow_up)}</b></div>` : ""}
       </div>${signatureBlock()}</div>
     <div class="foot"><span>${esc(S.clinic.clinic_name)}${clinicWaNumber() ? " · Scan the code at the top to message us on WhatsApp" : ""}</span><span>Please bring this prescription on your next visit.</span></div>`);
+}
+async function printReceipt(visitId){
+  const [{data: v, error}, {data: bills, error: e2}] = await Promise.all([
+    sb.from("visits").select("*, patients(*)").eq("id", visitId).single(),
+    sb.from("bills").select("*").eq("visit_id", visitId).order("receipt_no")
+  ]);
+  if(error || e2){ fail(error || e2, "Couldn’t load the receipt"); return; }
+  const p = v.patients, rows = [], list = (bills || []).filter(b => Number(b.amount) > 0 || b.kind === "consultation");
+  let n = 0;
+  for(const b of list){
+    if(b.kind === "consultation") rows.push(`<tr><td class="n">${++n}</td><td>Consultation fee</td><td></td><td class="r"></td><td class="r">${money(b.amount)}</td></tr>`);
+    else b.items.forEach(i => rows.push(`<tr><td class="n">${++n}</td><td>${esc(i.name)}</td><td>${esc(i.qty)}</td><td class="r">${money(i.price)}</td><td class="r">${money(Math.round(i.qty * i.price * 100) / 100)}</td></tr>`));
+  }
+  const total = list.reduce((a, b) => a + Number(b.amount), 0), paidAmt = list.filter(b => b.status === "paid").reduce((a, b) => a + Number(b.amount), 0);
+  const time = t => new Date(t).toLocaleString("en-GB", {timeZone: CLINIC_TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true});
+  doPrint(`${printHeader(p)}
+    ${patientStrip(p, v.visit_date)}
+    <h2>Receipt</h2>
+    ${rows.length ? `<table class="bill"><thead><tr><th></th><th>Item</th><th>Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
+      <tbody>${rows.join("")}</tbody>
+      <tfoot><tr class="big"><td></td><td colspan="3">Total</td><td class="r">${money(total)}</td></tr>
+        <tr><td></td><td colspan="3">Paid</td><td class="r">${money(paidAmt)}</td></tr>
+        ${total - paidAmt > 0 ? `<tr class="big"><td></td><td colspan="3">Balance due</td><td class="r">${money(total - paidAmt)}</td></tr>` : ""}</tfoot></table>`
+      : `<p>No charges for this visit.</p>`}
+    <div class="paynote">${list.map(b => `<div>${KIND[b.kind]}: ${b.status === "paid" ? `paid ${money(b.amount)} by ${PAY[b.method]?.toLowerCase() || "cash"}, ${time(b.paid_at)}, receipt no. ${receiptNo(b.receipt_no)}` : `<b>not paid yet</b> (${money(b.amount)})`}</div>`).join("")}</div>
+    <div class="foot"><span>${esc(S.clinic.clinic_name)} · Thank you</span><span>Printed ${fmtDate(today())} by ${esc(S.me.full_name)}</span></div>`);
 }
 function printRecord(p, visits){
   const done = visits.filter(v => v.diagnosis);

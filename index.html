@@ -104,6 +104,13 @@ textarea{min-height:4.5rem;resize:vertical}
 .history{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.5rem}
 .history li{border-left:3px solid var(--line);padding:.2rem 0 .2rem .7rem;font-size:.92rem}
 .results li{display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+.pitem{grid-template-columns:1fr auto}
+.pitem .when{font-size:.8rem;color:var(--ink-soft);text-align:right;line-height:1.3}
+.mr{display:inline-block;font-weight:700;font-size:.85rem;background:var(--teal-wash);color:var(--teal);padding:.1rem .5rem;border-radius:6px;margin-top:.3rem;letter-spacing:.02em}
+.visit{border:1px solid var(--line);border-radius:8px;padding:.75rem .85rem;margin-top:.6rem}
+.visit-head{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.35rem}
+.visit-head .btn{margin-left:auto}
+.visit p{margin:.25rem 0}
 
 .login{min-height:100vh;display:grid;place-items:center;padding:1rem}
 .login .panel{width:100%;max-width:380px;padding:1.5rem}
@@ -134,8 +141,14 @@ textarea{min-height:4.5rem;resize:vertical}
 .sheet .sec b{display:block;font-size:.8rem;color:#4d6a70;font-weight:400}
 .sheet .sig{margin-top:2.5rem;text-align:right;font-size:.85rem;color:#4d6a70}
 .sheet .sig span{display:inline-block;border-top:1px solid #1a2a2e;padding-top:.3rem;min-width:11rem;text-align:center}
+.sheet h2{font-size:1.1rem;margin:1rem 0 .2rem}
+.sheet .vblock{border-top:1px solid #cfcfc8;padding-top:.5rem;margin-top:.7rem;break-inside:avoid}
+.sheet .vdate{font-weight:700;font-size:1rem}
+.sheet .foot{margin-top:1.5rem;font-size:.8rem;color:#5f5c57}
 @media print{
   @page{size:A5;margin:10mm}
+  @page record{size:A4;margin:14mm}
+  .sheet.record{page:record}
   body{background:#fff;padding:0}
   #app,.toast,.modal{display:none!important}
   #print-sheet{display:block!important}
@@ -152,27 +165,41 @@ textarea{min-height:4.5rem;resize:vertical}
 const SUPABASE_URL = "https://igaggkrsdhwczlcejkml.supabase.co";
 const SUPABASE_KEY = "sb_publishable_A6yG_seBWEqHxyd-xRQbYw_JF5cFE-s";
 const CLINIC_TIME_ZONE = "Asia/Karachi";
+const MR_PREFIX = "DRW-";   // patient MR numbers look like DRW-00001
 /* ============================================ */
 
 const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed"];
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
 const VIEWS = {
-  doctor:       [["doctor","Consultation"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
-  receptionist: [["reception","Reception"]],
+  doctor:       [["doctor","Consultation"],["patients","Patients"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
+  receptionist: [["reception","Reception"],["patients","Patients"]],
   pharmacist:   [["pharmacy","Pharmacy"]]
 };
 
 const app = document.getElementById("app");
 new Image().src = "logo-print.png"; // load early so it is ready for printing
 let sb = null;
-const S = { me:null, view:null, clinic:null, meds:[], list:[], selected:null, visit:null, draft:[], history:[] };
+const S = { me:null, view:null, clinic:null, meds:[], list:[], selected:null, visit:null, draft:[], history:[], patients:[], patientId:null, record:null };
 
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $ = id => document.getElementById(id);
 const val = id => ($(id)?.value ?? "").trim();
 const today = () => new Intl.DateTimeFormat("en-CA",{timeZone:CLINIC_TIME_ZONE,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const mr = n => MR_PREFIX + String(n ?? "").padStart(5, "0");
+// Turns what was typed in a search box into a database filter: name, phone or MR number (with or without "DRW-")
+function searchFilter(raw){
+  const t = String(raw || "").replace(/[,()*%\\:"']/g, " ").trim();
+  if(!t) return null;
+  const m = t.replace(/\s+/g, "").match(/^(?:[a-z]+-?)?0*(\d+)$/i);
+  if(m){
+    const num = m[1] || "0";
+    // "DRW-12" means MR number only; plain digits could be an MR number or part of a phone number
+    return /[a-z]/i.test(t) ? `mr_number.eq.${num}` : `phone.ilike.*${t.replace(/\D/g, "")}*,mr_number.eq.${num}`;
+  }
+  return `full_name.ilike.*${t}*,phone.ilike.*${t}*`;
+}
 const fmtDate = d => d ? new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}) : "";
 function toast(msg, bad){
   const t=$("toast"); t.textContent=msg; t.classList.toggle("bad",!!bad); t.classList.add("show");
@@ -251,7 +278,7 @@ function renderShell(){
       <div class="who"><button class="btn ghost small" id="pwBtn">Change password</button><button class="btn ghost small" id="outBtn">Sign out</button></div>
     </div></header>
     <main><div class="layout"><section id="left"></section><section id="right"></section></div></main>`;
-  app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { S.view = b.dataset.view; S.selected = null; S.visit = null; renderShell(); });
+  app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { S.view = b.dataset.view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); });
   $("outBtn").onclick = () => sb.auth.signOut();
   $("pwBtn").onclick = showPasswordDialog;
   renderView();
@@ -261,6 +288,7 @@ function renderView(){
   if(S.view === "reception") renderReception();
   else if(S.view === "doctor") renderDoctor();
   else if(S.view === "pharmacy") renderPharmacy();
+  else if(S.view === "patients") renderPatients();
   else renderSettings();
 }
 
@@ -299,7 +327,7 @@ function queueHtml(list, clickable, emptyMsg){
   return `<ul class="queue">${list.map(v => {
     const p = v.patients || {};
     const inner = `<span class="tok">${v.token}</span>
-      <span class="qname">${esc(p.full_name)}<span>${esc(p.age ?? "")} ${esc(p.sex ?? "")} · No. ${p.mr_number ?? ""}</span></span>
+      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}</span></span>
       <span class="chip s-${v.status}">${STATUS[v.status]}</span>`;
     return `<li>${clickable ? `<button class="qitem" data-open="${v.id}" aria-current="${S.selected===v.id}">${inner}</button>` : `<div class="qitem">${inner}</div>`}</li>`;
   }).join("")}</ul>`;
@@ -315,7 +343,7 @@ function drawQueue(){
 async function renderReception(){
   $("right").innerHTML = `
     <div class="panel"><h2>Find a returning patient</h2>
-      <input id="search" placeholder="Search by name, phone or patient number" aria-label="Search patients" autocomplete="off">
+      <input id="search" placeholder="Search by name, phone or MR number" aria-label="Search patients" autocomplete="off">
       <ul class="history results" id="results" style="margin-top:.6rem"></ul></div>
     <div class="panel"><h2>Register a new patient</h2>
       <div class="grid g2">
@@ -334,17 +362,14 @@ async function renderReception(){
 }
 async function searchPatients(raw){
   const box = $("results"); if(!box) return;
-  const t = raw.replace(/[,()*%\\:"']/g, " ").trim();
-  if(!t){ box.innerHTML = ""; return; }
-  let q = sb.from("patients").select("*").limit(20);
-  q = /^\d+$/.test(t)
-    ? q.or(`phone.ilike.*${t}*,mr_number.eq.${t}`)
-    : q.or(`full_name.ilike.*${t}*,phone.ilike.*${t}*`);
+  const f = searchFilter(raw);
+  if(!f){ box.innerHTML = ""; return; }
+  const q = sb.from("patients").select("*").limit(20).or(f);
   const {data, error} = await q.order("full_name");
   if(error){ fail(error, "Search failed"); return; }
   box.innerHTML = data.length ? data.map(p => {
     const inQ = S.list.some(v => v.patient_id === p.id && v.status !== "done");
-    return `<li><span><b>${esc(p.full_name)}</b> <span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}, ${esc(p.phone ?? "")} · No. ${p.mr_number}</span></span>
+    return `<li><span><b>${esc(p.full_name)}</b> <span class="muted">${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}, ${esc(p.phone ?? "")}</span></span>
       ${inQ ? `<span class="chip s-waiting">In queue</span>` : `<button class="btn small" data-add="${p.id}">Add to queue</button>`}</li>`;
   }).join("") : `<li class="muted">No match. Register them below.</li>`;
 }
@@ -365,7 +390,7 @@ async function registerPatient(){
   const {error: e2} = await sb.from("visits").insert({patient_id: p.id});
   if(e2){ fail(e2, "Patient registered but not added to queue"); return; }
   ["n-name","n-phone","n-age"].forEach(id => $(id).value = "");
-  toast(`${name} registered as No. ${p.mr_number} and added to queue`);
+  toast(`${name} registered as ${mr(p.mr_number)} and added to queue`);
   await loadQueue(); drawQueue();
 }
 
@@ -394,7 +419,7 @@ async function openVisit(id){
 function drawConsult(){
   const v = S.visit, p = v.patients, locked = v.status !== "waiting", dis = locked ? "disabled" : "";
   $("right").innerHTML = `<div class="panel">
-    <div class="patient-head"><h2>${esc(p.full_name)}</h2><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}, ${esc(p.phone ?? "")} · No. ${p.mr_number} · token ${v.token}</span></div>
+    <div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}, ${esc(p.phone ?? "")} · token ${v.token}</span><button class="btn ghost small" id="fullRec">Full record</button></div>
     ${S.history.length ? `<h3>Past visits</h3><ul class="history">${S.history.map(h => `<li><b>${fmtDate(h.visit_date)}</b>: ${esc(h.diagnosis)}<br><span class="muted">${(h.prescription_items||[]).map(m => esc(m.medicine) + " " + esc(m.frequency) + (m.days ? " × " + esc(m.days) + "d" : "")).join(", ") || "No medicines"}</span></li>`).join("")}</ul>` : `<p class="muted">First visit to the clinic.</p>`}
     <h3>Vitals</h3>
     <div class="grid g3">
@@ -428,6 +453,7 @@ function drawConsult(){
       <button class="btn ghost" id="print">Print prescription</button>
     </div></div>`;
   drawMeds(locked);
+  $("fullRec").onclick = () => goRecord(v.patient_id);
   if(!locked){
     $("medRows").onclick = e => { const i = e.target.dataset.rm; if(i !== undefined){ S.draft.splice(+i, 1); drawMeds(false); } };
     $("addMed").onclick = () => {
@@ -517,7 +543,7 @@ async function openPharmacy(id, silent){
   const p = v.patients, done = v.status === "done", canEdit = v.status === "pharmacy";
   const label = {pending:["To give","s-waiting"], given:["Given","s-done"], out:["Out of stock","s-out"]};
   $("right").innerHTML = `<div class="panel">
-    <div class="patient-head"><h2>${esc(p.full_name)}</h2><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")} · No. ${p.mr_number} · token ${v.token}${v.visit_date !== today() ? " · " + fmtDate(v.visit_date) : ""}</span></div>
+    <div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")} · token ${v.token}${v.visit_date !== today() ? " · " + fmtDate(v.visit_date) : ""}</span></div>
     <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis)}</p>
     <div class="scroll"><table class="meds"><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th><th>Status</th></tr></thead><tbody>
     ${S.draft.map(m => `<tr><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${esc(m.instructions)}</td><td>
@@ -549,6 +575,118 @@ async function openPharmacy(id, silent){
     await loadPharmacyList(); drawPharmacyList(); await openPharmacy(v.id, true);
   });
   $("print").onclick = () => printVisit(S.visit, S.draft);
+}
+
+/* ---------- patients log and records ---------- */
+const PAGE = 30;
+let pPage = 0, pQuery = "";
+function goRecord(patientId){
+  S.view = "patients"; S.patientId = patientId; pQuery = ""; S.selected = null; S.visit = null;
+  renderShell(); window.scrollTo(0, 0);
+}
+async function renderPatients(){
+  $("left").innerHTML = `<h2>Patients</h2>
+    <input id="psearch" placeholder="Name, phone or MR number" aria-label="Search patients" autocomplete="off" value="${esc(pQuery)}">
+    <p class="muted" id="pcount" style="margin:.5rem 0;font-size:.9rem"></p>
+    <ul class="queue" id="plist"></ul>
+    <div class="actions" id="pmore" style="margin-top:.6rem"></div>`;
+  let timer;
+  $("psearch").oninput = e => { clearTimeout(timer); timer = setTimeout(() => { pQuery = e.target.value; loadPatientList(true); }, 300); };
+  $("right").innerHTML = `<div class="empty">Pick a patient to see their record.</div>`;
+  const first = S.patientId;
+  await loadPatientList(true);
+  if(first) openPatient(first);
+}
+async function loadPatientList(reset){
+  if(reset){ pPage = 0; S.patients = []; }
+  let q = sb.from("patients").select("*, visits(visit_date)", {count:"exact"});
+  const f = searchFilter(pQuery); if(f) q = q.or(f);
+  const {data, error, count} = await q.order("mr_number", {ascending:false}).range(pPage * PAGE, pPage * PAGE + PAGE - 1);
+  if(error){ fail(error, "Couldn’t load patients"); return; }
+  S.patients = S.patients.concat(data); pPage++;
+  drawPatientList(count ?? S.patients.length);
+}
+function drawPatientList(count){
+  const list = $("plist"); if(!list) return;
+  $("pcount").textContent = count ? `${count} patient${count === 1 ? "" : "s"} ${pQuery.trim() ? "found" : "registered"}` : "";
+  list.innerHTML = S.patients.length ? S.patients.map(p => {
+    const dates = (p.visits || []).map(v => v.visit_date).sort(), last = dates[dates.length - 1];
+    return `<li><button class="qitem pitem" data-pid="${p.id}" aria-current="${S.patientId === p.id}">
+      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${p.phone ? " · " + esc(p.phone) : ""}</span></span>
+      <span class="when">${dates.length} visit${dates.length === 1 ? "" : "s"}${last ? "<br>" + fmtDate(last) : ""}</span></button></li>`;
+  }).join("") : `<div class="empty">${pQuery.trim() ? "No patient matches that search." : "No patients registered yet. Reception registers them."}</div>`;
+  list.querySelectorAll("[data-pid]").forEach(b => b.onclick = () => { openPatient(b.dataset.pid); if(matchMedia("(max-width:820px)").matches) $("right").scrollIntoView(); });
+  $("pmore").innerHTML = S.patients.length < count ? `<button class="btn ghost small" id="pmoreBtn">Show more</button>` : "";
+  if($("pmoreBtn")) $("pmoreBtn").onclick = e => busy(e.currentTarget, () => loadPatientList(false));
+}
+async function openPatient(id){
+  S.patientId = id;
+  $("left")?.querySelectorAll("[data-pid]").forEach(b => b.setAttribute("aria-current", b.dataset.pid === id));
+  const [{data: p, error}, {data: visits, error: e2}] = await Promise.all([
+    sb.from("patients").select("*").eq("id", id).single(),
+    sb.from("visits").select("*, prescription_items(*)").eq("patient_id", id).order("visit_date", {ascending:false}).order("token", {ascending:false})
+  ]);
+  if(error || e2){ fail(error || e2, "Couldn’t open record"); return; }
+  visits.forEach(v => { v.patients = p; v.prescription_items.sort((a, b) => a.position - b.position); });
+  S.record = {p, visits};
+  drawRecord(false);
+}
+function drawRecord(editing){
+  const {p, visits} = S.record, isDoc = S.me.role === "doctor";
+  const inQueue = visits.some(v => v.visit_date === today() && v.status !== "done");
+  const head = editing ? `<div class="grid g2">
+      <div><label for="e-name">Full name</label><input id="e-name" value="${esc(p.full_name)}"></div>
+      <div><label for="e-phone">Phone</label><input id="e-phone" inputmode="tel" value="${esc(p.phone ?? "")}"></div>
+      <div><label for="e-age">Age</label><input id="e-age" inputmode="numeric" value="${esc(p.age ?? "")}"></div>
+      <div><label for="e-sex">Sex</label><select id="e-sex">${["F","M","Other"].map(x => `<option value="${x}" ${p.sex === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+    </div>
+    <div class="actions"><button class="btn" id="saveP">Save details</button><button class="btn ghost" id="cancelP">Cancel</button></div>`
+  : `<div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div>
+      <span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${p.phone ? ", " + esc(p.phone) : ""}${p.created_at ? " · registered " + fmtDate(String(p.created_at).slice(0, 10)) : ""}</span></div>
+    <div class="actions" style="margin-top:.25rem">
+      ${inQueue ? `<span class="chip s-waiting">In today’s queue</span>` : `<button class="btn" id="queueP">Add to today’s queue</button>`}
+      <button class="btn ghost" id="editP">Edit details</button>
+      ${isDoc && visits.some(v => v.diagnosis) ? `<button class="btn ghost" id="printRec">Print or save record</button>` : ""}
+    </div>`;
+  const label = {pending:"", given:"", out:" (out of stock)"};
+  const visitHtml = (v, i) => isDoc ? `<article class="visit">
+      <div class="visit-head"><b>${fmtDate(v.visit_date)}</b><span class="chip s-${v.status}">${STATUS[v.status]}</span>
+        ${v.diagnosis ? `<button class="btn ghost small" data-printv="${i}">Print prescription</button>` : ""}</div>
+      ${vitalsText(v) ? `<p class="muted">${vitalsText(v)}</p>` : ""}
+      ${v.complaint ? `<p><span class="muted">Complaints:</span> ${esc(v.complaint)}</p>` : ""}
+      <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis) || "<span class='muted'>Not recorded yet</span>"}</p>
+      ${v.prescription_items.length ? `<div class="scroll"><table class="meds"><tbody>${v.prescription_items.map(m => `<tr><td>${esc(m.medicine)}${label[m.dispense_status] || ""}</td><td>${esc(m.frequency)}</td><td>${m.days ? esc(m.days) + " days" : ""}</td><td>${esc(m.instructions)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${v.advice ? `<p><span class="muted">Advice:</span> ${esc(v.advice)}</p>` : ""}
+      ${v.follow_up ? `<p><span class="muted">Follow-up:</span> ${fmtDate(v.follow_up)}</p>` : ""}
+    </article>`
+  : `<li><b>${fmtDate(v.visit_date)}</b> <span class="chip s-${v.status}">${STATUS[v.status]}</span></li>`;
+  $("right").innerHTML = `<div class="panel">${head}
+    <h3>Visits (${visits.length})</h3>
+    ${visits.length ? (isDoc ? visits.map(visitHtml).join("") : `<ul class="history">${visits.map(visitHtml).join("")}</ul>`) : `<p class="muted">No visits yet.</p>`}
+  </div>`;
+  if(editing){
+    $("cancelP").onclick = () => drawRecord(false);
+    $("saveP").onclick = e => busy(e.currentTarget, async () => {
+      const name = val("e-name"); if(!name){ toast("Name can’t be empty", true); return; }
+      const ageTxt = val("e-age"), age = ageTxt === "" ? null : parseInt(ageTxt, 10);
+      if(ageTxt !== "" && (isNaN(age) || age < 0 || age > 130)){ toast("Age must be a number between 0 and 130", true); return; }
+      const {data, error} = await sb.from("patients").update({full_name:name, phone:val("e-phone") || null, age, sex:$("e-sex").value}).eq("id", p.id).select().single();
+      if(error){ fail(error, "Couldn’t save details"); return; }
+      S.record.p = data; S.record.visits.forEach(v => v.patients = data);
+      const inList = S.patients.find(x => x.id === p.id); if(inList) Object.assign(inList, data);
+      drawPatientList(Math.max(S.patients.length, Number(($("pcount").textContent.match(/\d+/) || [0])[0])));
+      drawRecord(false); toast("Details saved");
+    });
+    return;
+  }
+  $("editP").onclick = () => drawRecord(true);
+  if($("queueP")) $("queueP").onclick = e => busy(e.currentTarget, async () => {
+    const {error} = await sb.from("visits").insert({patient_id: p.id});
+    if(error){ fail(error, "Couldn’t add to queue"); return; }
+    toast(`${p.full_name} added to today’s queue`); await openPatient(p.id);
+  });
+  if($("printRec")) $("printRec").onclick = () => printRecord(p, visits);
+  $("right").querySelectorAll("[data-printv]").forEach(b => b.onclick = () => { const v = visits[+b.dataset.printv]; printVisit(v, v.prescription_items); });
 }
 
 /* ---------- clinic details (doctor) ---------- */
@@ -597,23 +735,49 @@ function showPasswordDialog(){
 }
 
 /* ---------- printout ---------- */
+const vitalsText = v => [v.bp && "BP " + esc(v.bp), v.temperature && "Temp " + esc(v.temperature) + "°F", v.weight && "Wt " + esc(v.weight) + " kg"].filter(Boolean).join(", ");
+const medsTable = items => items.length ? `<table><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th></tr></thead><tbody>${items.map(m => `<tr><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${esc(m.instructions)}</td></tr>`).join("")}</tbody></table>` : `<p>No medicines prescribed.</p>`;
+function printHeader(){
+  const c = S.clinic;
+  return `<div class="hd"><div><img class="print-logo" src="logo-print.png" alt="${esc(c.clinic_name)}"><div style="font-size:.85rem;color:#4d6a70">${esc(c.address)}${c.phone ? "<br>" + esc(c.phone) : ""}</div></div>
+      <div class="dr"><b style="color:#1a2a2e;font-size:1rem">${esc(c.doctor_name)}</b><br>${esc(c.qualifications)}</div></div>`;
+}
+function doPrint(html, record){
+  const sheet = $("print-sheet");
+  sheet.className = record ? "sheet record" : "sheet";
+  sheet.innerHTML = html;
+  const logo = sheet.querySelector("img");
+  (logo.complete ? Promise.resolve() : logo.decode().catch(() => {})).then(() => window.print());
+}
 function printVisit(v, items){
-  const p = v.patients, c = S.clinic;
-  const vit = [v.bp && "BP " + esc(v.bp), v.temperature && "Temp " + esc(v.temperature) + "°F", v.weight && "Wt " + esc(v.weight) + " kg"].filter(Boolean).join(", ");
-  $("print-sheet").innerHTML = `
-    <div class="hd"><div><img class="print-logo" src="logo-print.png" alt="${esc(c.clinic_name)}"><div style="font-size:.85rem;color:#4d6a70">${esc(c.address)}${c.phone ? "<br>" + esc(c.phone) : ""}</div></div>
-      <div class="dr"><b style="color:#1a2a2e;font-size:1rem">${esc(c.doctor_name)}</b><br>${esc(c.qualifications)}</div></div>
-    <div class="pt"><div><b>Patient</b>${esc(p.full_name)}</div><div><b>Age / sex</b>${esc(p.age ?? "")} ${esc(p.sex ?? "")}</div><div><b>Patient no.</b>${p.mr_number}</div><div><b>Date</b>${fmtDate(v.visit_date)}</div></div>
+  const p = v.patients, c = S.clinic, vit = vitalsText(v);
+  doPrint(`${printHeader()}
+    <div class="pt"><div><b>Patient</b>${esc(p.full_name)}</div><div><b>Age / sex</b>${esc(p.age ?? "")} ${esc(p.sex ?? "")}</div><div><b>MR no.</b>${mr(p.mr_number)}</div><div><b>Date</b>${fmtDate(v.visit_date)}</div></div>
     ${vit ? `<div class="sec"><b>Vitals</b>${vit}</div>` : ""}
     ${v.complaint ? `<div class="sec"><b>Complaints</b>${esc(v.complaint)}</div>` : ""}
     <div class="sec"><b>Diagnosis</b>${esc(v.diagnosis) || "–"}</div>
     <div class="rx">Rx</div>
-    ${items.length ? `<table><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th></tr></thead><tbody>${items.map(m => `<tr><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${esc(m.instructions)}</td></tr>`).join("")}</tbody></table>` : `<p>No medicines prescribed.</p>`}
+    ${medsTable(items)}
     ${v.advice ? `<div class="sec"><b>Advice</b>${esc(v.advice)}</div>` : ""}
     ${v.follow_up ? `<div class="sec"><b>Follow-up</b>${fmtDate(v.follow_up)}</div>` : ""}
-    <div class="sig"><span>${esc(c.doctor_name)}</span></div>`;
-  const logo = $("print-sheet").querySelector("img");
-  (logo.complete ? Promise.resolve() : logo.decode().catch(() => {})).then(() => window.print());
+    <div class="sig"><span>${esc(c.doctor_name)}</span></div>`);
+}
+function printRecord(p, visits){
+  const done = visits.filter(v => v.diagnosis);
+  doPrint(`${printHeader()}
+    <div class="pt"><div><b>Patient</b>${esc(p.full_name)}</div><div><b>MR no.</b>${mr(p.mr_number)}</div><div><b>Age / sex</b>${esc(p.age ?? "")} ${esc(p.sex ?? "")}</div><div><b>Phone</b>${esc(p.phone ?? "")}</div></div>
+    <h2>Medical record: ${done.length} visit${done.length === 1 ? "" : "s"}</h2>
+    ${done.map(v => { const vit = vitalsText(v); return `<div class="vblock">
+      <div class="vdate">${fmtDate(v.visit_date)}</div>
+      ${vit ? `<div class="sec"><b>Vitals</b>${vit}</div>` : ""}
+      ${v.complaint ? `<div class="sec"><b>Complaints</b>${esc(v.complaint)}</div>` : ""}
+      <div class="sec"><b>Diagnosis</b>${esc(v.diagnosis)}</div>
+      ${medsTable(v.prescription_items)}
+      ${v.advice ? `<div class="sec"><b>Advice</b>${esc(v.advice)}</div>` : ""}
+      ${v.follow_up ? `<div class="sec"><b>Follow-up</b>${fmtDate(v.follow_up)}</div>` : ""}
+    </div>`; }).join("")}
+    <div class="foot">Printed on ${fmtDate(today())} by ${esc(S.clinic.clinic_name)}.</div>
+    <div class="sig"><span>${esc(S.clinic.doctor_name)}</span></div>`, true);
 }
 
 start();

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Clinic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root{
+  --ink:#16323a; --ink-soft:#4d6a70; --line:#cfdcd8; --paper:#f3f7f5; --surface:#ffffff;
+  --teal:#1f6f78; --teal-wash:#e1efee; --green:#2e7d4f; --green-wash:#e3f2e8;
+  --amber:#a86412; --amber-wash:#fbefdc; --red:#b23a3a; --red-wash:#f8e3e3;
+  --focus:#3a8fd6; --on-teal:#ffffff;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ink:#e2ecea; --ink-soft:#9fb5b3; --line:#2c4247; --paper:#0f1c1f; --surface:#162629;
+    --teal:#5fb7bf; --teal-wash:#1b3639; --green:#6cc08f; --green-wash:#173326;
+    --amber:#e3a65a; --amber-wash:#3a2a14; --red:#e78585; --red-wash:#3b1d1d; --on-teal:#0f1c1f;
+    color-scheme: dark;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+
+header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.bar{max-width:1100px;margin:0 auto;padding:.7rem 1rem;display:flex;gap:.75rem 1rem;align-items:center;flex-wrap:wrap}
+.brand{font-family:"Newsreader",Georgia,serif;font-size:1.3rem;font-weight:600;letter-spacing:-.01em;margin-right:auto;line-height:1.15}
+.brand small{display:block;font-family:"Atkinson Hyperlegible",sans-serif;font-size:.8rem;font-weight:400;color:var(--ink-soft)}
+.tabs{display:flex;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px}
+.tabs button{border:0;background:none;padding:.35rem .85rem;border-radius:999px;cursor:pointer;color:var(--ink-soft)}
+.tabs button[aria-pressed="true"]{background:var(--teal);color:var(--on-teal)}
+.who{display:flex;gap:.4rem;align-items:center}
+
+main{max-width:1100px;margin:0 auto;padding:1.25rem 1rem 3rem}
+.layout{display:grid;grid-template-columns:300px 1fr;gap:1.25rem;align-items:start}
+.layout > section{min-width:0}
+@media (max-width:820px){
+  .layout{grid-template-columns:1fr}
+  header.top{position:static}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+  .tabs button{white-space:nowrap}
+}
+h1,h2{font-family:"Newsreader",Georgia,serif;font-weight:600;letter-spacing:-.01em}
+h2{font-size:1.4rem;margin:0 0 .75rem}
+h3{font-size:1rem;margin:1.25rem 0 .5rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1rem}
+.panel + .panel{margin-top:1rem}
+.muted{color:var(--ink-soft)}
+.empty{padding:1.25rem;text-align:center;color:var(--ink-soft);border:1px dashed var(--line);border-radius:10px}
+.error-box{background:var(--red-wash);color:var(--red);padding:.6rem .8rem;border-radius:8px;margin-top:.75rem}
+
+.queue{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.4rem}
+.qitem{width:100%;text-align:left;display:grid;grid-template-columns:2.4rem 1fr auto;gap:.6rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.55rem .6rem}
+button.qitem{cursor:pointer}
+.qitem[aria-current="true"]{border-color:var(--teal);box-shadow:inset 3px 0 0 var(--teal)}
+.tok{font-family:"Newsreader",Georgia,serif;font-size:1.3rem;font-weight:600;color:var(--teal);text-align:center}
+.qname{font-weight:700;line-height:1.2}
+.qname span{display:block;font-weight:400;font-size:.85rem;color:var(--ink-soft)}
+.chip{font-size:.78rem;padding:.15rem .55rem;border-radius:999px;white-space:nowrap}
+.s-waiting{background:var(--amber-wash);color:var(--amber)}
+.s-pharmacy{background:var(--teal-wash);color:var(--teal)}
+.s-done{background:var(--green-wash);color:var(--green)}
+.s-out{background:var(--red-wash);color:var(--red)}
+
+label{display:block;font-size:.85rem;color:var(--ink-soft);margin-bottom:.2rem}
+input,select,textarea{width:100%;padding:.55rem .6rem;border:1px solid var(--line);border-radius:7px;background:var(--paper)}
+input:disabled,textarea:disabled{opacity:.75}
+textarea{min-height:4.5rem;resize:vertical}
+.grid{display:grid;gap:.75rem}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+.g-med{grid-template-columns:2fr 1fr 1fr}
+@media (max-width:520px){.g2,.g3,.g-med{grid-template-columns:1fr}}
+.btn{border:1px solid var(--teal);background:var(--teal);color:var(--on-teal);padding:.55rem 1rem;border-radius:7px;cursor:pointer;font-weight:700}
+.btn.ghost{background:transparent;color:var(--teal)}
+.btn.small{padding:.3rem .65rem;font-size:.85rem;font-weight:400}
+.btn.danger{border-color:var(--red);color:var(--red);background:transparent}
+.btn:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem;align-items:center}
+
+.patient-head{display:flex;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:.75rem;margin-bottom:.5rem}
+.patient-head h2{margin:0}
+.meds{width:100%;border-collapse:collapse;font-size:.92rem}
+.meds th{text-align:left;font-weight:400;color:var(--ink-soft);border-bottom:1px solid var(--line);padding:.35rem .4rem}
+.meds td{border-bottom:1px solid var(--line);padding:.45rem .4rem;vertical-align:middle}
+.scroll{overflow-x:auto}
+.history{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.5rem}
+.history li{border-left:3px solid var(--line);padding:.2rem 0 .2rem .7rem;font-size:.92rem}
+.results li{display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+
+.login{min-height:100vh;display:grid;place-items:center;padding:1rem}
+.login .panel{width:100%;max-width:380px;padding:1.5rem}
+.login h1{font-size:1.8rem;margin:0 0 .25rem}
+
+.modal{position:fixed;inset:0;background:rgba(10,25,28,.55);z-index:20;display:grid;place-items:center;padding:1rem}
+.modal .panel{width:100%;max-width:380px}
+
+.toast{position:fixed;left:50%;bottom:calc(1rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:.6rem 1rem;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
+.toast.show{opacity:1}
+.toast.bad{background:var(--red);color:#fff}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}}
+
+/* Printed prescription */
+#print-sheet{display:none}
+.sheet{background:#fff;color:#1a2a2e;font-size:.95rem}
+.sheet .hd{display:flex;justify-content:space-between;gap:1rem;border-bottom:2px solid #1f6f78;padding-bottom:.8rem}
+.sheet .cn{font-family:"Newsreader",Georgia,serif;font-size:1.6rem;font-weight:600;line-height:1.1}
+.sheet .dr{text-align:right;font-size:.85rem;color:#4d6a70}
+.sheet .pt{display:grid;grid-template-columns:repeat(4,auto);gap:.2rem 1.2rem;padding:.8rem 0;border-bottom:1px solid #cfdcd8;font-size:.88rem}
+.sheet .pt b{display:block;font-size:.75rem;color:#4d6a70;font-weight:400}
+.sheet .rx{font-family:"Newsreader",Georgia,serif;font-size:2.2rem;font-weight:600;color:#1f6f78;margin:.6rem 0 0}
+.sheet table{width:100%;border-collapse:collapse;margin:.3rem 0 1rem}
+.sheet td,.sheet th{padding:.4rem .3rem;border-bottom:1px solid #e3ebe9;text-align:left;font-size:.9rem}
+.sheet th{font-weight:400;color:#4d6a70;font-size:.8rem}
+.sheet .sec{margin:.6rem 0}
+.sheet .sec b{display:block;font-size:.8rem;color:#4d6a70;font-weight:400}
+.sheet .sig{margin-top:2.5rem;text-align:right;font-size:.85rem;color:#4d6a70}
+.sheet .sig span{display:inline-block;border-top:1px solid #1a2a2e;padding-top:.3rem;min-width:11rem;text-align:center}
+@media print{
+  @page{size:A5;margin:10mm}
+  body{background:#fff;padding:0}
+  #app,.toast,.modal{display:none!important}
+  #print-sheet{display:block!important}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="print-sheet" class="sheet"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ================= Settings ================= */
+const SUPABASE_URL = "https://igaggkrsdhwczlcejkml.supabase.co";
+const SUPABASE_KEY = "sb_publishable_A6yG_seBWEqHxyd-xRQbYw_JF5cFE-s";
+const CLINIC_TIME_ZONE = "Asia/Karachi";
+/* ============================================ */
+
+const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed"];
+const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
+const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
+const VIEWS = {
+  doctor:       [["doctor","Consultation"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
+  receptionist: [["reception","Reception"]],
+  pharmacist:   [["pharmacy","Pharmacy"]]
+};
+
+const app = document.getElementById("app");
+let sb = null;
+const S = { me:null, view:null, clinic:null, meds:[], list:[], selected:null, visit:null, draft:[], history:[] };
+
+/* ---------- helpers ---------- */
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+const val = id => ($(id)?.value ?? "").trim();
+const today = () => new Intl.DateTimeFormat("en-CA",{timeZone:CLINIC_TIME_ZONE,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const fmtDate = d => d ? new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}) : "";
+function toast(msg, bad){
+  const t=$("toast"); t.textContent=msg; t.classList.toggle("bad",!!bad); t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"), bad?5000:2500);
+}
+function fail(error, what){
+  console.error(what, error);
+  const msg = error?.message || String(error);
+  toast(`${what}: ${msg}`, true);
+}
+async function busy(btn, fn){
+  if(btn){ btn.disabled = true; }
+  try{ await fn(); } finally { if(btn && btn.isConnected) btn.disabled = false; }
+}
+
+/* ---------- start-up and login ---------- */
+function start(){
+  if(!window.supabase){
+    app.innerHTML = `<div class="login"><div class="panel"><h1>Can’t connect</h1><p>The app couldn’t load. Check the internet connection and reload the page.</p></div></div>`;
+    return;
+  }
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  sb.auth.onAuthStateChange((event) => { if(event === "SIGNED_OUT") showLogin(); });
+  sb.auth.getSession().then(({data}) => data.session ? afterLogin(data.session.user) : showLogin());
+}
+
+function showLogin(msg){
+  stopLive();
+  S.me = null;
+  app.innerHTML = `<div class="login"><form class="panel" id="loginForm">
+    <h1>Clinic</h1><p class="muted" style="margin-top:0">Sign in with your staff email.</p>
+    <div class="grid">
+      <div><label for="lemail">Email</label><input id="lemail" type="email" autocomplete="username" required></div>
+      <div><label for="lpass">Password</label><input id="lpass" type="password" autocomplete="current-password" required></div>
+    </div>
+    <div class="actions"><button class="btn" id="lbtn" type="submit">Sign in</button></div>
+    ${msg ? `<div class="error-box">${esc(msg)}</div>` : ""}
+    <div id="lerr"></div>
+  </form></div>`;
+  $("loginForm").onsubmit = e => {
+    e.preventDefault();
+    busy($("lbtn"), async () => {
+      const {data, error} = await sb.auth.signInWithPassword({email: val("lemail"), password: $("lpass").value});
+      if(error){ $("lerr").innerHTML = `<div class="error-box">${error.message.includes("Invalid") ? "Email or password is wrong." : esc(error.message)}</div>`; return; }
+      await afterLogin(data.user);
+    });
+  };
+}
+
+async function afterLogin(user){
+  const {data: prof, error} = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  if(error){ showLogin("Couldn’t load your staff details: " + error.message); return; }
+  if(!prof){ await sb.auth.signOut(); showLogin("This login isn’t set up as staff yet. Ask the doctor to add it."); return; }
+  S.me = prof;
+  S.view = VIEWS[prof.role][0][0];
+  await Promise.all([loadClinic(), loadMeds()]);
+  renderShell();
+  startLive();
+}
+
+async function loadClinic(){
+  const {data} = await sb.from("clinic_settings").select("*").eq("id",1).maybeSingle();
+  S.clinic = data || {clinic_name:"Clinic", doctor_name:"", qualifications:"", address:"", phone:""};
+}
+async function loadMeds(){
+  const {data} = await sb.from("medicines").select("name").order("name");
+  S.meds = (data || []).map(m => m.name);
+}
+
+/* ---------- shell ---------- */
+function renderShell(){
+  const tabs = VIEWS[S.me.role];
+  app.innerHTML = `<header class="top"><div class="bar">
+      <div class="brand" id="brand">${esc(S.clinic.clinic_name)}<small>${esc(S.me.full_name)}, ${ROLE_NAME[S.me.role]}</small></div>
+      ${tabs.length > 1 ? `<div class="tabs" role="group" aria-label="Screen">${tabs.map(([k,l]) => `<button data-view="${k}" aria-pressed="${S.view===k}">${l}</button>`).join("")}</div>` : ""}
+      <div class="who"><button class="btn ghost small" id="pwBtn">Change password</button><button class="btn ghost small" id="outBtn">Sign out</button></div>
+    </div></header>
+    <main><div class="layout"><section id="left"></section><section id="right"></section></div></main>`;
+  app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { S.view = b.dataset.view; S.selected = null; S.visit = null; renderShell(); });
+  $("outBtn").onclick = () => sb.auth.signOut();
+  $("pwBtn").onclick = showPasswordDialog;
+  renderView();
+}
+
+function renderView(){
+  if(S.view === "reception") renderReception();
+  else if(S.view === "doctor") renderDoctor();
+  else if(S.view === "pharmacy") renderPharmacy();
+  else renderSettings();
+}
+
+/* ---------- live updates ---------- */
+let channel = null, poll = null, refreshTimer = null;
+function startLive(){
+  stopLive();
+  channel = sb.channel("clinic-live")
+    .on("postgres_changes", {event:"*", schema:"public", table:"visits"}, scheduleRefresh)
+    .on("postgres_changes", {event:"*", schema:"public", table:"prescription_items"}, scheduleRefresh)
+    .subscribe();
+  poll = setInterval(() => refreshList(), 60000);
+  document.addEventListener("visibilitychange", onVisible);
+}
+function stopLive(){
+  if(channel){ sb.removeChannel(channel); channel = null; }
+  clearInterval(poll); poll = null;
+  document.removeEventListener("visibilitychange", onVisible);
+}
+function onVisible(){ if(document.visibilityState === "visible") refreshList(); }
+function scheduleRefresh(){ clearTimeout(refreshTimer); refreshTimer = setTimeout(refreshList, 400); }
+async function refreshList(){
+  if(!S.me) return;
+  if(S.view === "reception" || S.view === "doctor"){ await loadQueue(); drawQueue(); }
+  else if(S.view === "pharmacy"){ await loadPharmacyList(); drawPharmacyList(); if(S.selected) await openPharmacy(S.selected, true); }
+}
+
+/* ---------- queue (reception + doctor) ---------- */
+async function loadQueue(){
+  const {data, error} = await sb.from("visits").select("*, patients(*)").eq("visit_date", today()).order("token");
+  if(error){ fail(error, "Couldn’t load the queue"); return; }
+  S.list = data;
+}
+function queueHtml(list, clickable, emptyMsg){
+  if(!list.length) return `<div class="empty">${emptyMsg}</div>`;
+  return `<ul class="queue">${list.map(v => {
+    const p = v.patients || {};
+    const inner = `<span class="tok">${v.token}</span>
+      <span class="qname">${esc(p.full_name)}<span>${esc(p.age ?? "")} ${esc(p.sex ?? "")} · No. ${p.mr_number ?? ""}</span></span>
+      <span class="chip s-${v.status}">${STATUS[v.status]}</span>`;
+    return `<li>${clickable ? `<button class="qitem" data-open="${v.id}" aria-current="${S.selected===v.id}">${inner}</button>` : `<div class="qitem">${inner}</div>`}</li>`;
+  }).join("")}</ul>`;
+}
+function drawQueue(){
+  const left = $("left"); if(!left) return;
+  const doc = S.view === "doctor";
+  left.innerHTML = `<h2>Today’s queue</h2>` + queueHtml(S.list, doc, doc ? "No patients yet. Reception adds them here." : "No patients yet today. Register one to start the queue.");
+  if(doc) left.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openVisit(b.dataset.open));
+}
+
+/* ---------- reception ---------- */
+async function renderReception(){
+  $("right").innerHTML = `
+    <div class="panel"><h2>Find a returning patient</h2>
+      <input id="search" placeholder="Search by name, phone or patient number" aria-label="Search patients" autocomplete="off">
+      <ul class="history results" id="results" style="margin-top:.6rem"></ul></div>
+    <div class="panel"><h2>Register a new patient</h2>
+      <div class="grid g2">
+        <div><label for="n-name">Full name</label><input id="n-name" autocomplete="off"></div>
+        <div><label for="n-phone">Phone</label><input id="n-phone" inputmode="tel" autocomplete="off"></div>
+        <div><label for="n-age">Age</label><input id="n-age" inputmode="numeric" autocomplete="off"></div>
+        <div><label for="n-sex">Sex</label><select id="n-sex"><option value="F">F</option><option value="M">M</option><option value="Other">Other</option></select></div>
+      </div>
+      <div class="actions"><button class="btn" id="register">Register and add to queue</button></div></div>`;
+  let timer;
+  $("search").oninput = e => { clearTimeout(timer); timer = setTimeout(() => searchPatients(e.target.value), 300); };
+  $("results").onclick = e => { const b = e.target.closest("[data-add]"); if(b) busy(b, () => addToQueue(b.dataset.add)); };
+  $("register").onclick = e => busy(e.currentTarget, registerPatient);
+  drawQueue();
+  await loadQueue(); drawQueue();
+}
+async function searchPatients(raw){
+  const box = $("results"); if(!box) return;
+  const t = raw.replace(/[,()*%\\:"']/g, " ").trim();
+  if(!t){ box.innerHTML = ""; return; }
+  let q = sb.from("patients").select("*").limit(20);
+  q = /^\d+$/.test(t)
+    ? q.or(`phone.ilike.*${t}*,mr_number.eq.${t}`)
+    : q.or(`full_name.ilike.*${t}*,phone.ilike.*${t}*`);
+  const {data, error} = await q.order("full_name");
+  if(error){ fail(error, "Search failed"); return; }
+  box.innerHTML = data.length ? data.map(p => {
+    const inQ = S.list.some(v => v.patient_id === p.id && v.status !== "done");
+    return `<li><span><b>${esc(p.full_name)}</b> <span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}, ${esc(p.phone ?? "")} · No. ${p.mr_number}</span></span>
+      ${inQ ? `<span class="chip s-waiting">In queue</span>` : `<button class="btn small" data-add="${p.id}">Add to queue</button>`}</li>`;
+  }).join("") : `<li class="muted">No match. Register them below.</li>`;
+}
+async function addToQueue(patientId){
+  const {error} = await sb.from("visits").insert({patient_id: patientId});
+  if(error){ fail(error, "Couldn’t add to queue"); return; }
+  toast("Added to queue");
+  if($("search")) { $("search").value = ""; $("results").innerHTML = ""; }
+  await loadQueue(); drawQueue();
+}
+async function registerPatient(){
+  const name = val("n-name");
+  if(!name){ toast("Enter the patient’s name to register them", true); return; }
+  const ageTxt = val("n-age"); const age = ageTxt === "" ? null : parseInt(ageTxt, 10);
+  if(ageTxt !== "" && (isNaN(age) || age < 0 || age > 130)){ toast("Age must be a number between 0 and 130", true); return; }
+  const {data: p, error} = await sb.from("patients").insert({full_name:name, phone:val("n-phone") || null, age, sex:$("n-sex").value}).select().single();
+  if(error){ fail(error, "Couldn’t register patient"); return; }
+  const {error: e2} = await sb.from("visits").insert({patient_id: p.id});
+  if(e2){ fail(e2, "Patient registered but not added to queue"); return; }
+  ["n-name","n-phone","n-age"].forEach(id => $(id).value = "");
+  toast(`${name} registered as No. ${p.mr_number} and added to queue`);
+  await loadQueue(); drawQueue();
+}
+
+/* ---------- doctor ---------- */
+async function renderDoctor(){
+  $("right").innerHTML = `<div class="empty">Pick a patient from the queue to start the consultation.</div>`;
+  drawQueue();
+  await loadQueue(); drawQueue();
+  if(S.selected) openVisit(S.selected);
+}
+async function openVisit(id){
+  S.selected = id; drawQueue();
+  const [{data: v, error}, {data: items}] = await Promise.all([
+    sb.from("visits").select("*, patients(*)").eq("id", id).single(),
+    sb.from("prescription_items").select("*").eq("visit_id", id).order("position")
+  ]);
+  if(error){ fail(error, "Couldn’t open visit"); return; }
+  const {data: hist} = await sb.from("visits")
+    .select("id, visit_date, diagnosis, prescription_items(medicine, frequency, days)")
+    .eq("patient_id", v.patient_id).neq("id", id).neq("diagnosis", "")
+    .order("visit_date", {ascending:false}).limit(10);
+  S.visit = v; S.history = hist || [];
+  S.draft = (items || []).map(m => ({medicine:m.medicine, frequency:m.frequency, days:m.days, instructions:m.instructions, dispense_status:m.dispense_status}));
+  drawConsult();
+}
+function drawConsult(){
+  const v = S.visit, p = v.patients, locked = v.status !== "waiting", dis = locked ? "disabled" : "";
+  $("right").innerHTML = `<div class="panel">
+    <div class="patient-head"><h2>${esc(p.full_name)}</h2><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}, ${esc(p.phone ?? "")} · No. ${p.mr_number} · token ${v.token}</span></div>
+    ${S.history.length ? `<h3>Past visits</h3><ul class="history">${S.history.map(h => `<li><b>${fmtDate(h.visit_date)}</b>: ${esc(h.diagnosis)}<br><span class="muted">${(h.prescription_items||[]).map(m => esc(m.medicine) + " " + esc(m.frequency) + (m.days ? " × " + esc(m.days) + "d" : "")).join(", ") || "No medicines"}</span></li>`).join("")}</ul>` : `<p class="muted">First visit to the clinic.</p>`}
+    <h3>Vitals</h3>
+    <div class="grid g3">
+      <div><label for="bp">BP (mmHg)</label><input id="bp" value="${esc(v.bp)}" ${dis}></div>
+      <div><label for="temp">Temp (°F)</label><input id="temp" value="${esc(v.temperature)}" inputmode="decimal" ${dis}></div>
+      <div><label for="wt">Weight (kg)</label><input id="wt" value="${esc(v.weight)}" inputmode="decimal" ${dis}></div>
+    </div>
+    <h3>Condition</h3>
+    <label for="complaint">Complaints and findings</label><textarea id="complaint" ${dis}>${esc(v.complaint)}</textarea>
+    <div style="margin-top:.75rem"><label for="dx">Diagnosis</label><input id="dx" value="${esc(v.diagnosis)}" ${dis}></div>
+    <h3>Medicines</h3>
+    <div class="scroll"><table class="meds"><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th>${locked ? "<th>Pharmacy</th>" : "<th></th>"}</tr></thead><tbody id="medRows"></tbody></table></div>
+    ${locked ? "" : `<div class="grid g-med" style="margin-top:.6rem">
+        <div><label for="m-name">Add medicine</label><input id="m-name" list="medlist" placeholder="Type or pick" autocomplete="off"><datalist id="medlist">${S.meds.map(m => `<option value="${esc(m)}">`).join("")}</datalist></div>
+        <div><label for="m-freq">When</label><select id="m-freq">${FREQ.map(f => `<option>${f}</option>`).join("")}</select></div>
+        <div><label for="m-days">Days</label><input id="m-days" inputmode="numeric" value="5"></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr auto;margin-top:.6rem;align-items:end">
+        <div><label for="m-note">Instructions</label><input id="m-note" placeholder="e.g. After food" autocomplete="off"></div>
+        <button class="btn ghost" id="addMed">Add</button>
+      </div>`}
+    <h3>Advice and follow-up</h3>
+    <div class="grid g2">
+      <div><label for="advice">Advice</label><textarea id="advice" ${dis}>${esc(v.advice)}</textarea></div>
+      <div><label for="fu">Follow-up date</label><input type="date" id="fu" value="${esc(v.follow_up ?? "")}" ${dis}></div>
+    </div>
+    <div class="actions">
+      ${locked
+        ? `<span class="chip s-${v.status}">${v.status === "done" ? "Completed" : "Sent to pharmacy"}</span><button class="btn ghost" id="reopen">Edit prescription</button>`
+        : `<button class="btn" id="send">Save and send to pharmacy</button><button class="btn ghost" id="saveDraft">Save draft</button>`}
+      <button class="btn ghost" id="print">Print prescription</button>
+    </div></div>`;
+  drawMeds(locked);
+  if(!locked){
+    $("medRows").onclick = e => { const i = e.target.dataset.rm; if(i !== undefined){ S.draft.splice(+i, 1); drawMeds(false); } };
+    $("addMed").onclick = () => {
+      const name = val("m-name"); if(!name){ toast("Type or pick a medicine first", true); return; }
+      S.draft.push({medicine:name, frequency:$("m-freq").value, days:val("m-days"), instructions:val("m-note"), dispense_status:"pending"});
+      $("m-name").value = ""; $("m-note").value = ""; drawMeds(false); $("m-name").focus();
+    };
+    $("m-name").onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); $("addMed").click(); } };
+    $("send").onclick = e => busy(e.currentTarget, () => saveVisit(true));
+    $("saveDraft").onclick = e => busy(e.currentTarget, () => saveVisit(false));
+    $("print").onclick = e => busy(e.currentTarget, async () => { if(await saveVisit(false, true)) printVisit(S.visit, S.draft); });
+  } else {
+    $("reopen").onclick = e => busy(e.currentTarget, reopenVisit);
+    $("print").onclick = () => printVisit(S.visit, S.draft);
+  }
+}
+function drawMeds(locked){
+  const label = {pending:["To give","s-waiting"], given:["Given","s-done"], out:["Out of stock","s-out"]};
+  $("medRows").innerHTML = S.draft.length ? S.draft.map((m, i) => `<tr><td>${esc(m.medicine)}</td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${esc(m.instructions)}</td>
+    <td>${locked ? `<span class="chip ${label[m.dispense_status][1]}">${label[m.dispense_status][0]}</span>` : `<button class="btn danger small" data-rm="${i}" aria-label="Remove ${esc(m.medicine)}">Remove</button>`}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="muted">No medicines added yet.</td></tr>`;
+}
+async function saveVisit(send, quiet){
+  const v = S.visit;
+  const fields = {complaint:val("complaint"), bp:val("bp"), temperature:val("temp"), weight:val("wt"), diagnosis:val("dx"), advice:val("advice"), follow_up:$("fu").value || null};
+  if(send && !fields.diagnosis){ toast("Add a diagnosis before sending", true); return false; }
+  // Replace the medicine list first, so the pharmacy never sees a half-saved prescription
+  const del = await sb.from("prescription_items").delete().eq("visit_id", v.id);
+  if(del.error){ fail(del.error, "Couldn’t save medicines"); return false; }
+  if(S.draft.length){
+    const ins = await sb.from("prescription_items").insert(S.draft.map((m, i) => ({visit_id:v.id, position:i, medicine:m.medicine, frequency:m.frequency, days:m.days, instructions:m.instructions})));
+    if(ins.error){ fail(ins.error, "Couldn’t save medicines"); return false; }
+    const newNames = [...new Set(S.draft.map(m => m.medicine))].filter(n => !S.meds.includes(n));
+    if(newNames.length){
+      await sb.from("medicines").upsert(newNames.map(name => ({name})), {onConflict:"name", ignoreDuplicates:true});
+      S.meds = [...S.meds, ...newNames].sort();
+    }
+  }
+  if(send) fields.status = S.draft.length ? "pharmacy" : "done";
+  const {data, error} = await sb.from("visits").update(fields).eq("id", v.id).select("*, patients(*)").single();
+  if(error){ fail(error, "Couldn’t save visit"); return false; }
+  S.visit = data;
+  S.draft.forEach(m => m.dispense_status = "pending");
+  if(send){ toast(S.draft.length ? "Sent to pharmacy" : "Visit saved. No medicines to dispense"); drawConsult(); await loadQueue(); drawQueue(); }
+  else if(!quiet) toast("Draft saved");
+  return true;
+}
+async function reopenVisit(){
+  const v = S.visit;
+  const r1 = await sb.from("prescription_items").update({dispense_status:"pending"}).eq("visit_id", v.id);
+  if(r1.error){ fail(r1.error, "Couldn’t reopen"); return; }
+  const {data, error} = await sb.from("visits").update({status:"waiting"}).eq("id", v.id).select("*, patients(*)").single();
+  if(error){ fail(error, "Couldn’t reopen"); return; }
+  S.visit = data; S.draft.forEach(m => m.dispense_status = "pending");
+  drawConsult(); await loadQueue(); drawQueue();
+}
+
+/* ---------- pharmacy ---------- */
+async function loadPharmacyList(){
+  const {data, error} = await sb.from("visits").select("*, patients(*), prescription_items(id)")
+    .or(`status.eq.pharmacy,and(status.eq.done,visit_date.eq.${today()})`)
+    .order("visit_date").order("token");
+  if(error){ fail(error, "Couldn’t load prescriptions"); return; }
+  S.list = data.filter(v => v.prescription_items.length);
+}
+function drawPharmacyList(){
+  const left = $("left"); if(!left) return;
+  const waiting = S.list.filter(v => v.status === "pharmacy"), done = S.list.filter(v => v.status === "done");
+  left.innerHTML = `<h2>To dispense</h2>${queueHtml(waiting, true, "Nothing waiting. Prescriptions appear here as soon as the doctor sends them.")}
+    ${done.length ? `<h3>Dispensed today</h3>${queueHtml(done, true, "")}` : ""}`;
+  left.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openPharmacy(b.dataset.open));
+}
+async function renderPharmacy(){
+  $("right").innerHTML = `<div class="empty">Pick a prescription to dispense.</div>`;
+  $("left").innerHTML = `<h2>To dispense</h2><p class="muted">Loading…</p>`;
+  await loadPharmacyList(); drawPharmacyList();
+  if(S.selected) openPharmacy(S.selected);
+}
+async function openPharmacy(id, silent){
+  S.selected = id; drawPharmacyList();
+  const [{data: v, error}, {data: items}] = await Promise.all([
+    sb.from("visits").select("*, patients(*)").eq("id", id).single(),
+    sb.from("prescription_items").select("*").eq("visit_id", id).order("position")
+  ]);
+  if(error){ if(!silent) fail(error, "Couldn’t open prescription"); return; }
+  S.visit = v; S.draft = items || [];
+  const p = v.patients, done = v.status === "done", canEdit = v.status === "pharmacy";
+  const label = {pending:["To give","s-waiting"], given:["Given","s-done"], out:["Out of stock","s-out"]};
+  $("right").innerHTML = `<div class="panel">
+    <div class="patient-head"><h2>${esc(p.full_name)}</h2><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")} · No. ${p.mr_number} · token ${v.token}${v.visit_date !== today() ? " · " + fmtDate(v.visit_date) : ""}</span></div>
+    <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis)}</p>
+    <div class="scroll"><table class="meds"><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th><th>Status</th></tr></thead><tbody>
+    ${S.draft.map(m => `<tr><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${esc(m.instructions)}</td><td>
+      ${canEdit ? `<select data-item="${m.id}" aria-label="Status of ${esc(m.medicine)}">
+          <option value="pending" ${m.dispense_status==="pending"?"selected":""}>To give</option>
+          <option value="given" ${m.dispense_status==="given"?"selected":""}>Given</option>
+          <option value="out" ${m.dispense_status==="out"?"selected":""}>Out of stock</option></select>`
+        : `<span class="chip ${label[m.dispense_status][1]}">${label[m.dispense_status][0]}</span>`}
+    </td></tr>`).join("")}</tbody></table></div>
+    <div class="actions">
+      ${done ? `<span class="chip s-done">Dispensed</span>` : canEdit ? `<button class="btn ghost small" id="allGiven">Mark all given</button><button class="btn" id="complete">Mark as dispensed</button>` : `<span class="chip s-waiting">Doctor is editing this prescription</span>`}
+      <button class="btn ghost" id="print">Print prescription</button>
+    </div></div>`;
+  $("right").querySelectorAll("[data-item]").forEach(s => s.onchange = async () => {
+    const {error} = await sb.from("prescription_items").update({dispense_status:s.value}).eq("id", s.dataset.item);
+    if(error){ fail(error, "Couldn’t update"); return; }
+    S.draft.find(m => m.id === s.dataset.item).dispense_status = s.value;
+  });
+  if($("allGiven")) $("allGiven").onclick = e => busy(e.currentTarget, async () => {
+    const {error} = await sb.from("prescription_items").update({dispense_status:"given"}).eq("visit_id", v.id).eq("dispense_status","pending");
+    if(error){ fail(error, "Couldn’t update"); return; }
+    await openPharmacy(v.id, true);
+  });
+  if($("complete")) $("complete").onclick = e => busy(e.currentTarget, async () => {
+    if(S.draft.some(m => m.dispense_status === "pending")){ toast("Mark every medicine as given or out of stock", true); return; }
+    const {error} = await sb.from("visits").update({status:"done"}).eq("id", v.id);
+    if(error){ fail(error, "Couldn’t complete"); return; }
+    toast("Marked as dispensed");
+    await loadPharmacyList(); drawPharmacyList(); await openPharmacy(v.id, true);
+  });
+  $("print").onclick = () => printVisit(S.visit, S.draft);
+}
+
+/* ---------- clinic details (doctor) ---------- */
+function renderSettings(){
+  const c = S.clinic;
+  $("left").innerHTML = `<h2>Clinic details</h2><p class="muted">These appear at the top of every printed prescription.</p>`;
+  $("right").innerHTML = `<div class="panel grid">
+    <div><label for="c-name">Clinic name</label><input id="c-name" value="${esc(c.clinic_name)}"></div>
+    <div><label for="c-doc">Doctor’s name</label><input id="c-doc" value="${esc(c.doctor_name)}"></div>
+    <div><label for="c-qual">Qualifications</label><input id="c-qual" value="${esc(c.qualifications)}"></div>
+    <div><label for="c-addr">Address</label><input id="c-addr" value="${esc(c.address)}"></div>
+    <div><label for="c-ph">Phone</label><input id="c-ph" value="${esc(c.phone)}"></div>
+    <div><button class="btn" id="saveClinic">Save clinic details</button></div></div>`;
+  $("saveClinic").onclick = e => busy(e.currentTarget, async () => {
+    const upd = {clinic_name:val("c-name") || "Clinic", doctor_name:val("c-doc"), qualifications:val("c-qual"), address:val("c-addr"), phone:val("c-ph")};
+    const {data, error} = await sb.from("clinic_settings").update(upd).eq("id",1).select().single();
+    if(error){ fail(error, "Couldn’t save"); return; }
+    S.clinic = data; toast("Clinic details saved");
+    $("brand").firstChild.textContent = data.clinic_name;
+  });
+}
+
+/* ---------- password ---------- */
+function showPasswordDialog(){
+  const m = document.createElement("div");
+  m.className = "modal"; m.setAttribute("role","dialog"); m.setAttribute("aria-modal","true"); m.setAttribute("aria-label","Change password");
+  m.innerHTML = `<form class="panel grid"><h2 style="margin:0">Change password</h2>
+    <div><label for="pw1">New password (at least 8 characters)</label><input id="pw1" type="password" autocomplete="new-password" minlength="8" required></div>
+    <div><label for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password" required></div>
+    <div class="actions" style="margin:0"><button class="btn" type="submit" id="pwSave">Change password</button><button class="btn ghost" type="button" id="pwCancel">Cancel</button></div></form>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  $("pwCancel").onclick = close;
+  m.addEventListener("keydown", e => { if(e.key === "Escape") close(); });
+  $("pw1").focus();
+  m.querySelector("form").onsubmit = e => {
+    e.preventDefault();
+    if($("pw1").value.length < 8){ toast("Use at least 8 characters", true); return; }
+    if($("pw1").value !== $("pw2").value){ toast("The two passwords don’t match", true); return; }
+    busy($("pwSave"), async () => {
+      const {error} = await sb.auth.updateUser({password: $("pw1").value});
+      if(error){ fail(error, "Couldn’t change password"); return; }
+      close(); toast("Password changed");
+    });
+  };
+}
+
+/* ---------- printout ---------- */
+function printVisit(v, items){
+  const p = v.patients, c = S.clinic;
+  const vit = [v.bp && "BP " + esc(v.bp), v.temperature && "Temp " + esc(v.temperature) + "°F", v.weight && "Wt " + esc(v.weight) + " kg"].filter(Boolean).join(", ");
+  $("print-sheet").innerHTML = `
+    <div class="hd"><div><div class="cn">${esc(c.clinic_name)}</div><div style="font-size:.85rem;color:#4d6a70">${esc(c.address)}${c.phone ? "<br>" + esc(c.phone) : ""}</div></div>
+      <div class="dr"><b style="color:#1a2a2e;font-size:1rem">${esc(c.doctor_name)}</b><br>${esc(c.qualifications)}</div></div>
+    <div class="pt"><div><b>Patient</b>${esc(p.full_name)}</div><div><b>Age / sex</b>${esc(p.age ?? "")} ${esc(p.sex ?? "")}</div><div><b>Patient no.</b>${p.mr_number}</div><div><b>Date</b>${fmtDate(v.visit_date)}</div></div>
+    ${vit ? `<div class="sec"><b>Vitals</b>${vit}</div>` : ""}
+    ${v.complaint ? `<div class="sec"><b>Complaints</b>${esc(v.complaint)}</div>` : ""}
+    <div class="sec"><b>Diagnosis</b>${esc(v.diagnosis) || "–"}</div>
+    <div class="rx">Rx</div>
+    ${items.length ? `<table><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th></tr></thead><tbody>${items.map(m => `<tr><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${esc(m.instructions)}</td></tr>`).join("")}</tbody></table>` : `<p>No medicines prescribed.</p>`}
+    ${v.advice ? `<div class="sec"><b>Advice</b>${esc(v.advice)}</div>` : ""}
+    ${v.follow_up ? `<div class="sec"><b>Follow-up</b>${fmtDate(v.follow_up)}</div>` : ""}
+    <div class="sig"><span>${esc(c.doctor_name)}</span></div>`;
+  window.print();
+}
+
+start();
+</script>
+</body>
+</html>

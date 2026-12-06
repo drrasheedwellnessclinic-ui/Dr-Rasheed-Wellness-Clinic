@@ -40,7 +40,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 
 header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
-.bar{max-width:1200px;margin:0 auto;padding:.7rem 1rem;display:flex;gap:.75rem 1rem;align-items:center;flex-wrap:nowrap}
+.bar{max-width:1320px;margin:0 auto;padding:.7rem 1rem;display:flex;gap:.75rem 1rem;align-items:center;flex-wrap:nowrap}
 .brand{margin-right:auto;display:flex;align-items:center;gap:.9rem;line-height:1.15;flex:none}
 .brand-logo{height:52px;width:auto;display:block}
 .brand small{display:block;font-size:.85rem;color:var(--ink-soft);border-left:1px solid var(--line);padding-left:.9rem}
@@ -48,14 +48,13 @@ header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bott
 .tabs button{border:0;background:none;padding:.35rem .8rem;border-radius:999px;cursor:pointer;color:var(--ink-soft);white-space:nowrap}
 .tabs button[aria-pressed="true"]{background:var(--lime);color:#231f20;font-weight:700}
 .who{display:flex;gap:.4rem;align-items:center;flex:none;margin-left:.75rem;padding-left:1rem;border-left:1px solid var(--line)}
-/* Narrower screens: logo left and account buttons right on the top row, tabs on their own row below */
-@media (max-width:1180px){
-  .bar{flex-wrap:wrap}
-  .who{order:2;margin-left:auto;padding-left:0;border-left:0}
-  .tabs{order:3;width:100%;max-width:max-content}
-}
+/* When the tabs don't fit on one line: logo left and account buttons right on the top row, tabs on their own row below */
+.bar.stack{flex-wrap:wrap}
+.bar.stack .who{order:1;margin-left:auto;padding-left:0;border-left:0}
+.bar.stack::after{content:"";order:2;flex-basis:100%;height:0}
+.bar.stack .tabs{order:3;max-width:100%}
 
-main{max-width:1200px;margin:0 auto;padding:1.25rem 1rem 3rem}
+main{max-width:1320px;margin:0 auto;padding:1.25rem 1rem 3rem}
 .layout{display:grid;grid-template-columns:300px 1fr;gap:1.25rem;align-items:start}
 .layout > section{min-width:0}
 @media (max-width:820px){
@@ -124,6 +123,11 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .fu-filters button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.6rem .75rem;cursor:pointer}
 .fu-filters button[aria-pressed="true"]{border-color:var(--teal);box-shadow:inset 5px 0 0 var(--lime);font-weight:700}
 .fu-filters .n{font-weight:700;min-width:1.8rem;text-align:center;border-radius:999px;padding:0 .45rem}
+.wa-bubble{white-space:pre-wrap;background:#dcf8c6;color:#111;border-radius:10px 10px 10px 2px;padding:.7rem .85rem;font-size:.95rem;max-width:34rem;box-shadow:0 1px 1px rgba(0,0,0,.12)}
+.wa-row{display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
+.chip-p{display:inline-flex;align-items:center;gap:.3rem;background:var(--teal-wash);color:var(--teal);border-radius:999px;padding:.2rem .3rem .2rem .7rem;font-size:.9rem}
+.chip-p button{border:0;background:none;cursor:pointer;font-size:1.1rem;line-height:1;color:inherit;padding:0 .3rem}
 
 .login{min-height:100vh;display:grid;place-items:center;padding:1rem}
 .login .panel{width:100%;max-width:380px;padding:1.5rem}
@@ -195,7 +199,7 @@ const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed"];
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
 const VIEWS = {
-  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
+  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["whatsapp","WhatsApp"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
   receptionist: [["reception","Reception"],["patients","Patients"],["followups","Follow-ups"]],
   pharmacist:   [["pharmacy","Pharmacy"]]
 };
@@ -315,9 +319,21 @@ function renderShell(){
     <main><div class="layout"><section id="left"></section><section id="right"></section></div></main>`;
   app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { S.view = b.dataset.view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); });
   $("outBtn").onclick = () => sb.auth.signOut();
+  fitHeader();
   $("pwBtn").onclick = showPasswordDialog;
   renderView();
 }
+
+// Put the tabs on their own row only when they don't fit beside the logo and account buttons
+function fitHeader(){
+  const bar = app.querySelector(".bar"), tabs = app.querySelector(".tabs");
+  if(!bar) return;
+  bar.classList.remove("stack");
+  if(tabs && tabs.scrollWidth > tabs.clientWidth + 1) bar.classList.add("stack");
+}
+let fitTimer;
+window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitHeader, 100); });
+if(document.fonts) document.fonts.ready.then(() => fitHeader());
 
 function renderView(){
   if(S.view === "reception") renderReception();
@@ -325,6 +341,7 @@ function renderView(){
   else if(S.view === "pharmacy") renderPharmacy();
   else if(S.view === "patients") renderPatients();
   else if(S.view === "followups") renderFollowups();
+  else if(S.view === "whatsapp") renderWhatsApp();
   else renderSettings();
 }
 
@@ -793,6 +810,222 @@ function drawFollowups(){
     const {data, error} = await sb.from("follow_up_contacts").insert({visit_id: a.dataset.wa}).select("visit_id, contacted_at, profiles(full_name)").single();
     if(!error){ S.fuContacts[a.dataset.wa] = data; drawFollowups(); }
   }));
+}
+
+/* ---------- WhatsApp messages to one patient or a group ---------- */
+const WA_TEMPLATES = [
+  ["dengue", "Dengue alert", `Assalam-o-Alaikum {name},
+
+Dengue cases are rising in our area. Please:
+• Empty standing water around your home (pots, coolers, tyres, flower vases)
+• Use mosquito repellent and wear full sleeves, especially at dawn and dusk
+• For fever, take paracetamol only. Do not take ibuprofen or aspirin.
+
+If you get high fever with body aches, pain behind the eyes, vomiting or any bleeding, come to the clinic or the nearest hospital straight away.
+
+{clinic}`],
+  ["flu", "Flu season", `Assalam-o-Alaikum {name},
+
+Flu and chest infections are going around. Wash hands often, cover coughs, and keep children with fever at home. Elderly patients and those with diabetes, asthma or heart disease should consider a flu vaccine; ask us at your next visit.
+
+If you have difficulty breathing or a fever that lasts more than 3 days, please see a doctor.
+
+{clinic}`],
+  ["closed", "Clinic closed", `Assalam-o-Alaikum {name},
+
+{clinic_name} will be closed on [date] for [reason]. We reopen on [date]. For emergencies please go to the nearest hospital.
+
+{clinic}`],
+  ["camp", "Medical camp", `Assalam-o-Alaikum {name},
+
+{clinic_name} is holding a free [check-up / vaccination] camp on [date] from [time]. Please bring your MR number: {mr}.
+
+{clinic}`],
+  ["custom", "Write my own", `Assalam-o-Alaikum {name},
+
+{clinic}`]
+];
+const W = { all:null, mode:"group", picked:new Map(), f:{days:"", dx:"", sex:"", ageMin:"", ageMax:"", followup:false}, body:"", sent:new Set(), campaign:null };
+
+function waSignoff(){ const c = S.clinic; return `${c.doctor_name ? c.doctor_name + ", " : ""}${c.clinic_name}${c.phone ? "\n" + c.phone : ""}`; }
+function waFill(body, p){
+  return body.replaceAll("{name}", p.full_name).replaceAll("{mr}", mr(p.mr_number))
+             .replaceAll("{clinic_name}", S.clinic.clinic_name).replaceAll("{clinic}", waSignoff());
+}
+async function loadAllPatients(){
+  const all = [];
+  for(let from = 0; ; from += 1000){
+    const {data, error} = await sb.from("patients").select("id, full_name, mr_number, phone, age, sex, visits(visit_date, diagnosis, follow_up)")
+      .order("mr_number").range(from, from + 999);
+    if(error) throw error;
+    all.push(...data);
+    if(data.length < 1000) break;
+  }
+  return all;
+}
+function waGroupMatch(p){
+  const f = W.f, vs = p.visits || [], t = today();
+  if(f.sex && p.sex !== f.sex) return false;
+  if(f.ageMin !== "" && (p.age == null || p.age < +f.ageMin)) return false;
+  if(f.ageMax !== "" && (p.age == null || p.age > +f.ageMax)) return false;
+  if(f.days && !vs.some(v => v.visit_date >= addDays(t, -f.days))) return false;
+  if(f.dx.trim() && !vs.some(v => (v.diagnosis || "").toLowerCase().includes(f.dx.trim().toLowerCase()))) return false;
+  if(f.followup){
+    const last = vs.reduce((a, v) => !a || v.visit_date > a.visit_date ? v : a, null);
+    if(!last || !last.follow_up || last.follow_up > addDays(t, 14)) return false;
+  }
+  return true;
+}
+// Everyone selected, one entry per WhatsApp number (family members often share a phone)
+function waRecipients(){
+  const list = W.mode === "pick" ? [...W.picked.values()] : (W.all || []).filter(waGroupMatch);
+  const byNum = new Map(), noNumber = [];
+  for(const p of list){
+    const n = waNumber(p.phone);
+    if(!n){ noNumber.push(p); continue; }
+    if(byNum.has(n)) byNum.get(n).also.push(p); else byNum.set(n, {num:n, p, also:[]});
+  }
+  return {list, rows:[...byNum.values()], noNumber};
+}
+
+async function renderWhatsApp(){
+  $("left").innerHTML = `<h2>WhatsApp</h2><p class="muted">Loading patients…</p>`;
+  $("right").innerHTML = "";
+  try{ W.all = await loadAllPatients(); }
+  catch(err){ fail(err, "Couldn’t load patients"); return; }
+  for(const [id, p] of W.picked){ const fresh = W.all.find(x => x.id === id); if(fresh) W.picked.set(id, fresh); }
+  if(!W.body) W.body = WA_TEMPLATES[0][2];
+  $("left").innerHTML = `<h2>Who gets it</h2>
+    <div class="tabs" role="group" aria-label="Choose recipients" style="margin-bottom:.8rem">
+      <button data-mode="group" aria-pressed="${W.mode === "group"}">A group</button>
+      <button data-mode="pick" aria-pressed="${W.mode === "pick"}">Choose patients</button>
+    </div>
+    <div id="waWho"></div>
+    <div class="panel" id="waCount" style="margin-top:.8rem"></div>
+    <div id="waHistory"></div>`;
+  $("left").querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { W.mode = b.dataset.mode; resetSending(); renderWhatsApp(); });
+  $("right").innerHTML = `<div class="panel">
+      <h2>Message</h2>
+      <div class="actions" style="margin-top:0;margin-bottom:.6rem" id="waTpl">${WA_TEMPLATES.map(([k, label]) => `<button class="btn ghost small" data-tpl="${k}">${label}</button>`).join("")}</div>
+      <label for="waBody">Write or edit the message. <b>{name}</b> becomes each patient’s name and <b>{mr}</b> their MR number.</label>
+      <textarea id="waBody" style="min-height:14rem">${esc(W.body)}</textarea>
+      <h3>Preview</h3><div id="waPreview" class="wa-bubble"></div>
+    </div>
+    <div class="panel" id="waSend"></div>`;
+  $("waTpl").querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => {
+    if(W.sent.size && !confirmNew()) return;
+    W.body = WA_TEMPLATES.find(t => t[0] === b.dataset.tpl)[2]; $("waBody").value = W.body; resetSending(); drawWaAll();
+  });
+  $("waBody").oninput = e => { W.body = e.target.value; drawWaPreview(); drawWaSend(); };
+  drawWaWho(); drawWaAll(); drawWaHistory();
+}
+function confirmNew(){ return window.confirm("Start a new message? The list of who has already been sent this one will be cleared."); }
+function resetSending(){ W.sent = new Set(); W.campaign = null; }
+function drawWaAll(){ drawWaCount(); drawWaPreview(); drawWaSend(); }
+
+function drawWaWho(){
+  const box = $("waWho");
+  if(W.mode === "group"){
+    const f = W.f;
+    box.innerHTML = `<div class="panel grid">
+      <div><label for="wf-days">Visited the clinic</label><select id="wf-days">
+        ${[["", "Any time"], ["30", "In the last month"], ["90", "In the last 3 months"], ["180", "In the last 6 months"], ["365", "In the last year"]].map(([v, l]) => `<option value="${v}" ${String(f.days) === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div><label for="wf-dx">Diagnosis includes</label><input id="wf-dx" value="${esc(f.dx)}" placeholder="e.g. diabetes, asthma, hypertension"></div>
+      <div class="grid g3">
+        <div><label for="wf-sex">Sex</label><select id="wf-sex">${[["", "Any"], ["F", "F"], ["M", "M"]].map(([v, l]) => `<option value="${v}" ${f.sex === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div><label for="wf-min">Age from</label><input id="wf-min" inputmode="numeric" value="${esc(f.ageMin)}"></div>
+        <div><label for="wf-max">to</label><input id="wf-max" inputmode="numeric" value="${esc(f.ageMax)}"></div>
+      </div>
+      <label style="display:flex;gap:.5rem;align-items:center;color:var(--ink);font-size:.95rem"><input type="checkbox" id="wf-fu" style="width:auto" ${f.followup ? "checked" : ""}> Follow-up overdue or due in the next 14 days</label>
+    </div>`;
+    const upd = () => {
+      W.f = {days: $("wf-days").value ? +$("wf-days").value : "", dx: $("wf-dx").value, sex: $("wf-sex").value,
+             ageMin: val("wf-min").replace(/\D/g, ""), ageMax: val("wf-max").replace(/\D/g, ""), followup: $("wf-fu").checked};
+      drawWaAll();
+    };
+    box.querySelectorAll("input,select").forEach(el => el.addEventListener(el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input", upd));
+  } else {
+    box.innerHTML = `<div class="panel">
+      <input id="wp-search" placeholder="Search by name, phone or MR number" aria-label="Search patients" autocomplete="off">
+      <ul class="history results" id="wp-results" style="margin-top:.5rem"></ul>
+      <div id="wp-chips" class="chips"></div></div>`;
+    const drawChips = () => {
+      $("wp-chips").innerHTML = W.picked.size ? [...W.picked.values()].map(p => `<span class="chip-p">${esc(p.full_name)} <button data-unpick="${p.id}" aria-label="Remove ${esc(p.full_name)}">×</button></span>`).join("")
+        : `<p class="muted" style="margin:.4rem 0 0">No one chosen yet. Search above and tap Add.</p>`;
+      $("wp-chips").querySelectorAll("[data-unpick]").forEach(b => b.onclick = () => { W.picked.delete(b.dataset.unpick); drawChips(); drawWaAll(); });
+    };
+    const search = () => {
+      const q = val("wp-search").toLowerCase(), digits = q.replace(/\D/g, "");
+      if(!q){ $("wp-results").innerHTML = ""; return; }
+      const mrOnly = /^[a-z]+-?\s*\d+$/i.test(q);   // "DRW-12" means an MR number, not a phone number
+      const hits = W.all.filter(p => mrOnly ? String(p.mr_number) === digits.replace(/^0+/, "")
+        : p.full_name.toLowerCase().includes(q) || (digits && ((p.phone || "").replace(/\D/g, "").includes(digits) || String(p.mr_number) === digits.replace(/^0+/, "")))).slice(0, 12);
+      $("wp-results").innerHTML = hits.length ? hits.map(p => `<li><span><b>${esc(p.full_name)}</b> <span class="muted">${mr(p.mr_number)}${p.phone ? " · " + esc(p.phone) : " · no phone"}</span></span>
+        ${W.picked.has(p.id) ? `<span class="chip s-done">Added</span>` : `<button class="btn small" data-pick="${p.id}">Add</button>`}</li>`).join("") : `<li class="muted">No match.</li>`;
+      $("wp-results").querySelectorAll("[data-pick]").forEach(b => b.onclick = () => { const p = W.all.find(x => x.id === b.dataset.pick); W.picked.set(p.id, p); search(); drawChips(); drawWaAll(); });
+    };
+    $("wp-search").oninput = search;
+    drawChips();
+  }
+}
+function drawWaCount(){
+  const {list, rows, noNumber} = waRecipients();
+  $("waCount").innerHTML = list.length
+    ? `<b style="font-size:1.4rem">${rows.length}</b> WhatsApp number${rows.length === 1 ? "" : "s"}<br><span class="muted">${list.length} patient${list.length === 1 ? "" : "s"} selected${noNumber.length ? `, ${noNumber.length} without a valid phone number` : ""}${list.length - noNumber.length > rows.length ? `; some share a number, so they get one message` : ""}.</span>`
+    : `<span class="muted">${W.mode === "group" ? "No patients match these choices." : "Choose at least one patient."}</span>`;
+}
+function drawWaPreview(){
+  const {rows} = waRecipients();
+  const sample = rows[0]?.p || {full_name:"Patient name", mr_number:1};
+  $("waPreview").textContent = waFill(W.body, sample);
+}
+function drawWaSend(){
+  const box = $("waSend"); if(!box) return;
+  const {rows} = waRecipients();
+  const body = W.body.trim();
+  if(!rows.length || !body){ box.innerHTML = `<h2>Send</h2><p class="muted">${!body ? "Write a message first." : "Choose who gets it on the left."}</p>`; return; }
+  const left = rows.filter(r => !W.sent.has(r.num)), next = left[0];
+  box.innerHTML = `<h2>Send</h2>
+    <p class="muted" style="margin-top:0">WhatsApp opens with the message ready for each patient. Tap send in WhatsApp, come back here, and tap the button again for the next one.</p>
+    <div class="actions" style="margin-top:.4rem">
+      ${next ? `<a class="btn wa" id="waNext" href="${esc(waLink(next.num, waFill(W.body, next.p)))}" target="_blank" rel="noopener">Send to next: ${esc(next.p.full_name)}</a>` : `<span class="chip s-done">All ${rows.length} sent</span>`}
+      <span class="muted">${W.sent.size} of ${rows.length} sent</span>
+      ${W.sent.size ? `<button class="btn ghost small" id="waNew">Start a new message</button>` : ""}
+    </div>
+    ${rows.length > 40 ? `<p class="muted" style="font-size:.9rem">Large group: WhatsApp may restrict numbers that send many identical messages to people who haven’t saved the clinic’s number. For big announcements, a broadcast list is safer (see below).</p>` : ""}
+    <ul class="history" style="margin-top:.8rem">${rows.map(r => `<li class="wa-row"><span><b>${esc(r.p.full_name)}</b>${r.also.length ? ` <span class="muted">+ ${r.also.map(a => esc(a.full_name)).join(", ")}</span>` : ""}<br><span class="muted">${mr(r.p.mr_number)} · +${r.num}</span></span>
+      ${W.sent.has(r.num) ? `<span class="chip s-done">Sent</span>` : `<a class="btn ghost small" href="${esc(waLink(r.num, waFill(W.body, r.p)))}" target="_blank" rel="noopener" data-num="${r.num}">Send</a>`}</li>`).join("")}</ul>
+    <h3>Broadcast list instead</h3>
+    <p class="muted" style="margin-top:0;font-size:.92rem">Save these numbers to the clinic phone, make a WhatsApp broadcast list with them, and paste the message once. Only patients who have saved the clinic’s number receive broadcast messages.</p>
+    <div class="actions" style="margin-top:.3rem"><button class="btn ghost small" id="waVcf">Download contacts</button><button class="btn ghost small" id="waCopy">Copy message</button></div>`;
+  const markSent = (num) => {
+    const r = rows.find(x => x.num === num); if(!r) return;
+    W.sent.add(num);
+    if(!W.campaign) W.campaign = (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+    sb.from("whatsapp_messages").insert({campaign_id: W.campaign, patient_id: r.p.id, phone: num, body: waFill(W.body, r.p)}).then(({error}) => { if(!error) drawWaHistory(); });
+    setTimeout(drawWaSend, 0);
+  };
+  if($("waNext")) $("waNext").addEventListener("click", () => markSent(next.num));
+  box.querySelectorAll("[data-num]").forEach(a => a.addEventListener("click", () => markSent(a.dataset.num)));
+  if($("waNew")) $("waNew").onclick = () => { if(confirmNew()){ resetSending(); drawWaSend(); } };
+  $("waVcf").onclick = () => {
+    const vcf = rows.map(r => `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${r.p.full_name.replace(/[\r\n;,]/g, " ")} (${mr(r.p.mr_number)})\r\nTEL;TYPE=CELL:+${r.num}\r\nEND:VCARD`).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([vcf], {type:"text/vcard"})); a.download = "clinic-patients.vcf";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $("waCopy").onclick = async () => {
+    const text = waFill(W.body.replace(/[ \t]*\{name\}/g, "").replace(/\s*\{mr\}/g, ""), {full_name:"", mr_number:""});
+    try{ await navigator.clipboard.writeText(text); toast("Message copied"); } catch(e){ toast("Couldn’t copy. Select the message text and copy it.", true); }
+  };
+}
+async function drawWaHistory(){
+  const box = $("waHistory"); if(!box) return;
+  const {data, error} = await sb.from("whatsapp_messages").select("campaign_id, body, sent_at").order("sent_at", {ascending:false}).limit(500);
+  if(error || !data.length){ box.innerHTML = ""; return; }
+  const groups = new Map();
+  for(const m of data){ if(!groups.has(m.campaign_id)) groups.set(m.campaign_id, {first:m, n:0}); groups.get(m.campaign_id).n++; }
+  box.innerHTML = `<h3>Recently sent</h3><ul class="history">${[...groups.values()].slice(0, 8).map(g => `<li><b>${new Date(g.first.sent_at).toLocaleDateString("en-GB", {day:"numeric", month:"short"})}</b> · ${g.n} patient${g.n === 1 ? "" : "s"}<br><span class="muted">${esc(g.first.body.replace(/^Assalam-o-Alaikum[^\n]*\n*/, "").slice(0, 70))}…</span></li>`).join("")}</ul>`;
 }
 
 /* ---------- clinic details (doctor) ---------- */

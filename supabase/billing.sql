@@ -1,11 +1,15 @@
 -- =====================================================================
---  Billing: consultation fee at reception, medicine bill from pharmacy,
---  money collected and receipts printed at reception.
+--  Billing and the step-by-step patient flow:
+--    1. Reception takes the consultation fee, then the patient joins the
+--       queue and gets a slip with their token number.
+--    2. The doctor sees them and sends the prescription to pharmacy.
+--    3. Pharmacy collects the medicine payment and gives the medicines.
+--    4. Only then can reception print the prescription and discharge them.
 --  Paste this whole file into Supabase → SQL Editor → New query → Run.
---  Safe to run more than once.
+--  Safe to run more than once (also if you ran an earlier version).
 -- =====================================================================
 
--- Consultation fee (set by the doctor in Clinic details)
+-- Consultation fee (only the doctor can change it, in Clinic details)
 alter table public.clinic_settings
   add column if not exists consultation_fee numeric(10,2) not null default 0 check (consultation_fee >= 0);
 
@@ -43,10 +47,9 @@ create index if not exists bills_status_idx on public.bills (status);
 create index if not exists bills_paid_at_idx on public.bills (paid_at);
 
 -- Who may do what with a bill:
---   Reception: adds the consultation fee, can change it before it is paid,
---              and marks any bill as paid.
---   Pharmacy:  adds and corrects the medicine bill until it is paid.
---   Doctor:    everything, including undoing a payment.
+--   Reception: records the consultation fee, always at the doctor's set fee.
+--   Pharmacy:  prices the medicines and records the medicine payment.
+--   Doctor:    everything, including changing or undoing a payment.
 -- The medicine total is always worked out here from the items, and the
 -- time and person of each payment are recorded here, so they can't be faked.
 create or replace function public.guard_bill()
@@ -75,8 +78,11 @@ begin
   end if;
 
   if tg_op = 'INSERT' then
-    if r = 'receptionist' and new.kind = 'consultation' then return new; end if;
-    if r = 'pharmacist' and new.kind = 'medicines' and new.status = 'due' then return new; end if;
+    if r = 'receptionist' and new.kind = 'consultation' then
+      select consultation_fee into new.amount from public.clinic_settings where id = 1;
+      return new;
+    end if;
+    if r = 'pharmacist' and new.kind = 'medicines' then return new; end if;
     raise exception 'You can’t add this kind of bill';
   end if;
 
@@ -87,14 +93,11 @@ begin
   if old.status = 'paid' then
     raise exception 'This bill is already paid. Only the doctor can change it.';
   end if;
-  if r = 'receptionist' then
-    if new.items is distinct from old.items or (old.kind = 'medicines' and new.amount is distinct from old.amount) then
-      raise exception 'Only pharmacy can change the medicine bill';
-    end if;
+  if r = 'pharmacist' and old.kind = 'medicines' then
     return new;
   end if;
-  if r = 'pharmacist' and old.kind = 'medicines' and new.status = 'due' then
-    return new;
+  if r = 'receptionist' and old.kind = 'medicines' then
+    raise exception 'Pharmacy handles the medicine payment';
   end if;
   raise exception 'You can’t change this bill';
 end
@@ -125,7 +128,111 @@ drop policy if exists "doctor deletes bills" on public.bills;
 create policy "doctor deletes bills" on public.bills
   for delete to authenticated using (public.my_role() = 'doctor');
 
--- Live updates, so reception sees a medicine bill the moment pharmacy sends it
+-- ---------------------------------------------------------------------
+-- Check-in: the fee is taken first, then the patient joins the queue.
+-- Both happen together, so nobody is in the queue without paying.
+-- ---------------------------------------------------------------------
+create or replace function public.check_in_patient(p_patient uuid, p_method text default 'cash', p_amount numeric default null)
+returns table (visit_id uuid, token int, receipt_no bigint, amount numeric, method text)
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  r   text := public.my_role();
+  fee numeric;
+  v   public.visits;
+  b   public.bills;
+begin
+  if r is null or r not in ('receptionist', 'doctor') then
+    raise exception 'Only reception or the doctor can add a patient to the queue';
+  end if;
+  if coalesce(p_method, '') not in ('cash', 'card', 'online') then
+    raise exception 'Choose how the fee was paid';
+  end if;
+  if exists (select 1 from public.visits x where x.patient_id = p_patient and x.visit_date = public.clinic_today()
+             and x.status <> 'done') then
+    raise exception 'This patient is already in today’s queue';
+  end if;
+  select consultation_fee into fee from public.clinic_settings where id = 1;
+  -- Only the doctor can charge a different amount
+  if r = 'doctor' and p_amount is not null then
+    if p_amount < 0 then raise exception 'The fee can’t be negative'; end if;
+    fee := p_amount;
+  end if;
+
+  insert into public.visits (patient_id) values (p_patient) returning * into v;
+  if coalesce(fee, 0) > 0 then
+    insert into public.bills (visit_id, patient_id, kind, amount, status, method)
+    values (v.id, p_patient, 'consultation', fee, 'paid', p_method) returning * into b;
+  end if;
+  return query select v.id, v.token, b.receipt_no, coalesce(b.amount, 0), b.method;
+end
+$$;
+revoke all on function public.check_in_patient(uuid, text, numeric) from public, anon;
+grant execute on function public.check_in_patient(uuid, text, numeric) to authenticated;
+
+-- Reception adds patients to the queue only through check-in above
+drop policy if exists "reception or doctor add visits" on public.visits;
+drop policy if exists "doctor adds visits" on public.visits;
+create policy "doctor adds visits" on public.visits
+  for insert to authenticated with check (public.my_role() = 'doctor');
+
+
+-- ---------------------------------------------------------------------
+-- Discharge, and the order of the steps
+-- ---------------------------------------------------------------------
+alter table public.visits add column if not exists discharged_at timestamptz;
+alter table public.visits add column if not exists discharged_by uuid references auth.users (id);
+
+create or replace function public.guard_visit_flow()
+returns trigger
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  r text := public.my_role();
+begin
+  if auth.uid() is null then return new; end if;
+
+  -- Pharmacy can only finish once the medicines given are paid for
+  if old.status = 'pharmacy' and new.status = 'done' then
+    if exists (select 1 from public.bills b where b.visit_id = new.id and b.kind = 'medicines' and b.status = 'due' and b.amount > 0)
+       or (exists (select 1 from public.prescription_items i where i.visit_id = new.id and i.dispense_status = 'given')
+           and not exists (select 1 from public.bills b where b.visit_id = new.id and b.kind = 'medicines')) then
+      raise exception 'Collect the medicine payment first';
+    end if;
+  end if;
+
+  -- Discharge: reception or doctor, only after pharmacy has finished
+  if new.discharged_at is distinct from old.discharged_at then
+    if r not in ('receptionist', 'doctor') then
+      raise exception 'Only reception can discharge a patient';
+    end if;
+    if new.discharged_at is not null then
+      if old.status <> 'done' or new.status <> 'done' then
+        raise exception 'The patient can be discharged only after pharmacy confirms';
+      end if;
+      new.discharged_at := coalesce(old.discharged_at, now());
+      new.discharged_by := coalesce(old.discharged_by, auth.uid());
+    elsif r <> 'doctor' then
+      raise exception 'Only the doctor can undo a discharge';
+    else
+      new.discharged_by := null;
+    end if;
+  elsif new.discharged_by is distinct from old.discharged_by then
+    new.discharged_by := old.discharged_by;
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists visits_flow_guard on public.visits;
+create trigger visits_flow_guard
+  before update on public.visits
+  for each row execute function public.guard_visit_flow();
+
+
+-- Live updates, so every screen moves on a medicine bill the moment pharmacy sends it
 do $$
 begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'bills') then

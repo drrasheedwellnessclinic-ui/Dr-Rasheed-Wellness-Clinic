@@ -99,6 +99,10 @@ div.ur,p.ur{text-align:right}
 .lang-row h3{margin:1.25rem 0 .5rem}
 .tabs.lang button{padding:.2rem .7rem;font-size:.9rem}
 input[dir="auto"],textarea[dir="auto"]{unicode-bidi:plaintext}
+.vitals{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:.75rem}
+.vitals .unit{color:var(--ink-soft);font-size:.8rem}
+input.abn{border-color:var(--red);background:var(--red-wash);color:var(--red);font-weight:700}
+.vt-ok{color:var(--green);font-weight:700}
 .badge{display:inline-block;min-width:1.3rem;padding:0 .35rem;border-radius:999px;background:var(--red);color:#fff;font-size:.75rem;font-weight:700;text-align:center;margin-left:.2rem}
 .brand small{display:block;font-size:.85rem;color:var(--ink-soft);border-left:1px solid var(--line);padding-left:.9rem}
 .tabs{display:flex;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px;min-width:0;overflow-x:auto;scrollbar-width:none}
@@ -451,6 +455,18 @@ async function refreshList(){
   if(S.view === "home") return refreshHome();
   if(S.view === "reception" || S.view === "doctor"){ await loadQueue(); drawQueue(); }
   else if(S.view === "pharmacy"){ await loadPharmacyList(); drawPharmacyList(); if(S.selected) await openPharmacy(S.selected, true); }
+  // Reception saved vitals while the doctor has this patient open: show them, unless the doctor is already editing vitals
+  if(S.view === "doctor" && S.visit && S.visit.status === "waiting" && !S.vitalsDirty && $("vs-sys")){
+    const fresh = S.list.find(x => x.id === S.visit.id), keys = ["bp", "temperature", "weight", "pulse", "spo2"];
+    if(fresh && keys.some(k => (fresh[k] || "") !== (S.visit[k] || ""))){
+      keys.forEach(k => S.visit[k] = fresh[k] || "");
+      const [sy, di] = splitBp(fresh.bp);
+      const map = {"vs-sys": sy, "vs-dia": di, "vs-temp": fresh.temperature, "vs-hr": fresh.pulse, "vs-spo2": fresh.spo2, "vs-wt": fresh.weight};
+      Object.entries(map).forEach(([id, x]) => { const el = $(id); if(el){ el.value = x || ""; el.dispatchEvent(new Event("input")); } });
+      S.vitalsDirty = false;
+      toast("Vitals updated from reception");
+    }
+  }
 }
 
 /* ---------- queue (reception + doctor) ---------- */
@@ -464,7 +480,7 @@ function queueHtml(list, clickable, emptyMsg){
   return `<ul class="queue">${list.map(v => {
     const p = v.patients || {};
     const inner = `<span class="tok">${v.token}</span>
-      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}</span></span>
+      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${S.view === "reception" || S.view === "doctor" ? (hasVitals(v) ? ` · <b class="vt-ok">vitals taken</b>` : ` · no vitals yet`) : ""}</span></span>
       <span class="chip s-${v.status}">${STATUS[v.status]}</span>`;
     return `<li>${clickable ? `<button class="qitem" data-open="${v.id}" aria-current="${S.selected===v.id}">${inner}</button>` : `<div class="qitem">${inner}</div>`}</li>`;
   }).join("")}</ul>`;
@@ -472,13 +488,14 @@ function queueHtml(list, clickable, emptyMsg){
 function drawQueue(){
   const left = $("left"); if(!left) return;
   const doc = S.view === "doctor";
-  left.innerHTML = `<h2>Today’s queue</h2>` + queueHtml(S.list, doc, doc ? "No patients yet. Reception adds them here." : "No patients yet today. Register one to start the queue.");
-  if(doc) left.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openVisit(b.dataset.open));
+  left.innerHTML = `<h2>Today’s queue</h2>${!doc && S.list.length ? `<p class="muted" style="margin-top:-.4rem;font-size:.9rem">Tap a patient to record their vitals.</p>` : ""}` + queueHtml(S.list, true, doc ? "No patients yet. Reception adds them here." : "No patients yet today. Register one to start the queue.");
+  left.querySelectorAll("[data-open]").forEach(b => b.onclick = () => doc ? openVisit(b.dataset.open) : openVitals(b.dataset.open));
 }
 
 /* ---------- reception ---------- */
 async function renderReception(){
   $("right").innerHTML = `
+    <div class="panel" id="vitalsPanel" hidden></div>
     <div class="panel"><div class="panel-head"><h2>Find a returning patient</h2><button class="btn ghost small" id="scanBtn">Scan patient QR</button></div>
       <input id="search" placeholder="Search by name, phone or MR number" aria-label="Search patients" autocomplete="off">
       <ul class="history results" id="results" style="margin-top:.6rem"></ul></div>
@@ -699,6 +716,82 @@ function printCard(p){
     ${qrImg(patientQRText(p), "pc-qr")}</div>`);
 }
 
+/* ---------- vitals (reception and consultation) ---------- */
+// Values outside these ranges are highlighted for the doctor (adults)
+const VITAL_FIELDS = [
+  ["vs-sys",  "BP systolic",  "mmHg", "e.g. 120", v => v >= 140 || v < 90,  [40, 300]],
+  ["vs-dia",  "BP diastolic", "mmHg", "e.g. 80",  v => v >= 90 || v < 50,   [20, 200]],
+  ["vs-temp", "Temperature",  "°F",   "e.g. 98.6", v => v >= 100.4 || v < 95, [85, 115]],
+  ["vs-hr",   "Heart rate",   "bpm",  "e.g. 78",  v => v > 100 || v < 50,   [20, 260]],
+  ["vs-spo2", "Oxygen (SpO₂)", "%",   "e.g. 98",  v => v < 94,              [40, 100]],
+  ["vs-wt",   "Weight",       "kg",   "e.g. 70",  () => false,              [0.3, 400]]
+];
+function splitBp(bp){ const m = String(bp || "").match(/^\s*(\d{2,3})?\s*\/?\s*(\d{2,3})?\s*$/); return m ? [m[1] || "", m[2] || ""] : [String(bp || ""), ""]; }
+function vitalsForm(v, dis = ""){
+  const [sys, dia] = splitBp(v.bp);
+  const cur = {"vs-sys": sys, "vs-dia": dia, "vs-temp": v.temperature, "vs-hr": v.pulse, "vs-spo2": v.spo2, "vs-wt": v.weight};
+  return `<div class="vitals">${VITAL_FIELDS.map(([id, label, unit, ph]) => `<div><label for="${id}">${label} <span class="unit">${unit}</span></label>
+    <input id="${id}" inputmode="decimal" autocomplete="off" placeholder="${ph}" value="${esc(cur[id] ?? "")}" ${dis}></div>`).join("")}</div>`;
+}
+// Highlight values that need the doctor's attention, as they are typed
+function wireVitals(onEdit){
+  VITAL_FIELDS.forEach(([id, , , , high]) => {
+    const el = $(id); if(!el) return;
+    const check = () => { const n = parseFloat(el.value); el.classList.toggle("abn", el.value.trim() !== "" && !isNaN(n) && high(n)); };
+    el.addEventListener("input", () => { check(); if(onEdit) onEdit(); });
+    check();
+  });
+}
+// Reads the vitals form; returns {values} or {error}
+function readVitals(){
+  const out = {};
+  for(const [id, label, , , , [lo, hi]] of VITAL_FIELDS){
+    const raw = val(id).replace(",", ".");
+    if(raw === ""){ out[id] = ""; continue; }
+    const n = Number(raw);
+    if(isNaN(n) || n < lo || n > hi) return {error: `${label} looks wrong: “${raw}”. Check the number.`};
+    out[id] = String(n);
+  }
+  if((out["vs-sys"] === "") !== (out["vs-dia"] === "")) return {error: "Enter both BP numbers (systolic and diastolic), or neither."};
+  if(out["vs-sys"] && +out["vs-dia"] >= +out["vs-sys"]) return {error: "Diastolic BP should be lower than systolic. Check the two BP numbers."};
+  return {values: {bp: out["vs-sys"] ? `${out["vs-sys"]}/${out["vs-dia"]}` : "", temperature: out["vs-temp"], weight: out["vs-wt"], pulse: out["vs-hr"], spo2: out["vs-spo2"]}};
+}
+const hasVitals = v => !!(v.bp || v.temperature || v.weight || v.pulse || v.spo2);
+async function saveVitalsRow(visitId, values){
+  let {data, error} = await sb.from("visits").update(values).eq("id", visitId).select("*, patients(*)").maybeSingle();
+  if(error && /pulse|spo2/.test(error.message)){
+    const {pulse, spo2, ...rest} = values;
+    ({data, error} = await sb.from("visits").update(rest).eq("id", visitId).select("*, patients(*)").maybeSingle());
+    if(!error) toast("Saved, but heart rate and SpO₂ need a one-time setup: run vitals.sql in Supabase.", true);
+  }
+  if(!error && !data) error = {message: S.me.role === "receptionist" ? "Reception can’t save vitals yet. Run vitals.sql in Supabase first." : "Visit not found."};
+  if(error && /only|vitals|permission|policy/i.test(error.message) && S.me.role === "receptionist") error = {message: "Reception can’t save vitals yet. Run vitals.sql in Supabase first."};
+  return {data, error};
+}
+// Reception: vitals for a patient in today's queue
+async function openVitals(id){
+  S.selected = id; drawQueue();
+  const {data: v, error} = await sb.from("visits").select("*, patients(*)").eq("id", id).single();
+  if(error){ fail(error, "Couldn’t open visit"); return; }
+  const p = v.patients, box = $("vitalsPanel"); if(!box) return;
+  box.hidden = false;
+  box.innerHTML = `<div class="panel-head"><div><h2 style="margin:0">Vitals: ${esc(p.full_name)}</h2><span class="muted">${mr(p.mr_number)} · token ${v.token} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}</span></div>
+      <button class="btn ghost small" id="vClose">Close</button></div>
+    ${vitalsForm(v)}
+    <div class="actions"><button class="btn" id="vSave">Save vitals</button><span class="muted" id="vNote">${hasVitals(v) ? "Already recorded; you can correct them." : ""}</span></div>`;
+  wireVitals();
+  $("vClose").onclick = () => { box.hidden = true; S.selected = null; drawQueue(); };
+  $("vSave").onclick = e => busy(e.currentTarget, async () => {
+    const r = readVitals(); if(r.error){ toast(r.error, true); return; }
+    const {error: e2} = await saveVitalsRow(id, r.values);
+    if(e2){ toast(e2.message, true); return; }
+    toast(`Vitals saved for ${p.full_name}`);
+    box.hidden = true; S.selected = null; await loadQueue(); drawQueue();
+  });
+  box.scrollIntoView({block: "nearest"});
+  $("vs-sys").focus();
+}
+
 /* ---------- doctor ---------- */
 async function renderDoctor(){
   $("right").innerHTML = `<div class="empty">Pick a patient from the queue to start the consultation.</div>`;
@@ -726,12 +819,8 @@ function drawConsult(){
   $("right").innerHTML = `<div class="panel">
     <div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}, ${esc(p.phone ?? "")} · token ${v.token}</span><button class="btn ghost small" id="fullRec">Full record</button></div>
     ${S.history.length ? `<h3>Past visits</h3><ul class="history">${S.history.map(h => `<li><b>${fmtDate(h.visit_date)}</b>: ${esc(h.diagnosis)}<br><span class="muted">${(h.prescription_items||[]).map(m => esc(m.medicine) + " " + esc(m.frequency) + (m.days ? " × " + esc(m.days) + "d" : "")).join(", ") || "No medicines"}</span></li>`).join("")}</ul>` : `<p class="muted">First visit to the clinic.</p>`}
-    <h3>Vitals</h3>
-    <div class="grid g3">
-      <div><label for="bp">BP (mmHg)</label><input id="bp" value="${esc(v.bp)}" ${dis}></div>
-      <div><label for="temp">Temp (°F)</label><input id="temp" value="${esc(v.temperature)}" inputmode="decimal" ${dis}></div>
-      <div><label for="wt">Weight (kg)</label><input id="wt" value="${esc(v.weight)}" inputmode="decimal" ${dis}></div>
-    </div>
+    <h3>Vitals ${hasVitals(v) && !locked ? `<span class="muted" style="font-weight:400;font-size:.85rem">recorded at reception; correct them if needed</span>` : ""}</h3>
+    ${vitalsForm(v, dis)}
     <h3>Condition</h3>
     <label for="complaint">Complaints and findings</label><textarea id="complaint" ${dis}>${esc(v.complaint)}</textarea>
     ${locked ? "" : chipBox("cmpPicks", CL.complaints, 18)}
@@ -768,6 +857,8 @@ function drawConsult(){
       <button class="btn ghost" id="print">Print prescription</button>
     </div></div>`;
   drawMeds(locked);
+  S.vitalsDirty = false;
+  wireVitals(() => { S.vitalsDirty = true; });
   $("fullRec").onclick = () => goRecord(v.patient_id);
   if(!locked){
     $("medRows").onclick = e => { const i = e.target.dataset.rm; if(i !== undefined){ S.draft.splice(+i, 1); drawMeds(false); } };
@@ -815,7 +906,9 @@ function drawMeds(locked){
 }
 async function saveVisit(send, quiet){
   const v = S.visit;
-  const fields = {complaint:val("complaint"), bp:val("bp"), temperature:val("temp"), weight:val("wt"), diagnosis:val("dx"), advice:val("advice"), follow_up:$("fu").value || null};
+  const vit = readVitals();
+  if(vit.error){ toast(vit.error, true); return false; }
+  const fields = {complaint:val("complaint"), ...vit.values, diagnosis:val("dx"), advice:val("advice"), follow_up:$("fu").value || null};
   if(send && !fields.diagnosis){ toast("Add a diagnosis before sending", true); return false; }
   // Replace the medicine list first, so the pharmacy never sees a half-saved prescription
   const del = await sb.from("prescription_items").delete().eq("visit_id", v.id);
@@ -832,11 +925,11 @@ async function saveVisit(send, quiet){
   if(send) fields.status = S.draft.length ? "pharmacy" : "done";
   fields.investigations = val("inv");
   let {data, error} = await sb.from("visits").update(fields).eq("id", v.id).select("*, patients(*)").single();
-  if(error && /investigations/.test(error.message)){
+  if(error && /investigations|pulse|spo2/.test(error.message)){
     // Database not updated yet: save everything else and say how to fix it
-    delete fields.investigations;
+    delete fields.investigations; delete fields.pulse; delete fields.spo2;
     ({data, error} = await sb.from("visits").update(fields).eq("id", v.id).select("*, patients(*)").single());
-    if(!error) toast("Saved, but tests advised need a one-time setup: run consultation-tools.sql in Supabase.", true);
+    if(!error) toast("Saved, but tests advised, heart rate and SpO₂ need a one-time setup: run vitals.sql in Supabase.", true);
   }
   if(error){ fail(error, "Couldn’t save visit"); return false; }
   S.visit = data;
@@ -1691,7 +1784,8 @@ function showPasswordDialog(){
 }
 
 /* ---------- printout ---------- */
-const vitalsText = v => [v.bp && "BP " + esc(v.bp), v.temperature && "Temp " + esc(v.temperature) + "°F", v.weight && "Wt " + esc(v.weight) + " kg"].filter(Boolean).join(" · ");
+const vitalsText = v => [v.bp && "BP " + esc(v.bp), v.temperature && "Temp " + esc(v.temperature) + "°F", v.pulse && "HR " + esc(v.pulse) + "/min",
+  v.spo2 && "SpO₂ " + esc(v.spo2) + "%", v.weight && "Wt " + esc(v.weight) + " kg"].filter(Boolean).join(" · ");
 const medsTable = items => items.length
   ? `<table>
       <thead><tr><th></th><th>Medicine</th><th>When${items.some(m => isUr(m.instructions)) ? `<span class="ur-sub ur" dir="rtl">صبح دوپہر رات</span>` : ""}</th><th>Days</th><th>Instructions${items.some(m => isUr(m.instructions)) ? `<span class="ur-sub ur" dir="rtl">ہدایات</span>` : ""}</th></tr></thead>

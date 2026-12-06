@@ -490,12 +490,13 @@ function drawQueue(){
   const doc = S.view === "doctor";
   left.innerHTML = `<h2>Today’s queue</h2>${!doc && S.list.length ? `<p class="muted" style="margin-top:-.4rem;font-size:.9rem">Tap a patient to record their vitals.</p>` : ""}` + queueHtml(S.list, true, doc ? "No patients yet. Reception adds them here." : "No patients yet today. Register one to start the queue.");
   left.querySelectorAll("[data-open]").forEach(b => b.onclick = () => doc ? openVisit(b.dataset.open) : openVitals(b.dataset.open));
+  drawVitalsPicker();
 }
 
 /* ---------- reception ---------- */
 async function renderReception(){
   $("right").innerHTML = `
-    <div class="panel" id="vitalsPanel" hidden></div>
+    <div class="panel" id="vitalsPanel"></div>
     <div class="panel"><div class="panel-head"><h2>Find a returning patient</h2><button class="btn ghost small" id="scanBtn">Scan patient QR</button></div>
       <input id="search" placeholder="Search by name, phone or MR number" aria-label="Search patients" autocomplete="off">
       <ul class="history results" id="results" style="margin-top:.6rem"></ul></div>
@@ -768,25 +769,38 @@ async function saveVitalsRow(visitId, values){
   if(error && /only|vitals|permission|policy/i.test(error.message) && S.me.role === "receptionist") error = {message: "Reception can’t save vitals yet. Run vitals.sql in Supabase first."};
   return {data, error};
 }
+// Reception: the always-visible "Record vitals" box (pick a patient from today's queue)
+function drawVitalsPicker(){
+  const box = $("vitalsPanel"); if(!box || S.view !== "reception" || S.selected) return;
+  const open = S.list.filter(v => v.status !== "done");
+  box.innerHTML = `<h2 style="margin-top:0">Record vitals</h2>
+    ${open.length ? `<div class="grid" style="grid-template-columns:1fr auto;align-items:end">
+        <div><label for="vPick">Patient in today’s queue</label><select id="vPick">${open.map(v => `<option value="${v.id}">${v.token}. ${esc(v.patients?.full_name)}${hasVitals(v) ? " (vitals taken)" : ""}</option>`).join("")}</select></div>
+        <button class="btn" id="vOpen">Take vitals</button></div>
+      <p class="muted" style="margin:.5rem 0 0;font-size:.9rem">Or tap a patient in Today’s queue.</p>`
+      : `<p class="muted" style="margin:0">Add a patient to today’s queue first (register them below or find a returning patient), then take their vitals here.</p>`}`;
+  const first = open.find(v => !hasVitals(v)); if(first && $("vPick")) $("vPick").value = first.id;
+  if($("vOpen")) $("vOpen").onclick = () => openVitals($("vPick").value);
+}
+
 // Reception: vitals for a patient in today's queue
 async function openVitals(id){
   S.selected = id; drawQueue();
   const {data: v, error} = await sb.from("visits").select("*, patients(*)").eq("id", id).single();
   if(error){ fail(error, "Couldn’t open visit"); return; }
   const p = v.patients, box = $("vitalsPanel"); if(!box) return;
-  box.hidden = false;
   box.innerHTML = `<div class="panel-head"><div><h2 style="margin:0">Vitals: ${esc(p.full_name)}</h2><span class="muted">${mr(p.mr_number)} · token ${v.token} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}</span></div>
       <button class="btn ghost small" id="vClose">Close</button></div>
     ${vitalsForm(v)}
     <div class="actions"><button class="btn" id="vSave">Save vitals</button><span class="muted" id="vNote">${hasVitals(v) ? "Already recorded; you can correct them." : ""}</span></div>`;
   wireVitals();
-  $("vClose").onclick = () => { box.hidden = true; S.selected = null; drawQueue(); };
+  $("vClose").onclick = () => { S.selected = null; drawQueue(); };
   $("vSave").onclick = e => busy(e.currentTarget, async () => {
     const r = readVitals(); if(r.error){ toast(r.error, true); return; }
     const {error: e2} = await saveVitalsRow(id, r.values);
     if(e2){ toast(e2.message, true); return; }
     toast(`Vitals saved for ${p.full_name}`);
-    box.hidden = true; S.selected = null; await loadQueue(); drawQueue();
+    S.selected = null; await loadQueue(); drawQueue();
   });
   box.scrollIntoView({block: "nearest"});
   $("vs-sys").focus();

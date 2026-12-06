@@ -13,11 +13,21 @@ create table if not exists public.patient_contacts (
   updated_at  timestamptz not null default now()
 );
 
+-- Lock the table to the doctor before any numbers go in
+alter table public.patient_contacts enable row level security;
+drop policy if exists "doctor reads phone numbers" on public.patient_contacts;
+create policy "doctor reads phone numbers" on public.patient_contacts
+  for select to authenticated using (public.my_role() = 'doctor');
+drop policy if exists "doctor edits phone numbers" on public.patient_contacts;
+create policy "doctor edits phone numbers" on public.patient_contacts
+  for all to authenticated using (public.my_role() = 'doctor') with check (public.my_role() = 'doctor');
+
 -- Move existing numbers across, then clear them from the patients table
 insert into public.patient_contacts (patient_id, phone)
 select id, btrim(phone) from public.patients where phone is not null and btrim(phone) <> ''
 on conflict (patient_id) do update set phone = excluded.phone;
 update public.patients set phone = null where phone is not null;
+set constraints all immediate;   -- finish the checks on the moved numbers now, so the rest of the script can run
 
 -- Any number written to patients.phone is moved straight into patient_contacts
 create or replace function public.move_patient_phone()
@@ -44,14 +54,6 @@ drop trigger if exists patients_move_phone on public.patients;
 create trigger patients_move_phone
   before insert or update on public.patients
   for each row execute function public.move_patient_phone();
-
-alter table public.patient_contacts enable row level security;
-drop policy if exists "doctor reads phone numbers" on public.patient_contacts;
-create policy "doctor reads phone numbers" on public.patient_contacts
-  for select to authenticated using (public.my_role() = 'doctor');
-drop policy if exists "doctor edits phone numbers" on public.patient_contacts;
-create policy "doctor edits phone numbers" on public.patient_contacts
-  for all to authenticated using (public.my_role() = 'doctor') with check (public.my_role() = 'doctor');
 
 -- Find patients by name, phone number or MR number, without revealing phone numbers
 create or replace function public.search_patient_ids(q text)

@@ -229,6 +229,15 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .shake{animation:shake .4s}
 @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
 .ok-box{background:var(--green-wash);color:var(--green);border-radius:9px;padding:.7rem .8rem;font-size:.92rem}
+.dmark{position:fixed;left:50%;z-index:40;width:84px;height:84px;margin-left:-42px;pointer-events:none;opacity:0}
+.dmark img{position:absolute;inset:0;width:100%;height:100%}
+.dmark.on{animation:dshow .8s ease both}
+@keyframes dshow{0%{opacity:0;transform:scale(.94)}20%{opacity:.45;transform:scale(1)}70%{opacity:.45;transform:scale(1)}100%{opacity:0}}
+.dmark.on img{-webkit-mask-image:linear-gradient(135deg,#000 42%,transparent 58%);mask-image:linear-gradient(135deg,#000 42%,transparent 58%);-webkit-mask-size:300% 300%;mask-size:300% 300%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:ddraw .36s ease-out both}
+@keyframes ddraw{from{-webkit-mask-position:100% 100%;mask-position:100% 100%}to{-webkit-mask-position:0 0;mask-position:0 0}}
+.layout.enter{animation:pageIn .4s ease-out both}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.dmark,.layout.enter{animation:none!important}}
 .flyer{position:fixed;z-index:50;pointer-events:none;transform-origin:0 0}
 @media (prefers-reduced-motion:reduce){.play .script,.play .words,.play .steth,.play + .hello,.shake,.login-card{animation:none!important;transition:none!important}}
 
@@ -563,7 +572,7 @@ function renderShell(){
       <div class="who"><button class="btn ghost small" id="pwBtn">Change password</button><button class="btn ghost small" id="outBtn">Sign out</button></div>
     </div></header>
     <main><div class="layout"><section id="left"></section><section id="right"></section></div></main>`;
-  app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { S.view = b.dataset.view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); });
+  app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { if(S.view === b.dataset.view) return; S.view = b.dataset.view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); playTransition(); });
   $("outBtn").onclick = () => sb.auth.signOut();
   $("homeLink").onclick = e => { e.preventDefault(); goView("home"); };
   fitHeader();
@@ -582,6 +591,22 @@ function fitHeader(){
 let fitTimer;
 window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitHeader, 100); });
 if(document.fonts) document.fonts.ready.then(() => fitHeader());
+
+// Between screens: the stethoscope D from the logo softly draws itself and fades (about 0.8 s).
+// Nothing covers the screen, so taps and scrolling keep working.
+function playTransition(){
+  const layout = app.querySelector(".layout");
+  if(!layout || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let d = $("dmark");
+  if(!d){
+    d = document.createElement("div"); d.id = "dmark"; d.className = "dmark lg"; d.setAttribute("aria-hidden", "true");
+    d.innerHTML = `<img class="light" src="transition-d.png" alt=""><img class="dark" src="transition-d-dark.png" alt="">`;
+    document.body.appendChild(d);
+  }
+  d.style.top = Math.max(layout.getBoundingClientRect().top, 0) + 70 + "px";
+  d.classList.remove("on"); void d.offsetWidth; d.classList.add("on");
+  layout.classList.remove("enter"); void layout.offsetWidth; layout.classList.add("enter");
+}
 
 function renderView(){
   if($("left")) $("left").hidden = false;
@@ -1204,7 +1229,7 @@ const PAGE = 30;
 let pPage = 0, pQuery = "";
 function goRecord(patientId){
   S.view = "patients"; S.patientId = patientId; pQuery = ""; S.selected = null; S.visit = null;
-  renderShell(); window.scrollTo(0, 0);
+  renderShell(); window.scrollTo(0, 0); playTransition();
 }
 async function renderPatients(){
   pSelect = false; pChecked.clear();
@@ -1452,7 +1477,7 @@ function drawFollowups(){
 }
 
 /* ---------- dashboard (home) ---------- */
-function goView(view){ S.view = view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); window.scrollTo(0, 0); }
+function goView(view){ const changed = S.view !== view; S.view = view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); window.scrollTo(0, 0); if(changed) playTransition(); }
 const SETUP_NOTE = `<p class="muted" style="font-size:.9rem">Needs a one-time setup: run <b>tasks-and-dashboard.sql</b> in Supabase.</p>`;
 
 async function renderHome(){

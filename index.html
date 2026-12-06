@@ -103,6 +103,9 @@ input[dir="auto"],textarea[dir="auto"]{unicode-bidi:plaintext}
 .vitals .unit{color:var(--ink-soft);font-size:.8rem}
 input.abn{border-color:var(--red);background:var(--red-wash);color:var(--red);font-weight:700}
 .vt-ok{color:var(--green);font-weight:700}
+.pick-row{cursor:pointer}
+.pick-row input[type=checkbox]{width:auto;margin-right:.4rem;transform:scale(1.2)}
+.pick-row .qname{display:block}
 .badge{display:inline-block;min-width:1.3rem;padding:0 .35rem;border-radius:999px;background:var(--red);color:#fff;font-size:.75rem;font-weight:700;text-align:center;margin-left:.2rem}
 .brand small{display:block;font-size:.85rem;color:var(--ink-soft);border-left:1px solid var(--line);padding-left:.9rem}
 .tabs{display:flex;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px;min-width:0;overflow-x:auto;scrollbar-width:none}
@@ -1036,10 +1039,12 @@ function goRecord(patientId){
   renderShell(); window.scrollTo(0, 0);
 }
 async function renderPatients(){
+  pSelect = false; pChecked.clear();
   $("left").innerHTML = `<h2>Patients</h2>
     <input id="psearch" placeholder="Name, phone or MR number" aria-label="Search patients" autocomplete="off" value="${esc(pQuery)}">
     <button class="btn ghost small" id="pscan" style="margin-top:.5rem">Scan patient QR</button>
     <p class="muted" id="pcount" style="margin:.5rem 0;font-size:.9rem"></p>
+    ${S.me.role === "doctor" ? `<div class="actions" id="pTools" style="margin:0 0 .6rem"></div>` : ""}
     <ul class="queue" id="plist"></ul>
     <div class="actions" id="pmore" style="margin-top:.6rem"></div>`;
   let timer;
@@ -1059,8 +1064,34 @@ async function loadPatientList(reset){
   S.patients = S.patients.concat(data); pPage++;
   drawPatientList(count ?? S.patients.length);
 }
+let pSelect = false;
+const pChecked = new Set();
+function drawPatientTools(){
+  const box = $("pTools"); if(!box) return;
+  box.innerHTML = pSelect
+    ? `<button class="btn ghost small" id="pAll">Select all shown</button><button class="btn ghost small" id="pNone">Clear</button>
+       <button class="btn danger small" id="pDel" ${pChecked.size ? "" : "disabled"}>Delete selected (${pChecked.size})</button><button class="btn ghost small" id="pCancel">Done</button>`
+    : `<button class="btn ghost small" id="pSel">Select patients to delete</button>`;
+  if($("pSel")) $("pSel").onclick = () => { pSelect = true; pChecked.clear(); drawPatientList(S.pCount); };
+  if($("pCancel")) $("pCancel").onclick = () => { pSelect = false; pChecked.clear(); drawPatientList(S.pCount); };
+  if($("pAll")) $("pAll").onclick = () => { S.patients.forEach(p => pChecked.add(p.id)); drawPatientList(S.pCount); };
+  if($("pNone")) $("pNone").onclick = () => { pChecked.clear(); drawPatientList(S.pCount); };
+  if($("pDel")) $("pDel").onclick = () => confirmDeletePatients(S.patients.filter(p => pChecked.has(p.id)));
+}
 function drawPatientList(count){
   const list = $("plist"); if(!list) return;
+  S.pCount = count;
+  drawPatientTools();
+  if(pSelect){
+    list.innerHTML = S.patients.length ? S.patients.map(p => `<li><label class="qitem pitem pick-row"><span class="qname"><input type="checkbox" data-chk="${p.id}" ${pChecked.has(p.id) ? "checked" : ""}> ${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${p.phone ? " · " + esc(p.phone) : ""}</span></span>
+      <span class="when">${(p.visits || []).length} visit${(p.visits || []).length === 1 ? "" : "s"}</span></label></li>`).join("") : `<div class="empty">No patients to select.</div>`;
+    const countLine = () => { $("pcount").textContent = count ? `${count} patient${count === 1 ? "" : "s"} ${pQuery.trim() ? "found" : "registered"} · ${pChecked.size} selected` : ""; };
+    list.querySelectorAll("[data-chk]").forEach(c => c.onchange = () => { c.checked ? pChecked.add(c.dataset.chk) : pChecked.delete(c.dataset.chk); drawPatientTools(); countLine(); });
+    countLine();
+    $("pmore").innerHTML = S.patients.length < count ? `<button class="btn ghost small" id="pmoreBtn">Show more</button>` : "";
+    if($("pmoreBtn")) $("pmoreBtn").onclick = e => busy(e.currentTarget, () => loadPatientList(false));
+    return;
+  }
   $("pcount").textContent = count ? `${count} patient${count === 1 ? "" : "s"} ${pQuery.trim() ? "found" : "registered"}` : "";
   list.innerHTML = S.patients.length ? S.patients.map(p => {
     const dates = (p.visits || []).map(v => v.visit_date).sort(), last = dates[dates.length - 1];
@@ -1071,6 +1102,32 @@ function drawPatientList(count){
   list.querySelectorAll("[data-pid]").forEach(b => b.onclick = () => { openPatient(b.dataset.pid); if(matchMedia("(max-width:820px)").matches) $("right").scrollIntoView(); });
   $("pmore").innerHTML = S.patients.length < count ? `<button class="btn ghost small" id="pmoreBtn">Show more</button>` : "";
   if($("pmoreBtn")) $("pmoreBtn").onclick = e => busy(e.currentTarget, () => loadPatientList(false));
+}
+// Permanent deletion of patients (doctor only); asks the doctor to type DELETE first
+function confirmDeletePatients(list, visitCount){
+  if(!list.length) return;
+  const n = list.length, names = list.slice(0, 6).map(p => `<li><b>${esc(p.full_name)}</b> <span class="muted">${mr(p.mr_number)}</span></li>`).join("");
+  const {el, close} = showModal(`<h2 style="margin-top:0">Delete ${n === 1 ? "this patient" : n + " patients"}?</h2>
+    <ul class="history">${names}${n > 6 ? `<li class="muted">and ${n - 6} more</li>` : ""}</ul>
+    <p class="error-box" style="margin-top:.8rem">This permanently deletes ${n === 1 ? "their" : "these patients’"} details and ${visitCount != null ? `all ${visitCount} visit${visitCount === 1 ? "" : "s"}` : "all visits"}: vitals, diagnoses, prescriptions, reminders and WhatsApp records. It can’t be undone.</p>
+    <form id="delForm"><label for="delType">Type <b>DELETE</b> to confirm</label><input id="delType" autocomplete="off" autocapitalize="characters">
+    <div class="actions"><button class="btn danger" id="delGo" type="submit" disabled>Delete permanently</button><button class="btn ghost" type="button" id="delCancel">Cancel</button></div></form>`, "Delete patients");
+  $("delCancel").onclick = close;
+  $("delType").oninput = () => { $("delGo").disabled = val("delType").toUpperCase() !== "DELETE"; };
+  $("delType").focus();
+  $("delForm").onsubmit = e => { e.preventDefault(); if($("delGo").disabled) return; busy($("delGo"), async () => {
+    const {data, error} = await sb.rpc("delete_patients", {p_ids: list.map(p => p.id)});
+    if(error){
+      toast(/delete_patients|function|schema cache/i.test(error.message) ? "Deleting needs a one-time setup: run delete-patients-option.sql in Supabase." : "Couldn’t delete: " + error.message, true);
+      return;
+    }
+    close();
+    toast(`Deleted ${data} patient${data === 1 ? "" : "s"}`);
+    list.forEach(p => pChecked.delete(p.id));
+    if(list.some(p => p.id === S.patientId)){ S.patientId = null; S.record = null; $("right").innerHTML = `<div class="empty">Pick a patient to see their record.</div>`; }
+    pSelect = false;
+    await loadPatientList(true);
+  }); };
 }
 async function openPatient(id){
   S.patientId = id;
@@ -1100,6 +1157,7 @@ function drawRecord(editing){
       ${inQueue ? `<span class="chip s-waiting">In today’s queue</span>` : `<button class="btn" id="queueP">Add to today’s queue</button>`}
       <button class="btn ghost" id="editP">Edit details</button>
       ${window.ClinicQR ? `<button class="btn ghost" id="cardP">Print patient card</button>` : ""}
+      ${isDoc ? `<button class="btn danger" id="delP">Delete patient</button>` : ""}
       ${waLink(p.phone, "") ? `<a class="btn wa" href="${esc(waLink(p.phone, `Assalam-o-Alaikum ${p.full_name}, this is ${S.clinic.clinic_name}. `))}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
       ${isDoc && visits.some(v => v.diagnosis) ? `<button class="btn ghost" id="printRec">Print or save record</button>` : ""}
     </div>`;
@@ -1137,6 +1195,7 @@ function drawRecord(editing){
   }
   $("editP").onclick = () => drawRecord(true);
   if($("cardP")) $("cardP").onclick = () => printCard(p);
+  if($("delP")) $("delP").onclick = () => confirmDeletePatients([p], visits.length);
   if($("queueP")) $("queueP").onclick = e => busy(e.currentTarget, async () => {
     const {error} = await sb.from("visits").insert({patient_id: p.id});
     if(error){ fail(error, "Couldn’t add to queue"); return; }

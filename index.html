@@ -238,6 +238,13 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .layout.enter{animation:pageIn .4s ease-out both}
 @keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.dmark,.layout.enter{animation:none!important}}
+/* Start-up splash (opening or refreshing the app): a quicker version of the sign-in writing */
+.splash{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--paper);transition:opacity .3s}
+.splash.out{opacity:0;pointer-events:none}
+.splash .llogo{width:min(300px,70vw);margin:0}
+.splash .play .script{animation-duration:.8s}
+.splash .play .words{animation-duration:.35s;animation-delay:.55s}
+.splash .play .steth{animation:lwrite .35s .7s ease-out both,lglow .6s 1s ease-in-out both}
 .flyer{position:fixed;z-index:50;pointer-events:none;transform-origin:0 0}
 @media (prefers-reduced-motion:reduce){.play .script,.play .words,.play .steth,.play + .hello,.shake,.login-card{animation:none!important;transition:none!important}}
 
@@ -308,6 +315,12 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 </style>
 </head>
 <body>
+<div id="splash" class="splash" aria-hidden="true">
+  <div class="llogo lg play" id="splashLogo">
+    <img class="light script" src="login-script.png" alt=""><img class="light words" src="login-words.png" alt=""><img class="light steth" src="login-steth.png" alt="">
+    <img class="dark script" src="login-dark-script.png" alt=""><img class="dark words" src="login-dark-words.png" alt="">
+  </div>
+</div>
 <div id="app"></div>
 <div id="print-sheet" class="sheet"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -402,8 +415,20 @@ async function busy(btn, fn){
 }
 
 /* ---------- start-up and login ---------- */
+// The splash stays at least this long, so the writing can finish, then hands over
+const SPLASH_MIN = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100;
+const splashUntil = performance.now() + SPLASH_MIN;
+let splashSeen = false;
+function hideSplash(fade){
+  const sp = $("splash"); if(!sp) return;
+  splashSeen = true;
+  if(fade){ sp.classList.add("out"); setTimeout(() => sp.remove(), 320); } else sp.remove();
+}
+const waitSplash = () => new Promise(r => setTimeout(r, Math.max(0, splashUntil - performance.now())));
+
 function start(){
   if(!window.supabase){
+    hideSplash(true);
     app.innerHTML = `<div class="login"><div class="panel"><h2>Can’t connect</h2><p>The app couldn’t load. Check the internet connection and reload the page.</p></div></div>`;
     return;
   }
@@ -414,9 +439,10 @@ function start(){
     if(event === "SIGNED_OUT") showLogin();
     if(event === "PASSWORD_RECOVERY") showNewPassword();
   });
-  sb.auth.getSession().then(({data}) => {
-    if(recovering){ if(data.session) showNewPassword(); return; }
-    data.session ? afterLogin(data.session.user) : showLogin();
+  sb.auth.getSession().then(async ({data}) => {
+    if(recovering){ await waitSplash(); if(data.session) showNewPassword(); else showLogin(); return; }
+    if(data.session) afterLogin(data.session.user, null, true);
+    else { await waitSplash(); showLogin(); }
   });
 }
 
@@ -432,7 +458,7 @@ function loginShell(inner){
   app.innerHTML = `<div class="login">
     <svg class="login-curve" viewBox="0 0 900 500" aria-hidden="true"><path d="M30 470 C 260 420, 420 300, 560 330 S 820 470, 880 250" fill="none" stroke="#dee933" stroke-width="5" stroke-linecap="round"/><circle cx="880" cy="250" r="12" fill="#dee933"/></svg>
     <section class="login-card" id="lcard" aria-labelledby="lhello">
-      <div class="llogo lg play" id="llogo" role="img" aria-label="Dr Rasheed Wellness Clinic">${LOGIN_LOGO}</div>
+      <div class="llogo lg ${$("splash") ? "" : "play"}" id="llogo" role="img" aria-label="Dr Rasheed Wellness Clinic">${LOGIN_LOGO}</div>
       <p class="hello" id="lhello"><b>${greeting()}</b><span>${dateTxt}</span></p>
       ${inner}
     </section></div>`;
@@ -440,6 +466,7 @@ function loginShell(inner){
 function shakeCard(){ const c = $("lcard"); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); }
 function showLogin(msg){
   stopLive();
+  const afterSplash = !!$("splash");
   S.me = null;
   const saved = store.get("clinic-email");
   loginShell(`<form class="lform" id="loginForm" novalidate>
@@ -457,6 +484,7 @@ function showLogin(msg){
       <button class="btn lgo" type="submit" id="rbtn">Send reset link</button>
       <button class="linkbtn" type="button" id="rback">Back to sign in</button>
     </form>`);
+  if(afterSplash) hideSplash(true);
   (saved ? $("lpass") : $("lemail")).focus();
   $("leye").onclick = () => {
     const show = $("lpass").type === "password";
@@ -504,12 +532,14 @@ function showLogin(msg){
 // Opened from a reset email: choose a new password, then go straight in
 function showNewPassword(){
   stopLive();
+  const afterSplash = !!$("splash");
   loginShell(`<form class="lform" id="npForm" novalidate>
       <p style="margin:0;text-align:center">Choose a new password for your account.</p>
       <div><label for="np1">New password (at least 8 characters)</label><div class="lfield"><input id="np1" type="password" autocomplete="new-password" minlength="8" required></div></div>
       <div><label for="np2">Type it again</label><div class="lfield"><input id="np2" type="password" autocomplete="new-password" required></div></div>
       <div id="nperr"></div>
       <button class="btn lgo" id="npbtn" type="submit">Save new password</button></form>`);
+  if(afterSplash) hideSplash(true);
   $("np1").focus();
   $("npForm").onsubmit = e => {
     e.preventDefault();
@@ -542,14 +572,16 @@ function flyLogo(from){
     {duration: 650, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards"});
   anim.onfinish = () => { target.style.transition = "opacity .25s"; target.style.opacity = ""; fly.animate([{opacity: 1}, {opacity: 0}], {duration: 250, fill: "forwards"}).onfinish = () => fly.remove(); };
 }
-async function afterLogin(user, fromRect){
+async function afterLogin(user, fromRect, fromSplash){
   const {data: prof, error} = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
   if(error){ showLogin("Couldn’t load your staff details: " + error.message); return; }
   if(!prof){ await sb.auth.signOut(); showLogin("This login isn’t set up as staff yet. Ask the doctor to add it."); return; }
   S.me = prof;
   S.view = "home";   // everyone starts on the dashboard
-  await Promise.all([loadClinic(), loadMeds()]);
+  await Promise.all([loadClinic(), loadMeds(), fromSplash ? waitSplash() : null]);
+  if(fromSplash && $("splash")) fromRect = $("splashLogo").getBoundingClientRect();
   renderShell();
+  hideSplash(false);
   flyLogo(fromRect);
   startLive();
 }

@@ -257,3 +257,109 @@ window.CLINICAL = {
     ["Ofloxacin ear drops", "1-0-1", "7", "5 drops in the affected ear"]
   ]
 };
+
+/*
+ * Urdu versions. Used when "اردو" is selected on the consultation screen.
+ * instructionsUrdu: English instruction (exactly as in the medicines list) → Urdu
+ */
+window.CLINICAL.instructionsUrdu = {
+  "After food, for pain or fever": "کھانے کے بعد، درد یا بخار کی صورت میں",
+  "After food": "کھانے کے بعد",
+  "Dose by weight": "خوراک بچے کے وزن کے مطابق",
+  "After food; dose by weight": "کھانے کے بعد؛ خوراک بچے کے وزن کے مطابق",
+  "For severe pain; may cause drowsiness": "شدید درد کی صورت میں؛ غنودگی ہو سکتی ہے",
+  "After food; may cause drowsiness": "کھانے کے بعد؛ غنودگی ہو سکتی ہے",
+  "Apply thinly to the painful area": "درد والی جگہ پر ہلکی تہہ لگائیں",
+  "1 hour before or 2 hours after food": "کھانے سے ایک گھنٹہ پہلے یا دو گھنٹے بعد",
+  "Avoid taking with milk or antacids": "دودھ یا تیزابیت کی دوا کے ساتھ نہ لیں",
+  "With food": "کھانے کے ساتھ",
+  "Dissolve in water, take at bedtime": "پانی میں گھول کر سونے سے پہلے لیں",
+  "After food with a full glass of water; stay upright 30 min": "کھانے کے بعد پورے گلاس پانی کے ساتھ؛ اس کے بعد آدھا گھنٹہ لیٹیں نہیں",
+  "On an empty stomach": "خالی پیٹ",
+  "After food; no alcohol": "کھانے کے بعد؛ شراب سے مکمل پرہیز",
+  "Chew; repeat after 2 weeks if needed": "چبا کر کھائیں؛ ضرورت ہو تو دو ہفتے بعد دوبارہ",
+  "6 doses over 3 days, with fatty food": "تین دن میں چھ خوراکیں، چکنائی والے کھانے کے ساتھ",
+  "Apply neck to toe at night, wash off after 8–14 hours; repeat after 1 week": "رات کو گردن سے پاؤں تک لگائیں، 8 سے 14 گھنٹے بعد دھو لیں؛ ایک ہفتے بعد دوبارہ لگائیں",
+  "30 minutes before breakfast": "ناشتے سے 30 منٹ پہلے",
+  "Before meals": "کھانے سے پہلے",
+  "If vomiting": "الٹی ہو تو",
+  "If vomiting; dose by weight": "الٹی ہو تو؛ خوراک بچے کے وزن کے مطابق",
+  "In 1 litre of clean water; after each loose stool": "ایک لیٹر صاف پانی میں گھولیں؛ ہر پتلے پاخانے کے بعد پیئیں",
+  "For children with diarrhoea": "دست والے بچوں کے لیے",
+  "After each loose stool, max 8 a day; not for children or bloody stools": "ہر پتلے پاخانے کے بعد، دن میں زیادہ سے زیادہ 8؛ بچوں کو یا خونی دست میں نہ دیں",
+  "For cramps": "پیٹ کے مروڑ کے لیے",
+  "20 minutes before meals": "کھانے سے 20 منٹ پہلے",
+  "10 ml after meals and at bedtime": "کھانے کے بعد اور سونے سے پہلے 10 ملی لیٹر",
+  "1 hour before meals": "کھانے سے ایک گھنٹہ پہلے",
+  "15 ml at bedtime": "سونے سے پہلے 15 ملی لیٹر",
+  "In a full glass of water": "پورے گلاس پانی میں ملا کر",
+  "At bedtime": "سونے سے پہلے",
+  "At night; may cause drowsiness": "رات کو؛ غنودگی ہو سکتی ہے",
+  "At night": "رات کو",
+  "May cause drowsiness": "غنودگی ہو سکتی ہے",
+  "At night, for itching; causes drowsiness": "رات کو، خارش کے لیے؛ اس سے غنودگی ہوتی ہے",
+  "2 puffs when breathless; use with a spacer": "سانس پھولنے پر 2 پف؛ اسپیسر کے ساتھ لیں",
+  "1–2 puffs; rinse mouth after use": "1 سے 2 پف؛ استعمال کے بعد کلی کریں",
+  "1 puff; rinse mouth after use": "1 پف؛ استعمال کے بعد کلی کریں",
+  "After breakfast; dose as advised": "ناشتے کے بعد؛ ڈاکٹر کی بتائی ہوئی خوراک",
+  "10 ml": "10 ملی لیٹر",
+  "2 sprays in each nostril": "ہر نتھنے میں 2 اسپرے",
+  "Do not use for more than 5 days": "5 دن سے زیادہ استعمال نہ کریں",
+  "In the morning": "صبح",
+  "Under the tongue for chest pain; get help if no relief in 5 minutes": "سینے میں درد ہو تو زبان کے نیچے رکھیں؛ 5 منٹ میں آرام نہ آئے تو فوراً ہسپتال جائیں",
+  "With meals": "کھانے کے ساتھ",
+  "With the evening meal": "رات کے کھانے کے ساتھ",
+  "Just before breakfast": "ناشتے سے بالکل پہلے",
+  "With breakfast": "ناشتے کے ساتھ",
+  "In the morning; drink enough water": "صبح؛ پانی مناسب مقدار میں پیئیں",
+  "___ units at bedtime": "سونے سے پہلے ___ یونٹ",
+  "___ units before breakfast and dinner": "ناشتے اور رات کے کھانے سے پہلے ___ یونٹ",
+  "Empty stomach, 30 minutes before breakfast": "خالی پیٹ، ناشتے سے 30 منٹ پہلے",
+  "Once a week after a meal": "ہفتے میں ایک بار کھانے کے بعد",
+  "Empty stomach; stools may turn dark": "خالی پیٹ؛ پاخانے کا رنگ کالا ہو سکتا ہے",
+  "Stools may turn dark": "پاخانے کا رنگ کالا ہو سکتا ہے",
+  "At bedtime; may cause drowsiness": "سونے سے پہلے؛ غنودگی ہو سکتی ہے",
+  "In the morning after food": "صبح کھانے کے بعد",
+  "At bedtime; short course only": "سونے سے پہلے؛ صرف تھوڑے دنوں کے لیے",
+  "At the start of a migraine; max 2 a day": "آدھے سر کا درد شروع ہوتے ہی؛ دن میں زیادہ سے زیادہ 2",
+  "After dinner": "رات کے کھانے کے بعد",
+  "10 ml in a glass of water": "ایک گلاس پانی میں 10 ملی لیٹر",
+  "During heavy bleeding": "زیادہ خون آنے کے دنوں میں",
+  "Apply thinly": "ہلکی تہہ لگائیں",
+  "Apply to the rash and a little beyond": "دانوں پر اور ان کے ارد گرد تھوڑا سا لگائیں",
+  "Thin layer": "ہلکی تہہ لگائیں",
+  "Thin layer; not on the face": "ہلکی تہہ لگائیں؛ چہرے پر نہ لگائیں",
+  "1 drop in the affected eye": "متاثرہ آنکھ میں 1 قطرہ",
+  "1 drop in each eye": "دونوں آنکھوں میں 1، 1 قطرہ",
+  "3 drops in the affected ear": "متاثرہ کان میں 3 قطرے",
+  "5 drops in the affected ear": "متاثرہ کان میں 5 قطرے"
+};
+
+// Quick instruction buttons under the Instructions box (any medicine)
+window.CLINICAL.instructionPicks = {
+  en: ["After food", "Before food", "With food", "Empty stomach", "In the morning", "At night", "At bedtime",
+       "If fever", "If pain", "If vomiting", "May cause drowsiness", "Complete the course", "Drink plenty of water"],
+  ur: ["کھانے کے بعد", "کھانے سے پہلے", "کھانے کے ساتھ", "خالی پیٹ", "صبح", "رات کو", "سونے سے پہلے",
+       "بخار ہو تو", "درد ہو تو", "الٹی ہو تو", "غنودگی ہو سکتی ہے", "کورس مکمل کریں", "پانی زیادہ پیئیں"]
+};
+
+// Advice in Urdu (same order as the English advice list)
+window.CLINICAL.adviceUrdu = [
+  "آرام کریں اور پانی اور مشروبات زیادہ پیئیں۔",
+  "بخار کے لیے صرف پیراسیٹامول لیں۔ ڈینگی کا شبہ ہو تو آئبوپروفین اور اسپرین نہ لیں۔",
+  "اینٹی بائیوٹک کا پورا کورس مکمل کریں، چاہے طبیعت پہلے ٹھیک ہو جائے۔",
+  "ہر پتلے پاخانے کے بعد او آر ایس پیئیں۔ ہلکی غذا کھاتے رہیں۔",
+  "سادہ غذا کھائیں؛ مرچ مسالے، چکنائی اور تلی ہوئی چیزوں سے پرہیز کریں۔",
+  "دن میں 3 سے 4 بار نیم گرم نمک والے پانی سے غرارے کریں۔",
+  "دن میں دو بار بھاپ لیں۔",
+  "نمک کم کھائیں؛ ہفتے میں دو بار گھر پر بلڈ پریشر چیک کریں۔",
+  "شوگر کے مریضوں والی غذا لیں؛ میٹھے مشروبات، مٹھائی اور سفید چاول سے پرہیز کریں؛ روزانہ 30 منٹ پیدل چلیں۔",
+  "روزانہ اپنے پاؤں دیکھیں کہ کوئی زخم یا چھالا تو نہیں۔",
+  "ہفتے میں 5 دن، روزانہ 30 منٹ ورزش کریں۔",
+  "درد کی دوا ہمیشہ کھانے کے بعد لیں، خالی پیٹ کبھی نہیں۔",
+  "سونے اور جاگنے کا وقت مقرر رکھیں؛ رات کو موبائل اور چائے سے پرہیز کریں۔",
+  "ہاتھ بار بار دھوئیں اور کھانستے وقت منہ ڈھانپیں۔",
+  "کریم پورے جسم پر لگائیں، اور تمام کپڑے اور بستر کی چادریں گرم پانی میں دھوئیں۔",
+  "اگر بخار 3 دن سے زیادہ رہے، یا سانس لینے میں دشواری، خون آنا، بار بار الٹی یا غنودگی ہو تو فوراً دوبارہ دکھائیں۔",
+  "اگلی بار تمام رپورٹیں ساتھ لائیں۔"
+];

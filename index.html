@@ -816,7 +816,7 @@ async function afterLogin(user, fromRect, fromSplash){
   S.me = prof;
   look = loadLook(prof.id); applyLook(); saveLook();
   S.view = "home";   // everyone starts on the dashboard
-  await Promise.all([loadClinic(), loadMeds(), checkBilling(), fromSplash ? waitSplash() : null]);
+  await Promise.all([loadClinic(), loadMeds(), checkBilling(), checkInClinic(), fromSplash ? waitSplash() : null]);
   if(fromSplash && $("splash")) fromRect = $("splashLogo").getBoundingClientRect();
   renderShell();
   hideSplash(false);
@@ -1434,6 +1434,10 @@ async function renderDoctor(){
   if(S.selected) openVisit(S.selected);
 }
 /* ---------- daycare: treatment in the clinic ---------- */
+// Daycare infusions and injections go to pharmacy as "in clinic" prescription lines (needs daycare.sql)
+async function checkInClinic(){ const {error} = await sb.from("prescription_items").select("in_clinic").limit(1); S.inClinicOk = !error; }
+const homeMeds = items => (items || []).filter(m => !m.in_clinic);
+const DC_UNIT = {infusion: "bottle", injection: "injection"};
 const DC_TYPES = [["infusion", "Infusion / drip"], ["injection", "Injection"], ["procedure", "Procedure"]];
 const DC_ROUTES = ["IV infusion", "IV", "IM", "SC", "Nebulized", "Oral", "Topical"];
 const DC_STAYS = ["30 minutes", "1 hour", "2 hours", "3 hours", "4 hours"];
@@ -1579,7 +1583,7 @@ async function openVisit(id){
     .order("visit_date", {ascending:false}).limit(10);
   await withPhones([v.patients]);
   S.visit = v; S.history = hist || [];
-  S.draft = (items || []).map(m => ({medicine:m.medicine, frequency:m.frequency, days:m.days, instructions:m.instructions, dispense_status:m.dispense_status}));
+  S.draft = homeMeds(items).map(m => ({medicine:m.medicine, frequency:m.frequency, days:m.days, instructions:m.instructions, dispense_status:m.dispense_status}));
   S.sym = {ok: "symptoms" in v, list: (v.symptoms || []).map(x => ({...x}))};
   S.dc = {ok: "daycare" in v, on: !!v.daycare, stay: v.daycare_stay || "", items: [...(v.daycare_items || [])]};
   dcType = "infusion";
@@ -1699,16 +1703,22 @@ async function saveVisit(send, quiet){
   // Replace the medicine list first, so the pharmacy never sees a half-saved prescription
   const del = await sb.from("prescription_items").delete().eq("visit_id", v.id);
   if(del.error){ fail(del.error, "Couldn’t save medicines"); return false; }
-  if(S.draft.length){
-    const ins = await sb.from("prescription_items").insert(S.draft.map((m, i) => ({visit_id:v.id, position:i, medicine:m.medicine, frequency:m.frequency, days:m.days, instructions:m.instructions})));
+  // Daycare infusions and injections go to pharmacy first, then the medicines to take home
+  const clinicRows = S.inClinicOk && S.dc?.ok && S.dc.on ? S.dc.items.filter(i => i.type !== "procedure").map(i => ({
+    medicine: i.name, frequency: i.route || "", days: "", instructions: [i.details, i.time].filter(Boolean).join(" · "), in_clinic: true, unit: DC_UNIT[i.type]})) : [];
+  const rows = [...clinicRows, ...S.draft.map(m => ({medicine:m.medicine, frequency:m.frequency, days:m.days, instructions:m.instructions, in_clinic: false}))];
+  if(rows.length){
+    const ins = await sb.from("prescription_items").insert(rows.map((m, i) => ({visit_id:v.id, position:i, medicine:m.medicine, frequency:m.frequency, days:m.days, instructions:m.instructions, ...(S.inClinicOk ? {in_clinic: m.in_clinic} : {})})));
     if(ins.error){ fail(ins.error, "Couldn’t save medicines"); return false; }
-    const newNames = [...new Set(S.draft.map(m => m.medicine))].filter(n => !S.meds.includes(n));
-    if(newNames.length){
-      await sb.from("medicines").upsert(newNames.map(name => ({name})), {onConflict:"name", ignoreDuplicates:true});
-      S.meds = [...S.meds, ...newNames].sort();
+    const have = new Set(S.meds.map(n => n.toLowerCase())), seen = new Set();
+    const newMeds = rows.filter(m => !have.has(m.medicine.toLowerCase()) && !seen.has(m.medicine.toLowerCase()) && seen.add(m.medicine.toLowerCase()))
+      .map(m => m.unit ? {name: m.medicine, unit: m.unit} : {name: m.medicine});
+    if(newMeds.length){
+      await sb.from("medicines").upsert(newMeds, {onConflict:"name", ignoreDuplicates:true});
+      S.meds = [...S.meds, ...newMeds.map(m => m.name)].sort();
     }
   }
-  if(send) fields.status = S.draft.length ? "pharmacy" : "done";
+  if(send) fields.status = rows.length ? "pharmacy" : "done";
   fields.investigations = val("inv");
   let {data, error} = await sb.from("visits").update(fields).eq("id", v.id).select("*, patients(*)").single();
   if(error && /investigations|pulse|spo2/.test(error.message)){
@@ -1720,7 +1730,7 @@ async function saveVisit(send, quiet){
   if(error){ fail(error, "Couldn’t save visit"); return false; }
   S.visit = data;
   S.draft.forEach(m => m.dispense_status = "pending");
-  if(send){ toast(S.draft.length ? "Sent to pharmacy" : "Visit saved. No medicines to dispense"); drawConsult(); await loadQueue(); drawQueue(); }
+  if(send){ toast(rows.length ? "Sent to pharmacy" : "Visit saved. No medicines to dispense"); drawConsult(); await loadQueue(); drawQueue(); }
   else if(!quiet) toast("Draft saved");
   return true;
 }
@@ -1809,7 +1819,7 @@ async function openPharmacy(id, silent){
     ${daycareSummary(v)}
     <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis)}</p>
     <div class="scroll"><table class="meds"><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th><th>Status</th>${billing ? `<th>Qty</th><th>Price each</th><th class="amt">Amount</th>` : ""}</tr></thead><tbody>
-    ${S.draft.map(m => `<tr class="${m.dispense_status === "out" ? "off" : ""}"><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${tx(m.instructions)}</td><td>
+    ${S.draft.map(m => `<tr class="${m.dispense_status === "out" ? "off" : ""}"><td>${m.in_clinic ? `<span class="dc-type">In clinic</span><br>` : ""}<b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${tx(m.instructions)}</td><td>
       ${canEdit ? `<select data-item="${m.id}" aria-label="Status of ${esc(m.medicine)}">
           <option value="pending" ${m.dispense_status==="pending"?"selected":""}>To give</option>
           <option value="given" ${m.dispense_status==="given"?"selected":""}>Given</option>
@@ -1915,7 +1925,23 @@ async function renderStock(){
   $("right").innerHTML = `<section class="panel" id="regPanel"><h2>Stock register</h2><p class="muted">Loading…</p></section>`;
   if(!S.stockOk) await loadMeds();
   if(!S.stockOk){ $("regPanel").innerHTML = `<h2>Stock register</h2>${STOCK_SETUP()}`; return; }
-  await loadRegister(); drawRegister();
+  await loadRegister();
+  await syncRegister();
+  drawRegister();
+}
+// Every medicine the doctor can prescribe, and the daycare infusions and injections, belong in the register
+async function syncRegister(){
+  const have = new Set(S.reg.map(m => m.name.toLowerCase())), add = new Map();
+  [["infusion", DC_PICKS.infusion], ["injection", DC_PICKS.injection]].forEach(([t, list]) => list.forEach(n => { if(!have.has(n.toLowerCase())) add.set(n.toLowerCase(), {name: n, unit: DC_UNIT[t]}); }));
+  allMedNames().forEach(n => { if(!have.has(n.toLowerCase()) && !add.has(n.toLowerCase())) add.set(n.toLowerCase(), {name: n}); });
+  if(!add.size) return;
+  const rows = [...add.values()];
+  for(let i = 0; i < rows.length; i += 200){
+    const {error} = await sb.from("medicines").upsert(rows.slice(i, i + 200), {onConflict: "name", ignoreDuplicates: true});
+    if(error){ fail(error, "Couldn’t add the consultation medicines to the register"); return; }
+  }
+  await loadRegister(); loadMeds();
+  toast(`${rows.length} medicine${rows.length === 1 ? "" : "s"} from the consultation list added to the register`);
 }
 async function loadRegister(){
   const {data, error} = await sb.from("medicines").select("*").order("name");
@@ -2416,7 +2442,7 @@ function drawRecord(editing){
       ${v.daycare ? `<p><b>Daycare</b>${v.daycare_stay ? ` (stay ${esc(v.daycare_stay)})` : ""}: ${(v.daycare_items || []).map(i => esc(i.name) + (dcLine(i) ? ` <span class="muted">${esc(dcLine(i))}</span>` : "")).join(", ") || "no treatments listed"}</p>` : ""}
       ${complaintText(v) ? `<p><span class="muted">Complaints:</span> ${esc(complaintText(v))}</p>` : ""}
       <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis) || "<span class='muted'>Not recorded yet</span>"}</p>
-      ${v.prescription_items.length ? `<div class="scroll"><table class="meds"><tbody>${v.prescription_items.map(m => `<tr><td>${esc(m.medicine)}${label[m.dispense_status] || ""}</td><td>${esc(m.frequency)}</td><td>${m.days ? esc(m.days) + " days" : ""}</td><td>${tx(m.instructions)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${v.prescription_items.length ? `<div class="scroll"><table class="meds"><tbody>${v.prescription_items.map(m => `<tr><td>${m.in_clinic ? `<span class="dc-type">In clinic</span> ` : ""}${esc(m.medicine)}${label[m.dispense_status] || ""}</td><td>${esc(m.frequency)}</td><td>${m.days ? esc(m.days) + " days" : ""}</td><td>${tx(m.instructions)}</td></tr>`).join("")}</tbody></table></div>` : ""}
       ${v.investigations ? `<p><span class="muted">Tests advised:</span> ${esc(v.investigations)}</p>` : ""}
       ${v.advice ? `<div><span class="muted">Advice:</span>${adviceHtml(v.advice)}</div>` : ""}
       ${v.follow_up ? `<p><span class="muted">Follow-up:</span> ${fmtDate(v.follow_up)}</p>` : ""}
@@ -3315,6 +3341,7 @@ function clinicalBlock(v){
 }
 function printVisit(v, items){
   const p = v.patients;
+  items = homeMeds(items);   // in-clinic drips and injections are in the daycare box, not the take-home list
   doPrint(`${printHeader(p)}
     ${patientStrip(p, v.visit_date)}
     ${clinicalBlock(v)}
@@ -3363,7 +3390,7 @@ function printRecord(p, visits){
     ${done.map(v => `<div class="vblock">
       <div class="vdate">${fmtDate(v.visit_date)}</div>
       ${clinicalBlock(v)}
-      ${medsTable(v.prescription_items)}
+      ${medsTable(homeMeds(v.prescription_items))}
       ${v.investigations ? `<div class="sec" style="margin-top:2mm"><span class="lbl">Investigations</span>${esc(v.investigations)}</div>` : ""}
       ${v.advice ? `<div class="sec" style="margin-top:2mm"><span class="lbl">Advice${isUr(v.advice) ? " · مشورہ" : ""}</span>${adviceHtml(v.advice)}</div>` : ""}
       ${v.follow_up ? `<div class="sec"><span class="lbl">Follow-up</span>${fmtDate(v.follow_up)}</div>` : ""}

@@ -5,6 +5,9 @@
 --    • daycare_items  – infusions, injections and procedures given in
 --                       the clinic, e.g. a drip, a dressing, debridement
 --  Only the doctor can set or change these.
+--  The daycare clock starts only when reception or the doctor presses
+--  Start (or scans the QR code on the queue slip). Reception's start is
+--  always "now"; only the doctor can change or clear a start time.
 --  Daycare infusions and injections also go to pharmacy as prescription
 --  lines marked "in clinic", so they are dispensed, charged and taken
 --  off stock like any medicine, but not printed as take-home medicines.
@@ -34,6 +37,43 @@ drop trigger if exists visits_guard_daycare on public.visits;
 create trigger visits_guard_daycare
   before update on public.visits
   for each row execute function public.guard_daycare();
+
+-- When daycare actually started, and who started it
+alter table public.visits add column if not exists daycare_started_at timestamptz;
+alter table public.visits add column if not exists daycare_started_by uuid references auth.users (id);
+
+create or replace function public.guard_daycare_start()
+returns trigger
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  r text := public.my_role();
+begin
+  if (new.daycare_started_at, new.daycare_started_by) is not distinct from (old.daycare_started_at, old.daycare_started_by) then
+    return new;
+  end if;
+  if auth.uid() is null then return new; end if;
+  if new.daycare_started_at is not null and not new.daycare then
+    raise exception 'This patient isn’t on daycare';
+  end if;
+  if r = 'doctor' then
+    new.daycare_started_by := case when new.daycare_started_at is null then null else auth.uid() end;
+    return new;
+  end if;
+  if r = 'receptionist' and old.daycare_started_at is null and new.daycare_started_at is not null then
+    new.daycare_started_at := now();      -- reception starts the clock now, never at another time
+    new.daycare_started_by := auth.uid();
+    return new;
+  end if;
+  raise exception 'Only reception or the doctor can start daycare, and only the doctor can change the start time';
+end
+$$;
+
+drop trigger if exists visits_guard_daycare_start on public.visits;
+create trigger visits_guard_daycare_start
+  before update on public.visits
+  for each row execute function public.guard_daycare_start();
 
 -- In-clinic lines on the prescription (daycare infusions and injections)
 alter table public.prescription_items add column if not exists in_clinic boolean not null default false;

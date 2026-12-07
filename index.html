@@ -514,6 +514,8 @@ details.paid summary{cursor:pointer;margin-top:.8rem;color:var(--ink-soft)}
 .sheet .slip-row.small{font-size:7.5pt;color:#555}
 .sheet .slip-paid{margin:2.5mm 0 1mm;padding:2mm 0;border-top:.75pt dashed #888;border-bottom:.75pt dashed #888}
 .sheet .slip-paid b{font-size:12pt}
+.sheet .slip-qr{display:flex;align-items:center;justify-content:center;gap:2.5mm;margin-top:2mm;text-align:left;font-size:7pt;color:#444;line-height:1.3}
+.sheet .slip-qr img{width:25mm;height:25mm;flex:none}
 .sheet .slip-foot{margin-top:2mm;font-size:8pt;color:#444}
 .sheet .hd-right{display:flex;align-items:center;gap:4mm}
 .sheet .hd-qr{text-align:center;font-size:6.5pt;color:#555;line-height:1.1}
@@ -838,6 +840,7 @@ async function afterLogin(user, fromRect, fromSplash){
   hideSplash(false);
   flyLogo(fromRect);
   startLive();
+  checkVisitHash();
 }
 
 async function loadClinic(){
@@ -920,6 +923,7 @@ function printSlip(p, ck){
     <div class="slip-row small">${when}</div>
     <div class="slip-paid">${Number(ck.amount) > 0 ? `Consultation fee paid<br><b>${money(ck.amount)}</b> · ${PAY[ck.method] || "Cash"}` : "No consultation fee"}</div>
     ${ck.receipt_no ? `<div class="slip-row small">Receipt no. ${receiptNo(ck.receipt_no)}</div>` : ""}
+    ${ck.visit_id && window.ClinicQR ? `<div class="slip-qr">${qrImg(visitQRText(ck.visit_id), "")}<span>For clinic staff:<br>scan to start daycare</span></div>` : ""}
     <div class="slip-foot">Please wait for your token number to be called.</div></div>`);
 }
 
@@ -1129,7 +1133,7 @@ function drawDesk(){
   box.querySelectorAll("[data-rx]").forEach(b => b.onclick = () => busy(b, () => printVisitById(b.dataset.rx)));
   box.querySelectorAll("[data-receipt]").forEach(b => b.onclick = () => busy(b, () => printReceipt(b.dataset.receipt)));
   box.querySelectorAll("[data-slip]").forEach(b => b.onclick = () => { const x = S.billsPaid.find(y => y.id === b.dataset.slip);
-    printSlip(x.patients, {token: x.visits?.token ?? "–", amount: x.amount, method: x.method, receipt_no: x.receipt_no, paid_at: x.paid_at}); });
+    printSlip(x.patients, {token: x.visits?.token ?? "–", amount: x.amount, method: x.method, receipt_no: x.receipt_no, paid_at: x.paid_at, visit_id: x.visit_id}); });
   box.querySelectorAll("details.paid").forEach(d => d.ontoggle = () => { deskOpen[d.dataset.k] = d.open; });
 }
 async function printVisitById(id){
@@ -1269,7 +1273,7 @@ function loadScript(src){
   return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
 }
 async function openScanner(){
-  const {el, close} = showModal(`<h2 style="margin-top:0">Scan patient QR</h2>
+  const {el, close} = showModal(`<h2 style="margin-top:0">Scan a patient card or queue slip</h2>
     <video id="scanVideo" playsinline muted style="width:100%;border-radius:8px;background:#000;max-height:50vh"></video>
     <p class="muted" id="scanStatus">Starting camera…</p>
     <form id="scanManual" class="grid" style="grid-template-columns:1fr auto;align-items:end">
@@ -1309,7 +1313,7 @@ async function openScanner(){
     }
   }
   if(!detect){ status("This browser can’t read QR codes. Type the MR number below."); return; }
-  status("Point the camera at the patient’s QR code.");
+  status("Point the camera at the QR code on the patient card or queue slip.");
   let busyScan = false;
   timer = setInterval(async () => {
     if(busyScan || done) return; busyScan = true;
@@ -1317,7 +1321,41 @@ async function openScanner(){
     busyScan = false;
   }, 250);
 }
+// The queue slip's QR holds a link to this app for that visit: scanning it starts daycare
+const visitQRText = id => `${location.origin}${location.pathname}#visit-${id}`;
+const visitFromScan = raw => (String(raw || "").match(/#visit-([\w-]{2,64})/) || [])[1] || null;
+async function handleVisitScan(id){
+  const {data: v, error} = await sb.from("visits").select("*, patients(*)").eq("id", id).maybeSingle();
+  if(error || !v){ toast("That slip couldn’t be found.", true); return; }
+  // Not on daycare (or an old slip): treat it like scanning the patient's own code
+  if(!v.daycare || v.visit_date !== today() || v.discharged_at) return showCheckin(mr(v.patients.mr_number));
+  const name = esc(v.patients.full_name), mins = stayMinutes(v.daycare_stay);
+  if(!("daycare_started_at" in v)){ toast("Starting daycare from the slip needs the updated daycare.sql in Supabase.", true); return; }
+  const endsAt = t => mins ? ` It ends at <b>${clockTime(new Date(t).getTime() + mins * 60000)}</b>.` : "";
+  let msg, started = v.daycare_started_at;
+  if(started) msg = `Daycare for <b>${name}</b> already started at <b>${clockTime(started)}</b>.${endsAt(started)}`;
+  else if(!["receptionist", "doctor"].includes(S.me.role)) msg = `<b>${name}</b> is on daycare but it hasn’t started yet. Reception or the doctor can start it.`;
+  else {
+    const {data: u, error: e2} = await sb.from("visits").update({daycare_started_at: new Date().toISOString()}).eq("id", id).select("daycare_started_at").single();
+    if(e2){ fail(e2, "Couldn’t start daycare"); return; }
+    started = u.daycare_started_at;
+    msg = `Daycare started for <b>${name}</b> at <b>${clockTime(started)}</b>${v.daycare_stay ? `, for ${esc(v.daycare_stay)}` : ""}.${endsAt(started)}`;
+  }
+  const {close} = showModal(`<h2 style="margin:0 0 .5rem">Daycare · token ${v.token}</h2><p>${msg}</p>
+    <div class="actions"><button class="btn" id="dsGo">Open Daycare</button><button class="btn ghost" id="dsClose">Done</button></div>`, "Daycare");
+  $("dsClose").onclick = close;
+  $("dsGo").onclick = () => { close(); goView("daycare"); };
+  if(S.view === "daycare"){ await loadDaycareToday(); drawDaycareView(); }
+}
+// Opening the slip's link on a phone where staff are signed in starts daycare too
+function checkVisitHash(){
+  const id = visitFromScan(location.hash); if(!id || !S.me) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  handleVisitScan(id);
+}
+window.addEventListener("hashchange", checkVisitHash);
 async function showCheckin(raw){
+  const vid = visitFromScan(raw); if(vid) return handleVisitScan(vid);
   const n = mrFromScan(raw);
   if(n == null){ toast("That isn’t a patient QR code from this clinic.", true); return; }
   const {data: p, error} = await sb.from("patients").select("*").eq("mr_number", n).maybeSingle();
@@ -1464,9 +1502,9 @@ async function loadDaycareToday(){
   if(error){ S.dcList = null; S.dcErr = error; return; }
   S.dcErr = null;
   S.dcList = data.map(v => {
-    const start = v.seen_at || null, mins = stayMinutes(v.daycare_stay), now = Date.now();
+    const start = "daycare_started_at" in v ? v.daycare_started_at : (v.seen_at || null), mins = stayMinutes(v.daycare_stay), now = Date.now();
     const end = start && mins ? new Date(start).getTime() + mins * 60000 : null;
-    const state = v.discharged_at ? "gone" : v.status === "waiting" ? "notyet" : end && now >= end ? "due" : "now";
+    const state = v.discharged_at ? "gone" : !start ? "notyet" : end && now >= end ? "due" : "now";
     return {v, start, mins, end, state, left: end ? (end - now) / 60000 : null, pct: start && mins ? Math.min(100, Math.max(0, (now - new Date(start)) / (mins * 600))) : 0};
   }).sort((a, b) => ({due: 0, now: 1, notyet: 2, gone: 3}[a.state] - {due: 0, now: 1, notyet: 2, gone: 3}[b.state]) || a.v.token - b.v.token);
 }
@@ -1479,28 +1517,57 @@ async function renderDaycareView(){
   // keep the times left up to date while this screen is open
   dcvTimer = setInterval(() => { if(S.view !== "daycare" || !$("dcv")){ clearInterval(dcvTimer); return; } if(!document.querySelector(".modal")) loadDaycareToday().then(drawDaycareView); }, 60000);
 }
-const DCV_STATE = {due: ["s-waiting", "Time is up"], now: ["s-ready", "In daycare"], notyet: ["s-none", "With the doctor"], gone: ["s-done", "Discharged"]};
+const DCV_STATE = {due: ["s-waiting", "Time is up"], now: ["s-ready", "In daycare"], notyet: ["s-none", "Not started"], gone: ["s-done", "Discharged"]};
+// Start the clock now (reception or doctor), or the doctor sets another time or clears it
+async function setDaycareStart(id, when){
+  const {error} = await sb.from("visits").update({daycare_started_at: when}).eq("id", id);
+  if(error){ fail(error, "Couldn’t change the daycare start"); return; }
+  toast(when ? `Daycare started at ${clockTime(when)}` : "Start time cleared");
+  await loadDaycareToday(); drawDaycareView();
+}
+function changeDaycareStart(x){
+  const hm = t => new Date(t).toLocaleTimeString("en-GB", {timeZone: CLINIC_TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false});
+  const {close} = showModal(`<form id="dsForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Daycare start · ${esc(x.v.patients.full_name)}</h2>
+    <div><label for="ds-time">Started at (today)</label><input id="ds-time" type="time" value="${x.start ? hm(x.start) : ""}"></div>
+    <div class="picks" style="margin:0">${[0, 5, 10, 15, 30].map(m => `<button type="button" class="pick" data-ago="${m}">${m ? m + " min ago" : "Now"}</button>`).join("")}</div>
+    <div class="actions" style="margin:0"><button class="btn" type="submit" id="dsSave">Save</button>${x.start ? `<button class="btn ghost" type="button" id="dsClear">Clear start</button>` : ""}<button class="btn ghost" type="button" id="dsCancel">Cancel</button></div></form>`, "Daycare start");
+  $("dsCancel").onclick = close;
+  $("dsForm").querySelectorAll("[data-ago]").forEach(b => b.onclick = () => { $("ds-time").value = hm(Date.now() - b.dataset.ago * 60000); });
+  if($("dsClear")) $("dsClear").onclick = () => { close(); setDaycareStart(x.v.id, null); };
+  $("dsForm").onsubmit = e => { e.preventDefault(); const t = $("ds-time").value; if(!/^\d{2}:\d{2}$/.test(t)){ toast("Pick a time", true); return; }
+    const when = new Date(`${today()}T${t}:00+05:00`);
+    if(when > Date.now() + 60000){ toast("The start can’t be in the future", true); return; }
+    close(); setDaycareStart(x.v.id, when.toISOString()); };
+}
 function drawDaycareView(){
   const box = $("dcv"); if(!box) return;
   const isDoc = S.me.role === "doctor";
   if(S.dcErr){ box.innerHTML = `<div class="ana-head"><div><h1>Daycare</h1></div></div><section class="panel"><p class="muted">${isDoc ? "The daycare tab needs a one-time setup: run <b>daycare.sql</b> in Supabase, then reload the app." : "Daycare isn’t set up yet. Ask the doctor."}</p></section>`; return; }
   const L = S.dcList || [], n = k => L.filter(x => x.state === k).length;
   const timeRow = x => x.start ? `<span>Started <b>${clockTime(x.start)}</b></span>${x.end ? `<span>Ends <b>${clockTime(x.end)}</b></span>` : ""}${x.state === "gone" ? `<span>Left <b>${clockTime(x.v.discharged_at)}</b></span>` : x.left !== null ? `<span><b>${x.left >= 0 ? minsText(x.left) + " left" : "over by " + minsText(x.left)}</b></span>` : ""}`
-    : `<span class="muted">Starts when the doctor sends the prescription</span>`;
-  const head = `<div class="ana-head"><div><h1>Daycare</h1><p class="muted">Patients having treatment in the clinic today, ${fmtDate(today())}</p></div></div>
+    : `<span class="muted">Not started yet. Press Start, or scan the QR code on the patient’s queue slip.</span>`;
+  const canStart = ["receptionist", "doctor"].includes(S.me.role);
+  const head = `<div class="ana-head"><div><h1>Daycare</h1><p class="muted">Patients having treatment in the clinic today, ${fmtDate(today())}</p></div>${canStart ? `<button class="btn ghost" id="dcvScan">Scan queue slip</button>` : ""}</div>
     <div class="dcv-sum">
       <div class="kpi"><span class="muted">In daycare now</span><b>${n("now") + n("due")}</b></div>
       <div class="kpi"><span class="muted">Time is up</span><b style="${n("due") ? "color:var(--amber)" : ""}">${n("due")}</b></div>
-      <div class="kpi"><span class="muted">With the doctor</span><b>${n("notyet")}</b></div>
+      <div class="kpi"><span class="muted">Not started yet</span><b>${n("notyet")}</b></div>
       <div class="kpi"><span class="muted">Daycare today</span><b>${L.length}</b></div></div>`;
-  if(!L.length){ box.innerHTML = head + `<section class="panel"><p class="muted" style="margin:0">No daycare patients today. ${isDoc ? "Turn on Daycare in a consultation to add one." : "They appear here when the doctor puts a patient on daycare."}</p></section>`; return; }
+  const wire = () => {
+    if($("dcvScan")) $("dcvScan").onclick = openScanner;
+    box.querySelectorAll("[data-dcstart]").forEach(b => b.onclick = () => busy(b, () => setDaycareStart(b.dataset.dcstart, new Date().toISOString())));
+    box.querySelectorAll("[data-dcedit]").forEach(b => b.onclick = () => changeDaycareStart(L.find(x => x.v.id === b.dataset.dcedit)));
+  };
+  if(!L.length){ box.innerHTML = head + `<section class="panel"><p class="muted" style="margin:0">No daycare patients today. ${isDoc ? "Turn on Daycare in a consultation to add one." : "They appear here when the doctor puts a patient on daycare."}</p></section>`; wire(); return; }
   if(!isDoc){
     // Reception and pharmacy: who is in daycare and the times only
-    box.innerHTML = head + `<section class="panel"><div class="scroll"><table class="meds dcv-t"><thead><tr><th>Token</th><th>Patient</th><th>Stay</th><th>Started</th><th>Ends</th><th>Time left</th><th></th></tr></thead><tbody>
+    box.innerHTML = head + `<section class="panel"><div class="scroll"><table class="meds dcv-t"><thead><tr><th>Token</th><th>Patient</th><th>Stay</th><th>Started</th><th>Ends</th><th>Time left</th><th></th><th></th></tr></thead><tbody>
       ${L.map(x => `<tr><td><b>${x.v.token}</b></td><td>${esc(x.v.patients.full_name)}<br><span class="muted" style="font-size:.85rem">${mr(x.v.patients.mr_number)}</span></td><td>${esc(x.v.daycare_stay || "–")}</td>
         <td>${x.start ? clockTime(x.start) : "–"}</td><td>${x.end ? clockTime(x.end) : "–"}</td>
         <td>${x.state === "gone" ? "–" : x.left === null ? "–" : x.left >= 0 ? minsText(x.left) : `<b style="color:var(--amber)">over by ${minsText(x.left)}</b>`}</td>
-        <td><span class="chip ${DCV_STATE[x.state][0]}">${DCV_STATE[x.state][1]}</span></td></tr>`).join("")}</tbody></table></div></section>`;
+        <td><span class="chip ${DCV_STATE[x.state][0]}">${DCV_STATE[x.state][1]}</span></td>
+        <td>${x.state === "notyet" && canStart ? `<button class="btn small" data-dcstart="${x.v.id}">Start now</button>` : ""}</td></tr>`).join("")}</tbody></table></div></section>`;
+    wire();
     return;
   }
   // The doctor: everything about each patient's daycare
@@ -1514,8 +1581,9 @@ function drawDaycareView(){
       ${x.start && x.mins && x.state !== "gone" ? `<div class="dcv-bar" role="progressbar" aria-valuenow="${Math.round(x.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="Time of stay used"><i style="width:${x.pct}%"></i></div>` : ""}
       <ul class="dcv-tx">${(v.daycare_items || []).map(i => { const line = lines.find(m => m.medicine === i.name), st = line && label[line.dispense_status];
         return `<li><span><span class="dc-type">${dcTypeLabel(i.type)}</span> <b>${esc(i.name)}</b>${dcLine(i) ? `<span class="muted">${esc(dcLine(i))}</span>` : ""}</span>${i.type === "procedure" ? "" : st ? `<span class="chip ${st[1]}">${st[0]}</span>` : v.status === "waiting" ? `<span class="chip s-none">Not sent yet</span>` : ""}</li>`; }).join("") || `<li class="muted">No treatments listed.</li>`}</ul>
-      <div class="actions" style="margin:0"><button class="btn ghost small" data-dcopen="${v.id}">Open consultation</button><button class="btn ghost small" data-dcrec="${v.patient_id}">Full record</button></div>
+      <div class="actions" style="margin:0">${x.state === "notyet" ? `<button class="btn small" data-dcstart="${v.id}">Start now</button>` : ""}${x.state !== "gone" ? `<button class="btn ghost small" data-dcedit="${v.id}">${x.start ? "Change start time" : "Set start time"}</button>` : ""}<button class="btn ghost small" data-dcopen="${v.id}">Open consultation</button><button class="btn ghost small" data-dcrec="${v.patient_id}">Full record</button></div>
     </article>`; }).join("")}</div>`;
+  wire();
   box.querySelectorAll("[data-dcopen]").forEach(b => b.onclick = () => { S.view = "doctor"; S.selected = b.dataset.dcopen; S.visit = null; renderShell(); window.scrollTo(0, 0); });
   box.querySelectorAll("[data-dcrec]").forEach(b => b.onclick = () => goRecord(b.dataset.dcrec));
 }

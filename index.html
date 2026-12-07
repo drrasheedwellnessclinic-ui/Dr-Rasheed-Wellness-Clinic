@@ -516,6 +516,8 @@ details.paid summary{cursor:pointer;margin-top:.8rem;color:var(--ink-soft)}
 .sheet .slip-paid b{font-size:12pt}
 .sheet .slip-qr{display:flex;align-items:center;justify-content:center;gap:2.5mm;margin-top:2mm;text-align:left;font-size:7pt;color:#444;line-height:1.3}
 .sheet .slip-qr img{width:25mm;height:25mm;flex:none}
+.sheet .slip-dup{border:1.2pt solid #000;font-weight:700;font-size:11pt;letter-spacing:.12em;padding:1.2mm 0;margin:0 0 2mm}
+.sheet .slip-dup-note{margin-top:2mm;padding-top:1.5mm;border-top:.75pt dashed #888;font-size:7pt;color:#333}
 .sheet .slip-foot{margin-top:2mm;font-size:8pt;color:#444}
 .sheet .hd-right{display:flex;align-items:center;gap:4mm}
 .sheet .hd-qr{text-align:center;font-size:6.5pt;color:#555;line-height:1.1}
@@ -914,9 +916,20 @@ function showSlip(p, ck){
   $("slipPrint").onclick = () => printSlip(p, ck);
   $("slipPrint").focus();
 }
+// A lost slip: print it again from the visit, clearly marked as a duplicate
+async function reprintSlip(visitId){
+  const {data: v, error} = await sb.from("visits").select("id, token, visit_date, created_at, patients(full_name, mr_number)").eq("id", visitId).single();
+  if(error){ fail(error, "Couldn’t load the slip"); return; }
+  let b = null;
+  if(S.billsOk){ ({data: b} = await sb.from("bills").select("amount, method, receipt_no, paid_at, status").eq("visit_id", visitId).eq("kind", "consultation").maybeSingle()); }
+  const paid = b && b.status === "paid";
+  printSlip(v.patients, {token: v.token, visit_id: v.id, duplicate: true, amount: paid ? b.amount : 0, method: paid ? b.method : null,
+    receipt_no: paid ? b.receipt_no : null, paid_at: paid ? b.paid_at : v.created_at});
+}
 function printSlip(p, ck){
   const c = S.clinic, when = new Date(ck.paid_at || Date.now()).toLocaleString("en-GB", {timeZone: CLINIC_TIME_ZONE, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true});
-  doPrint(`<div class="slip"><img class="slip-logo" src="logo-print.png" alt="${esc(c.clinic_name)}">
+  const dupAt = new Date().toLocaleString("en-GB", {timeZone: CLINIC_TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true});
+  doPrint(`<div class="slip">${ck.duplicate ? `<div class="slip-dup">DUPLICATE SLIP</div>` : ""}<img class="slip-logo" src="logo-print.png" alt="${esc(c.clinic_name)}">
     ${c.address || c.phone ? `<div class="slip-addr">${esc(c.address)}${c.address && c.phone ? "<br>" : ""}${c.phone ? "Phone: " + esc(c.phone) : ""}</div>` : ""}
     <div class="slip-tl">Token</div><div class="slip-tok">${esc(ck.token)}</div>
     <div class="slip-row"><b>${esc(p.full_name)}</b><span>${mr(p.mr_number)}</span></div>
@@ -924,7 +937,8 @@ function printSlip(p, ck){
     <div class="slip-paid">${Number(ck.amount) > 0 ? `Consultation fee paid<br><b>${money(ck.amount)}</b> · ${PAY[ck.method] || "Cash"}` : "No consultation fee"}</div>
     ${ck.receipt_no ? `<div class="slip-row small">Receipt no. ${receiptNo(ck.receipt_no)}</div>` : ""}
     ${ck.visit_id && window.ClinicQR ? `<div class="slip-qr">${qrImg(visitQRText(ck.visit_id), "")}<span>For clinic staff:<br>scan to start daycare</span></div>` : ""}
-    <div class="slip-foot">Please wait for your token number to be called.</div></div>`);
+    <div class="slip-foot">Please wait for your token number to be called.</div>
+    ${ck.duplicate ? `<div class="slip-dup-note">Duplicate printed ${esc(dupAt)} by ${esc(S.me.full_name)}</div>` : ""}</div>`);
 }
 
 /* ---------- shell ---------- */
@@ -1128,12 +1142,12 @@ function drawDesk(){
       : `<p class="muted" style="margin:.2rem 0 0">Nobody yet. A patient appears here once pharmacy has collected the medicine payment and given the medicines. Then you can print their prescription.</p>`}
     ${list("gone", "Discharged today", gone.map(v => row(v, `<button class="btn ghost small" data-rx="${v.id}">Print again</button><button class="btn ghost small" data-receipt="${v.id}">Receipt</button>`)))}
     ${list("fees", "Fees collected today", fees.map(b => `<li class="payrow"><span class="qname">${esc(b.patients?.full_name)}<span>${mr(b.patients?.mr_number)} · token ${b.visits?.token ?? "–"} · ${PAY[b.method] || ""} · ${receiptNo(b.receipt_no)}</span></span>
-      <span class="pay-amt"><b>${money(b.amount)}</b></span><button class="btn ghost small" data-slip="${b.id}">Slip</button></li>`))}`;
+      <span class="pay-amt"><b>${money(b.amount)}</b></span><button class="btn ghost small" data-slip="${b.id}">Reprint slip</button></li>`))}`;
   box.querySelectorAll("[data-discharge]").forEach(b => b.onclick = () => busy(b, () => dischargeVisit(b.dataset.discharge)));
   box.querySelectorAll("[data-rx]").forEach(b => b.onclick = () => busy(b, () => printVisitById(b.dataset.rx)));
   box.querySelectorAll("[data-receipt]").forEach(b => b.onclick = () => busy(b, () => printReceipt(b.dataset.receipt)));
   box.querySelectorAll("[data-slip]").forEach(b => b.onclick = () => { const x = S.billsPaid.find(y => y.id === b.dataset.slip);
-    printSlip(x.patients, {token: x.visits?.token ?? "–", amount: x.amount, method: x.method, receipt_no: x.receipt_no, paid_at: x.paid_at, visit_id: x.visit_id}); });
+    printSlip(x.patients, {token: x.visits?.token ?? "–", amount: x.amount, method: x.method, receipt_no: x.receipt_no, paid_at: x.paid_at, visit_id: x.visit_id, duplicate: true}); });
   box.querySelectorAll("details.paid").forEach(d => d.ontoggle = () => { deskOpen[d.dataset.k] = d.open; });
 }
 async function printVisitById(id){
@@ -1466,11 +1480,12 @@ async function openVitals(id){
   if(error){ fail(error, "Couldn’t open visit"); return; }
   const p = v.patients, box = $("vitalsPanel"); if(!box) return;
   box.innerHTML = `<div class="panel-head"><div><h2 style="margin:0">Vitals: ${esc(p.full_name)}</h2><span class="muted">${mr(p.mr_number)} · token ${v.token} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}</span></div>
-      <button class="btn ghost small" id="vClose">Close</button></div>
+      <span class="actions" style="margin:0"><button class="btn ghost small" id="vSlip">Reprint slip</button><button class="btn ghost small" id="vClose">Close</button></span></div>
     ${vitalsForm(v)}
     <div class="actions"><button class="btn" id="vSave">Save vitals</button><span class="muted" id="vNote">${hasVitals(v) ? "Already recorded; you can correct them." : ""}</span></div>`;
   wireVitals();
   $("vClose").onclick = () => { S.selected = null; drawQueue(); };
+  $("vSlip").onclick = e => busy(e.currentTarget, () => reprintSlip(v.id));
   $("vSave").onclick = e => busy(e.currentTarget, async () => {
     const r = readVitals(); if(r.error){ toast(r.error, true); return; }
     const {error: e2} = await saveVitalsRow(id, r.values);
@@ -1747,7 +1762,7 @@ async function openVisit(id){
 function drawConsult(){
   const v = S.visit, p = v.patients, locked = v.status !== "waiting", dis = locked ? "disabled" : "";
   $("right").innerHTML = `<div class="panel">
-    <div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? ", " + showPhone(p) : ""} · token ${v.token}</span><button class="btn ghost small" id="fullRec">Full record</button></div>
+    <div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? ", " + showPhone(p) : ""} · token ${v.token}</span><span class="actions" style="margin:0"><button class="btn ghost small" id="cSlip">Reprint slip</button><button class="btn ghost small" id="fullRec">Full record</button></span></div>
     ${S.history.length ? `<h3>Past visits</h3><ul class="history">${S.history.map(h => `<li><b>${fmtDate(h.visit_date)}</b>: ${esc(h.diagnosis)}<br><span class="muted">${(h.prescription_items||[]).map(m => esc(m.medicine) + " " + esc(m.frequency) + (m.days ? " × " + esc(m.days) + "d" : "")).join(", ") || "No medicines"}</span></li>`).join("")}</ul>` : `<p class="muted">First visit to the clinic.</p>`}
     <h3>Vitals ${hasVitals(v) && !locked ? `<span class="muted" style="font-weight:400;font-size:.85rem">recorded at reception; correct them if needed</span>` : ""}</h3>
     ${vitalsForm(v, dis)}
@@ -1796,6 +1811,7 @@ function drawConsult(){
   S.vitalsDirty = false;
   wireVitals(() => { S.vitalsDirty = true; });
   $("fullRec").onclick = () => goRecord(v.patient_id);
+  $("cSlip").onclick = e => busy(e.currentTarget, () => reprintSlip(v.id));
   if(!locked){
     $("medRows").onclick = e => { const i = e.target.dataset.rm; if(i !== undefined){ S.draft.splice(+i, 1); drawMeds(false); } };
     $("addMed").onclick = () => {

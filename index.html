@@ -22,12 +22,15 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="clinical-lists.js"></script>
 <script src="qr.js"></script>
+<script src="analysis.js"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
   --teal:#231f20; --teal-wash:#f1f5c4; --green:#2e7d4f; --green-wash:#e3f2e8;
   --amber:#a86412; --amber-wash:#fbefdc; --red:#b23a3a; --red-wash:#f8e3e3;
   --focus:#3a8fd6; --on-teal:#ffffff; --lime:#dee933;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --grid:#ecece6;
+  --q1:#e6f0fc; --q2:#b6d5f8; --q3:#6aabf1; --q4:#2370cd; --q5:#0f4a96;
   color-scheme: light;
 }
 /* Dark colours: when the device is dark (unless the person chose light), or when they chose dark */
@@ -36,6 +39,8 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
     --ink:#ececea; --ink-soft:#a8a8a2; --line:#34363a; --paper:#161718; --surface:#1f2022;
     --teal:#dee933; --teal-wash:#33361a; --green:#6cc08f; --green-wash:#173326;
     --amber:#e3a65a; --amber-wash:#3a2a14; --red:#e78585; --red-wash:#3b1d1d; --on-teal:#191a1b;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --grid:#2c2e31;
+    --q1:#1d2733; --q2:#17406e; --q3:#1b64be; --q4:#338ced; --q5:#84b9f3;
     color-scheme: dark;
   }
 }
@@ -43,6 +48,8 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
     --ink:#ececea; --ink-soft:#a8a8a2; --line:#34363a; --paper:#161718; --surface:#1f2022;
     --teal:#dee933; --teal-wash:#33361a; --green:#6cc08f; --green-wash:#173326;
     --amber:#e3a65a; --amber-wash:#3a2a14; --red:#e78585; --red-wash:#3b1d1d; --on-teal:#191a1b;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --grid:#2c2e31;
+    --q1:#1d2733; --q2:#17406e; --q3:#1b64be; --q4:#338ced; --q5:#84b9f3;
     color-scheme: dark;
 }
 /* Text size and layout choices from Appearance */
@@ -275,6 +282,44 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .rx-preview{display:block;width:100%;max-width:420px;margin:.4rem auto 0;border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.08);background:#fff}
 .steps{margin:.6rem 0 0;padding-left:1.3rem}.steps li{margin:.2rem 0 1rem}.steps .btn{margin:.35rem .4rem 0 0}
 .steps p{margin:.3rem 0 0;font-size:.9rem;color:var(--ink-soft)}
+/* Analysis */
+.ana-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:.8rem;margin:.2rem 0 1rem}
+.ana-head h1{font-size:1.7rem;margin:0}.ana-head p{margin:.2rem 0 0}
+.seg{display:flex;flex-wrap:wrap;gap:.2rem;padding:.25rem;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.seg button{border:0;background:none;padding:.45rem .85rem;border-radius:999px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:700}
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem}
+@media (max-width:860px){.verdict{grid-template-columns:1fr}}
+.verdict h3{display:flex;align-items:center;gap:.45rem;margin:0 0 .5rem}
+.verdict ul,.verdict ol{margin:0;padding-left:1.1rem}.verdict li{margin:.35rem 0}.verdict .btn{margin-top:.3rem}
+.ico{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+.ok .ico{background:var(--green-wash);color:var(--green)}.warn .ico{background:var(--amber-wash);color:var(--amber)}.todo .ico{background:var(--teal-wash);color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem;margin:1rem 0}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem}
+.kpi>.muted:first-child{display:block;font-size:.9rem}
+.kpi b{display:block;font-size:1.65rem;line-height:1.15;white-space:nowrap}
+.kpi .d{font-size:.85rem;font-weight:700;white-space:nowrap}.d.up{color:var(--green)}.d.dn{color:var(--red)}.d.flat{color:var(--ink-soft)}
+.kpi .vs{font-size:.8rem}
+.ana-sec{margin-top:1.6rem}.ana-sec>h2{margin:0 0 .2rem}.ana-sec>p{margin:0 0 .8rem}
+.ana-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:1rem;margin-bottom:1rem}
+@media (max-width:900px){.ana-grid{grid-template-columns:1fr}}
+.ana .panel h3{margin:0 0 .15rem}.ana .sub{font-size:.88rem;margin:0 0 .6rem}
+.fig{position:relative;height:230px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .9rem;font-size:.88rem;margin:.4rem 0 0}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:.35rem;vertical-align:-1px}
+.hbars{list-style:none;margin:.3rem 0 0;padding:0;display:grid;grid-template-columns:minmax(0,max-content) minmax(3rem,1fr) auto;gap:.45rem .7rem;align-items:center;font-size:.92rem}.hbars li{display:contents}
+.hbars li>span:first-child{max-width:11rem}
+.hbars .hb-bar{display:block;height:12px;border-radius:0 4px 4px 0}.hbars .v{white-space:nowrap;text-align:right;font-weight:700}
+.split{display:flex;gap:2px;height:30px;border-radius:6px;overflow:hidden;margin:.5rem 0}.split div{height:100%}
+.splitlab{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;font-size:.9rem}.splitlab i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:.35rem;vertical-align:-1px}
+.flow{display:flex;gap:2px;height:38px;border-radius:6px;overflow:hidden;margin:.6rem 0 .4rem}.flow div{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.6rem;margin-top:.8rem}.mini div{border:1px solid var(--line);border-radius:8px;padding:.5rem .7rem}.mini .muted{display:block;font-size:.85rem}.mini b{display:block;font-size:1.3rem}
+.tbtn{float:right;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:.2rem .7rem;font-size:.85rem;cursor:pointer;min-height:32px}
+table.t{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:.5rem}table.t th,table.t td{padding:.35rem .4rem;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}table.t th:first-child,table.t td:first-child{text-align:left}
+.heat{display:grid;gap:3px;font-size:.78rem}.heat .c{height:26px;border-radius:4px;background:var(--q1);cursor:default}.heat .l{color:var(--ink-soft);display:flex;align-items:center}.heat .c-h{justify-content:center}
+.q0{background:var(--grid)!important}.q1{background:var(--q1)!important}.q2{background:var(--q2)!important}.q3{background:var(--q3)!important}.q4{background:var(--q4)!important}.q5{background:var(--q5)!important}
+.legend i.q1,.legend i.q2,.legend i.q3,.legend i.q4,.legend i.q5{margin:0;height:10px}
+.ana-tip{position:fixed;pointer-events:none;z-index:40;background:var(--ink);color:var(--paper);font-size:.85rem;padding:.35rem .55rem;border-radius:6px;white-space:nowrap;opacity:0;transition:opacity .1s}
+.howlist{list-style:none;margin:.2rem 0 0;padding:0}.howlist li{display:flex;gap:.55rem;align-items:flex-start;padding:.35rem 0;border-top:1px solid var(--line);font-size:.95rem}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
 @media (max-width:480px){.row2{grid-template-columns:1fr}}
 .linkbtn{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:.4rem 0}
@@ -486,7 +531,7 @@ const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed","Onc
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
 const VIEWS = {
-  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
+  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["analysis","Analysis"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
   receptionist: [["reception","Reception"],["patients","Patients"],["tasks","Tasks"]],
   pharmacist:   [["pharmacy","Pharmacy"],["stock","Stock register"],["tasks","Tasks"]]
 };
@@ -874,8 +919,9 @@ function playTransition(){
 
 function renderView(){
   if($("left")) $("left").hidden = false;
-  app.querySelector(".layout")?.classList.toggle("full", S.view === "home" || S.view === "stock");
+  app.querySelector(".layout")?.classList.toggle("full", S.view === "home" || S.view === "stock" || S.view === "analysis");
   if(S.view === "home") return renderHome();
+  if(S.view === "analysis") return renderAnalysis();
   if(S.view === "stock") return renderStock();
   if(S.view === "tasks") return renderTasks();
   if(S.view === "reception") renderReception();
@@ -2233,6 +2279,7 @@ async function renderHome(){
         <section class="panel" id="hTasks"><h2>${isDoc ? "Staff tasks" : "My tasks"}</h2><p class="muted">Loading…</p></section>
       </div>
       <div class="home-col">
+        ${role === "doctor" ? `<section class="panel" id="hHow"><h2>How we’re doing</h2><p class="muted">Working it out…</p></section>` : ""}
         ${role !== "receptionist" ? `<section class="panel" id="hStock"><h2>Pharmacy stock</h2><p class="muted">Loading…</p></section>` : ""}
         ${role === "pharmacist" ? "" : `<section class="panel" id="hNews"><h2>Health news</h2><p class="muted">Loading…</p></section>`}
       </div>
@@ -2290,6 +2337,7 @@ async function refreshHome(){
     });
   }
 
+  if($("hHow")) drawHomeAnalysis();
   if($("hStock")){
     await loadMeds();
     const sb2 = $("hStock");

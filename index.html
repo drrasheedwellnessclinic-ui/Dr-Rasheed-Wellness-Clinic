@@ -222,6 +222,8 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .lrow{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.92rem}
 .lrow label{display:flex;gap:.45rem;align-items:center;margin:0;color:var(--ink);font-size:.92rem;cursor:pointer}
 .lrow input{width:18px;height:18px;accent-color:var(--teal)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+@media (max-width:480px){.row2{grid-template-columns:1fr}}
 .linkbtn{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:.4rem 0}
 .lgo{width:100%;min-height:50px;font-size:1.02rem;border-radius:10px}
 .spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-3px;margin-right:.5rem;animation:spin .7s linear infinite}
@@ -285,6 +287,26 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .rx-pay{display:inline-flex;align-items:center;gap:.4rem}
 .rx-pay label{margin:0;font-size:.92rem;color:var(--ink-soft)}
 .rx-pay select{width:auto}
+/* Stock register */
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.s-none{background:var(--line);color:var(--ink-soft)}
+.reg-tools{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.8rem 0 .4rem}
+.reg-tools input{flex:1 1 14rem;max-width:22rem}
+.reg-tools select{width:auto}
+.reg-sum{display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0 0}
+table.reg td,table.reg th{vertical-align:middle}
+table.reg td.num,table.reg th.num{text-align:right;white-space:nowrap}
+table.reg tr.neg td.stockn{color:var(--red)}
+.meds small.stk{display:block;font-size:.78rem;color:var(--ink-soft);margin-top:.2rem;white-space:nowrap}
+.meds small.stk.short{color:var(--red);font-weight:600}
+.hist{list-style:none;margin:.3rem 0 0;padding:0;max-height:16rem;overflow:auto}
+.hist li{display:flex;gap:.7rem;justify-content:space-between;padding:.4rem 0;border-top:1px solid var(--line);font-size:.92rem}
+.hist .chg{font-weight:700;white-space:nowrap}
+.hist .chg.plus{color:var(--green)}
+.hist .chg.minus{color:var(--red)}
+.modal-sec{border-top:1px solid var(--line);padding-top:.8rem;margin-top:.4rem}
+.lowlist{list-style:none;margin:.3rem 0 0;padding:0}
+.lowlist li{display:flex;justify-content:space-between;gap:.6rem;align-items:center;padding:.45rem 0;border-top:1px solid var(--line)}
 .justpaid{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;background:var(--green-wash);color:var(--green);border-radius:8px;padding:.5rem .7rem;margin:.4rem 0}
 details.paid summary{cursor:pointer;margin-top:.8rem;color:var(--ink-soft)}
 .meds input.qty,.meds input.price{width:4.6rem;padding:.35rem .45rem}
@@ -331,6 +353,7 @@ details.paid summary{cursor:pointer;margin-top:.8rem;color:var(--ink-soft)}
 .sheet table.bill tfoot .big td{font-weight:700;font-size:11.5pt}
 .sheet .paynote{margin-top:4mm;font-size:8.5pt;color:#444}
 .sheet .paynote div{margin-bottom:.8mm}
+.sheet table.order td.r,.sheet table.order th.r{text-align:right;white-space:nowrap;width:1%;min-width:0}
 .sheet .slip{width:72mm;margin:0 auto;text-align:center;font-size:9.5pt;line-height:1.35}
 .sheet .slip-logo{height:13mm;width:auto;display:block;margin:0 auto 1mm}
 .sheet .slip-addr{font-size:7.5pt;color:#555}
@@ -385,9 +408,9 @@ const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed","Onc
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
 const VIEWS = {
-  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["settings","Clinic details"]],
+  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Clinic details"]],
   receptionist: [["reception","Reception"],["patients","Patients"],["tasks","Tasks"]],
-  pharmacist:   [["pharmacy","Pharmacy"],["tasks","Tasks"]]
+  pharmacist:   [["pharmacy","Pharmacy"],["stock","Stock register"],["tasks","Tasks"]]
 };
 
 const app = document.getElementById("app");
@@ -639,8 +662,11 @@ async function loadClinic(){
   S.clinic = data || {clinic_name:"Dr Rasheed Wellness Clinic", doctor_name:"", qualifications:"", address:"", phone:""};
 }
 async function loadMeds(){
-  let {data, error} = await sb.from("medicines").select("name, price").order("name");
+  let {data, error} = await sb.from("medicines").select("id, name, price, unit, stock, min_stock").order("name");
+  S.stockOk = !error;
+  if(error) ({data, error} = await sb.from("medicines").select("name, price").order("name"));
   if(error) ({data} = await sb.from("medicines").select("name").order("name"));
+  S.medInfo = new Map(S.stockOk ? data.map(m => [m.name.toLowerCase(), m]) : []);
   S.meds = (data || []).map(m => m.name);
   S.prices = new Map((data || []).filter(m => m.price != null).map(m => [m.name.toLowerCase(), Number(m.price)]));
 }
@@ -761,8 +787,9 @@ function playTransition(){
 
 function renderView(){
   if($("left")) $("left").hidden = false;
-  app.querySelector(".layout")?.classList.toggle("full", S.view === "home");
+  app.querySelector(".layout")?.classList.toggle("full", S.view === "home" || S.view === "stock");
   if(S.view === "home") return renderHome();
+  if(S.view === "stock") return renderStock();
   if(S.view === "tasks") return renderTasks();
   if(S.view === "reception") renderReception();
   else if(S.view === "doctor") renderDoctor();
@@ -782,6 +809,7 @@ function startLive(){
     .on("postgres_changes", {event:"*", schema:"public", table:"prescription_items"}, scheduleRefresh)
     .on("postgres_changes", {event:"*", schema:"public", table:"tasks"}, onTaskChange)
     .on("postgres_changes", {event:"*", schema:"public", table:"bills"}, scheduleRefresh)
+    .on("postgres_changes", {event:"*", schema:"public", table:"stock_moves"}, scheduleRefresh)
     .subscribe();
   poll = setInterval(() => refreshList(), 60000);
   document.addEventListener("visibilitychange", onVisible);
@@ -798,6 +826,7 @@ async function refreshList(){
   if(S.view === "home") return refreshHome();
   // Don't redraw a box someone is typing in
   const typing = el => el && el.contains(document.activeElement) && document.activeElement.matches("input");
+  if(S.view === "stock"){ if(!document.querySelector(".modal")){ await loadRegister(); drawRegister(); } return; }
   if(S.view === "reception" || S.view === "doctor"){ await loadQueue(); drawQueue(); }
   if(S.view === "reception" && S.billsOk){ await loadDesk(); drawDesk(); }
   else if(S.view === "pharmacy"){ await loadPharmacyList(); drawPharmacyList(); if(S.selected && !typing($("right"))) await openPharmacy(S.selected, true); }
@@ -1373,6 +1402,7 @@ async function reopenVisit(){
 
 /* ---------- pharmacy ---------- */
 async function loadPharmacyList(){
+  if(S.stockOk) await loadMeds();
   const {data, error} = await sb.from("visits").select("*, patients(*), prescription_items(id)")
     .or(`status.eq.pharmacy,and(status.eq.done,visit_date.eq.${today()})`)
     .order("visit_date").order("token");
@@ -1386,9 +1416,11 @@ async function loadPharmacyList(){
 function drawPharmacyList(){
   const left = $("left"); if(!left) return;
   const waiting = S.list.filter(v => v.status === "pharmacy"), done = S.list.filter(v => v.status === "done");
-  left.innerHTML = `<h2>To dispense</h2>${S.billsOk ? `<p class="muted" style="margin:-.4rem 0 .6rem;font-size:.9rem">Collected today: <b>${money(S.medsToday)}</b></p>` : ""}${queueHtml(waiting, true, "Nothing waiting. Prescriptions appear here as soon as the doctor sends them.")}
+  const toOrder = S.stockOk ? [...S.medInfo.values()].filter(m => ["low", "out"].includes(stockState(m).k)).length : 0;
+  left.innerHTML = `<h2>To dispense</h2>${S.billsOk ? `<p class="muted" style="margin:-.4rem 0 .6rem;font-size:.9rem">Collected today: <b>${money(S.medsToday)}</b></p>` : ""}${toOrder ? `<p style="margin:-.2rem 0 .7rem;font-size:.9rem"><button class="linkbtn" id="toOrder">${toOrder} medicine${toOrder === 1 ? "" : "s"} running low</button></p>` : ""}${queueHtml(waiting, true, "Nothing waiting. Prescriptions appear here as soon as the doctor sends them.")}
     ${done.length ? `<h3>Dispensed today</h3>${queueHtml(done, true, "")}` : ""}`;
   left.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openPharmacy(b.dataset.open));
+  if($("toOrder")) $("toOrder").onclick = () => { regFilter = "order"; goView("stock"); };
 }
 async function renderPharmacy(){
   $("right").innerHTML = `<div class="empty">Pick a prescription to dispense.</div>`;
@@ -1407,7 +1439,8 @@ S.rxBill = {};   // quantities and prices being entered at pharmacy, per prescri
 S.rxPay = {};    // how each patient is paying at pharmacy
 async function openPharmacy(id, silent){
   S.selected = id; drawPharmacyList();
-  const [{data: v, error}, {data: items}, billRes] = await Promise.all([
+  const [, {data: v, error}, {data: items}, billRes] = await Promise.all([
+    S.stockOk ? loadMeds() : null,
     sb.from("visits").select("*, patients(*)").eq("id", id).single(),
     sb.from("prescription_items").select("*").eq("visit_id", id).order("position"),
     S.billsOk ? sb.from("bills").select("*").eq("visit_id", id).eq("kind", "medicines").maybeSingle() : {data: null}
@@ -1425,10 +1458,14 @@ async function openPharmacy(id, silent){
     d[m.id] = old ? {qty: old.qty, price: old.price} : {qty: estimateQty(m), price: S.prices.get(m.medicine.toLowerCase()) ?? ""};
   });
   const lineAmt = m => m.dispense_status === "out" ? null : num(d[m.id].qty) * num(d[m.id].price);
+  // How many are on the shelf, from the stock register
+  const stockHint = (m, q) => { const info = S.medInfo.get(m.medicine.toLowerCase()); if(!info || !S.stockOk) return "";
+    const st = Number(info.stock), short = num(q) > st;
+    return `<small class="stk ${short ? "short" : ""}" id="stk-${m.id}">${short ? (st > 0 ? `only ${fmtQty(st)} in stock` : "none in stock") : `${fmtQty(st)} in stock`}</small>`; };
   const billCells = m => !billing ? "" : m.dispense_status === "out"
     ? `<td colspan="3" class="muted">Not charged</td>`
     : priceEdit
-      ? `<td><input class="qty" data-qty="${m.id}" inputmode="decimal" autocomplete="off" aria-label="Quantity of ${esc(m.medicine)}" value="${esc(d[m.id].qty)}"></td>
+      ? `<td><input class="qty" data-qty="${m.id}" inputmode="decimal" autocomplete="off" aria-label="Quantity of ${esc(m.medicine)}" value="${esc(d[m.id].qty)}">${stockHint(m, d[m.id].qty)}</td>
          <td><input class="price" data-price="${m.id}" inputmode="decimal" autocomplete="off" aria-label="Price of one ${esc(m.medicine)} in rupees" placeholder="Rs" value="${esc(d[m.id].price)}"></td>
          <td class="amt" id="amt-${m.id}">${isNaN(lineAmt(m)) ? "–" : money(lineAmt(m))}</td>`
       : `<td>${esc(d[m.id].qty)}</td><td>${money(d[m.id].price)}</td><td class="amt">${money(lineAmt(m))}</td>`;
@@ -1468,7 +1505,8 @@ async function openPharmacy(id, silent){
   };
   recalc();
   if($("rxPay")) $("rxPay").onchange = () => { S.rxPay[id] = $("rxPay").value; };
-  $("right").querySelectorAll("[data-qty]").forEach(i => i.oninput = () => { d[i.dataset.qty].qty = i.value; recalc(); });
+  $("right").querySelectorAll("[data-qty]").forEach(i => i.oninput = () => { d[i.dataset.qty].qty = i.value; recalc();
+    const m = S.draft.find(x => x.id === i.dataset.qty), old = $("stk-" + m.id); if(old) old.outerHTML = stockHint(m, i.value); });
   $("right").querySelectorAll("[data-price]").forEach(i => i.oninput = () => { d[i.dataset.price].price = i.value; recalc(); });
   if($("sendBill")) $("sendBill").onclick = e => busy(e.currentTarget, async () => {
     const total = await saveMedicineBill(v, !!bill);
@@ -1513,6 +1551,166 @@ async function saveMedicineBill(v, hasBill){
   const {error} = await sb.from("bills").upsert({visit_id: v.id, patient_id: v.patient_id, kind: "medicines", items, status: "paid", method: S.rxPay[v.id] || "cash"}, {onConflict: "visit_id,kind"});
   if(error){ fail(error, "Couldn’t record the medicine payment"); return false; }
   return items.reduce((a, i) => a + Math.round(i.qty * i.price * 100) / 100, 0);
+}
+
+/* ---------- stock register ---------- */
+const fmtQty = n => Number(n || 0).toLocaleString("en-US", {maximumFractionDigits: 2});
+const UNITS = ["tablet", "capsule", "bottle", "sachet", "tube", "injection", "inhaler", "strip", "box", "piece"];
+// Same rule as the database: a sensible unit from the medicine's name
+function guessUnit(n){
+  const t = " " + n.toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ", has = w => w.split("|").some(x => t.includes(" " + x + " "));
+  return has("syp|syrup|susp|suspension|elixir|solution|drop|drops|ml") ? "bottle" : has("cap|caps|capsule|capsules") ? "capsule"
+    : has("inj|injection|amp|ampoule|vial") ? "injection" : has("cream|gel|oint|ointment|lotion") ? "tube"
+    : has("inhaler|puff|puffs") ? "inhaler" : has("sachet|sachets|powder") ? "sachet" : "tablet";
+}
+const plural = (n, unit) => `${fmtQty(n)} ${unit}${Math.abs(Number(n)) === 1 ? "" : "s"}`;
+function stockState(m){
+  const st = Number(m.stock), min = Number(m.min_stock);
+  if(st === 0 && min === 0) return {k: "none", label: "Not counted", cls: "s-none"};
+  if(st <= 0) return {k: "out", label: "Out of stock", cls: "s-out"};
+  if(st < min) return {k: "low", label: "Low", cls: "s-waiting"};
+  return {k: "ok", label: "In stock", cls: "s-done"};
+}
+const STOCK_SETUP = () => S.me.role === "doctor"
+  ? `<p class="muted">The stock register needs a one-time setup: run <b>stock-register.sql</b> in Supabase (after billing.sql), then reload the app.</p>`
+  : `<p class="muted">The stock register isn’t set up yet. Ask the doctor to set it up.</p>`;
+let regFilter = "all", regSearch = "";
+async function renderStock(){
+  $("left").innerHTML = ""; $("left").hidden = true;
+  $("right").innerHTML = `<section class="panel" id="regPanel"><h2>Stock register</h2><p class="muted">Loading…</p></section>`;
+  if(!S.stockOk) await loadMeds();
+  if(!S.stockOk){ $("regPanel").innerHTML = `<h2>Stock register</h2>${STOCK_SETUP()}`; return; }
+  await loadRegister(); drawRegister();
+}
+async function loadRegister(){
+  const {data, error} = await sb.from("medicines").select("*").order("name");
+  if(error){ fail(error, "Couldn’t load the stock register"); return; }
+  S.reg = data;
+  S.medInfo = new Map(data.map(m => [m.name.toLowerCase(), m]));
+}
+function drawRegister(){
+  const box = $("regPanel"); if(!box || !S.reg) return;
+  const all = S.reg, cnt = k => all.filter(m => stockState(m).k === k).length;
+  const low = cnt("low"), out = cnt("out"), none = cnt("none");
+  box.innerHTML = `<div class="panel-head"><h2>Stock register</h2><div class="actions" style="margin:0">
+      <button class="btn" id="regAdd">Add medicine</button><button class="btn ghost" id="regOrder" ${low + out ? "" : "disabled"}>Print order list</button></div></div>
+    <div class="reg-sum"><span class="chip s-done">${all.length} medicines</span>${low ? `<span class="chip s-waiting">${low} low</span>` : ""}${out ? `<span class="chip s-out">${out} out of stock</span>` : ""}${none ? `<span class="chip s-none">${none} not counted yet</span>` : ""}</div>
+    <div class="reg-tools"><label class="sr" for="regQ">Search medicines</label><input id="regQ" type="search" placeholder="Search medicines" autocomplete="off" value="${esc(regSearch)}">
+      <label class="sr" for="regF">Show</label><select id="regF">${[["all", "All medicines"], ["order", "Low or out of stock"], ["none", "Not counted yet"]].map(([k, l]) => `<option value="${k}" ${regFilter === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    <div id="regTable"></div>
+    <p class="muted" style="font-size:.88rem;margin-bottom:0">Stock goes down by itself when pharmacy dispenses. Tap a medicine’s name to change its details, correct the count, or see its history.</p>`;
+  drawRegTable();
+  $("regQ").oninput = () => { regSearch = $("regQ").value; drawRegTable(); };
+  $("regF").onchange = () => { regFilter = $("regF").value; drawRegTable(); };
+  $("regAdd").onclick = addMedicine;
+  $("regOrder").onclick = printOrderList;
+}
+function drawRegTable(){
+  const q = regSearch.trim().toLowerCase();
+  const rows = S.reg.filter(m => (!q || m.name.toLowerCase().includes(q))
+    && (regFilter === "all" || (regFilter === "order" ? ["low", "out"].includes(stockState(m).k) : stockState(m).k === regFilter)));
+  $("regTable").innerHTML = rows.length ? `<div class="scroll"><table class="meds reg"><thead><tr><th>Medicine</th><th>Unit</th><th class="num">Price each</th><th class="num">In stock</th><th class="num">Keep at least</th><th>Status</th><th></th></tr></thead><tbody>
+    ${rows.map(m => { const st = stockState(m); return `<tr class="${Number(m.stock) < 0 ? "neg" : ""}"><td><button class="linkbtn" data-med="${m.id}">${esc(m.name)}</button></td><td>${esc(m.unit)}</td>
+      <td class="num">${m.price != null ? money(m.price) : "–"}</td><td class="num stockn"><b>${fmtQty(m.stock)}</b></td><td class="num">${Number(m.min_stock) ? fmtQty(m.min_stock) : "–"}</td>
+      <td><span class="chip ${st.cls}">${st.label}</span></td><td><button class="btn ghost small" data-recv="${m.id}">Receive</button></td></tr>`; }).join("")}</tbody></table></div>`
+    : `<p class="muted">${S.reg.length ? "No medicines match." : "No medicines yet. Tap Add medicine."}</p>`;
+  $("regTable").querySelectorAll("[data-med]").forEach(b => b.onclick = () => medicineDetails(S.reg.find(m => m.id === b.dataset.med)));
+  $("regTable").querySelectorAll("[data-recv]").forEach(b => b.onclick = () => receiveStock(S.reg.find(m => m.id === b.dataset.recv)));
+}
+async function afterStockChange(){ await loadRegister(); drawRegister(); }
+function addMedicine(){
+  const have = new Set(S.reg.map(m => m.name.toLowerCase()));
+  const {el, close} = showModal(`<form id="amForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Add medicine</h2>
+    <div><label for="am-name">Medicine name, with strength and form</label><input id="am-name" list="amList" autocomplete="off" placeholder="e.g. Augmentin 625 mg tab">
+      <datalist id="amList">${allMedNames().filter(n => !have.has(n.toLowerCase())).map(n => `<option value="${esc(n)}">`).join("")}</datalist></div>
+    <div class="row2"><div><label for="am-unit">Counted in</label><input id="am-unit" list="unitList" value="tablet" autocomplete="off"><datalist id="unitList">${UNITS.map(u => `<option value="${u}">`).join("")}</datalist></div>
+      <div><label for="am-price">Price each (Rs)</label><input id="am-price" inputmode="decimal" autocomplete="off"></div></div>
+    <div class="row2"><div><label for="am-open">In stock now</label><input id="am-open" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+      <div><label for="am-min">Keep at least</label><input id="am-min" inputmode="decimal" autocomplete="off" placeholder="e.g. 50"></div></div>
+    <div class="actions" style="margin:0"><button class="btn" type="submit" id="amSave">Add to register</button><button class="btn ghost" type="button" id="amCancel">Cancel</button></div></form>`, "Add medicine");
+  let unitTouched = false;
+  $("am-unit").oninput = () => { unitTouched = true; };
+  $("am-name").oninput = () => { if(!unitTouched) $("am-unit").value = guessUnit($("am-name").value); };
+  $("amCancel").onclick = close;
+  $("am-name").focus();
+  $("amForm").onsubmit = e => { e.preventDefault(); busy($("amSave"), async () => {
+    const name = $("am-name").value.trim().replace(/\s+/g, " "), unit = $("am-unit").value.trim().toLowerCase() || "tablet";
+    const price = $("am-price").value.trim() === "" ? null : num($("am-price").value), open = $("am-open").value.trim() === "" ? 0 : num($("am-open").value), min = $("am-min").value.trim() === "" ? 0 : num($("am-min").value);
+    if(!name){ toast("Enter the medicine’s name", true); return; }
+    if(have.has(name.toLowerCase())){ toast("That medicine is already in the register. Use Receive to add stock.", true); return; }
+    if(price !== null && !(price >= 0)){ toast("Enter the price as a number", true); return; }
+    if(!(open >= 0) || !(min >= 0)){ toast("Enter stock amounts as numbers", true); return; }
+    const {data: m, error} = await sb.from("medicines").insert({name, unit, price, min_stock: min}).select().single();
+    if(error){ fail(error, "Couldn’t add the medicine"); return; }
+    if(open > 0){
+      const {error: e2} = await sb.from("stock_moves").insert({medicine_id: m.id, change: open, reason: "opening"});
+      if(e2){ fail(e2, "Medicine added, but the opening stock wasn’t saved"); }
+    }
+    close(); toast(`${name} added`); await afterStockChange(); loadMeds();
+  }); };
+}
+function receiveStock(m){
+  const {close} = showModal(`<form id="rcForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Receive stock</h2>
+    <p style="margin:0"><b>${esc(m.name)}</b> <span class="muted">· ${plural(m.stock, m.unit)} in stock now</span></p>
+    <div class="row2"><div><label for="rc-qty">How many ${esc(m.unit)}s received</label><input id="rc-qty" inputmode="decimal" autocomplete="off"></div>
+      <div><label for="rc-price">Price each (Rs)</label><input id="rc-price" inputmode="decimal" autocomplete="off" value="${m.price ?? ""}"></div></div>
+    <div><label for="rc-note">Note (supplier, invoice no., expiry)</label><input id="rc-note" autocomplete="off"></div>
+    <div class="actions" style="margin:0"><button class="btn" type="submit" id="rcSave">Add to stock</button><button class="btn ghost" type="button" id="rcCancel">Cancel</button></div></form>`, "Receive stock");
+  $("rcCancel").onclick = close; $("rc-qty").focus();
+  $("rcForm").onsubmit = e => { e.preventDefault(); busy($("rcSave"), async () => {
+    const qty = num($("rc-qty").value), price = $("rc-price").value.trim() === "" ? null : num($("rc-price").value);
+    if(!(qty > 0)){ toast("Enter how many were received", true); return; }
+    if(price !== null && !(price >= 0)){ toast("Enter the price as a number", true); return; }
+    const {error} = await sb.from("stock_moves").insert({medicine_id: m.id, change: qty, reason: "received", note: $("rc-note").value.trim() || null});
+    if(error){ fail(error, "Couldn’t add the stock"); return; }
+    if(price !== null && price !== Number(m.price)) await sb.from("medicines").update({price}).eq("id", m.id);
+    close(); toast(`${plural(qty, m.unit)} of ${m.name} added`); await afterStockChange(); loadMeds();
+  }); };
+}
+const MOVE = {opening: "Opening stock", received: "Received", adjusted: "Count corrected", dispensed: "Dispensed"};
+async function medicineDetails(m){
+  const {el, close} = showModal(`<div class="grid" style="gap:.7rem"><h2 style="margin:0">${esc(m.name)}</h2>
+    <p style="margin:0"><span class="chip ${stockState(m).cls}">${stockState(m).label}</span> <b>${plural(m.stock, m.unit)}</b> in stock</p>
+    <form id="mdForm" class="grid" style="gap:.6rem"><div class="row2"><div><label for="md-unit">Counted in</label><input id="md-unit" list="unitList2" value="${esc(m.unit)}" autocomplete="off"><datalist id="unitList2">${UNITS.map(u => `<option value="${u}">`).join("")}</datalist></div>
+      <div><label for="md-price">Price each (Rs)</label><input id="md-price" inputmode="decimal" autocomplete="off" value="${m.price ?? ""}"></div></div>
+      <div><label for="md-min">Keep at least (${esc(m.unit)}s)</label><input id="md-min" inputmode="decimal" autocomplete="off" value="${Number(m.min_stock) || ""}"></div>
+      <div class="actions" style="margin:0"><button class="btn" type="submit" id="mdSave">Save details</button></div></form>
+    <form id="ccForm" class="grid modal-sec" style="gap:.6rem"><h3 style="margin:0">Correct the count</h3>
+      <div class="row2"><div><label for="cc-count">Counted on the shelf now</label><input id="cc-count" inputmode="decimal" autocomplete="off" value="${fmtQty(m.stock).replace(/,/g, "")}"></div>
+        <div><label for="cc-why">Reason</label><select id="cc-why">${["Physical count", "Expired", "Damaged", "Returned to supplier", "Other"].map(r => `<option>${r}</option>`).join("")}</select></div></div>
+      <div class="actions" style="margin:0"><button class="btn ghost" type="submit" id="ccSave">Save count</button></div></form>
+    <div class="modal-sec"><h3 style="margin:0">History</h3><ul class="hist" id="mdHist"><li class="muted">Loading…</li></ul></div>
+    <div class="actions" style="margin:0"><button class="btn ghost" id="mdClose">Close</button></div></div>`, m.name);
+  $("mdClose").onclick = close;
+  $("mdForm").onsubmit = e => { e.preventDefault(); busy($("mdSave"), async () => {
+    const unit = $("md-unit").value.trim().toLowerCase() || "tablet", price = $("md-price").value.trim() === "" ? null : num($("md-price").value), min = $("md-min").value.trim() === "" ? 0 : num($("md-min").value);
+    if((price !== null && !(price >= 0)) || !(min >= 0)){ toast("Enter numbers for price and minimum stock", true); return; }
+    const {error} = await sb.from("medicines").update({unit, price, min_stock: min}).eq("id", m.id);
+    if(error){ fail(error, "Couldn’t save"); return; }
+    close(); toast("Saved"); await afterStockChange(); loadMeds();
+  }); };
+  $("ccForm").onsubmit = e => { e.preventDefault(); busy($("ccSave"), async () => {
+    const count = num($("cc-count").value);
+    if(!(count >= 0)){ toast("Enter the number counted", true); return; }
+    const change = Math.round((count - Number(m.stock)) * 100) / 100;
+    if(!change){ toast("That matches the register. Nothing to correct."); return; }
+    const {error} = await sb.from("stock_moves").insert({medicine_id: m.id, change, reason: "adjusted", note: $("cc-why").value});
+    if(error){ fail(error, "Couldn’t save the count"); return; }
+    close(); toast(`Count corrected (${change > 0 ? "+" : ""}${fmtQty(change)})`); await afterStockChange(); loadMeds();
+  }); };
+  const {data: moves, error} = await sb.from("stock_moves").select("*, profiles(full_name)").eq("medicine_id", m.id).order("created_at", {ascending: false}).limit(30);
+  if(!$("mdHist")) return;
+  $("mdHist").innerHTML = error ? `<li class="muted">Couldn’t load the history.</li>` : moves.length ? moves.map(x => `<li><span><b>${MOVE[x.reason] || x.reason}</b>${x.note ? ` · ${esc(x.note)}` : ""}<br><span class="muted">${new Date(x.created_at).toLocaleString("en-GB", {timeZone: CLINIC_TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true})}${x.profiles?.full_name ? " · " + esc(x.profiles.full_name) : ""}</span></span>
+      <span class="chg ${x.change > 0 ? "plus" : "minus"}">${x.change > 0 ? "+" : "−"}${fmtQty(Math.abs(x.change))}</span></li>`).join("") : `<li class="muted">No stock recorded yet.</li>`;
+}
+function printOrderList(){
+  const list = S.reg.filter(m => ["low", "out"].includes(stockState(m).k));
+  const c = S.clinic;
+  doPrint(`${printHeader(null)}
+    <h2>Medicines to order</h2>
+    <table class="order"><thead><tr><th></th><th>Medicine</th><th class="r">In stock</th><th class="r">Keep at least</th><th class="r">Short by</th></tr></thead><tbody>
+    ${list.map((m, i) => `<tr><td class="n">${i + 1}</td><td>${esc(m.name)}</td><td class="r">${plural(m.stock, m.unit)}</td><td class="r">${fmtQty(m.min_stock)}</td><td class="r"><b>${fmtQty(Math.max(0, m.min_stock - m.stock) || m.min_stock)}</b></td></tr>`).join("")}</tbody></table>
+    <div class="foot"><span>${esc(c.clinic_name)}</span><span>Printed ${fmtDate(today())} by ${esc(S.me.full_name)}</span></div>`);
 }
 
 /* ---------- patients log and records ---------- */
@@ -1787,6 +1985,7 @@ async function renderHome(){
         <section class="panel" id="hTasks"><h2>${isDoc ? "Staff tasks" : "My tasks"}</h2><p class="muted">Loading…</p></section>
       </div>
       <div class="home-col">
+        ${role !== "receptionist" ? `<section class="panel" id="hStock"><h2>Pharmacy stock</h2><p class="muted">Loading…</p></section>` : ""}
         ${role === "pharmacist" ? "" : `<section class="panel" id="hNews"><h2>Health news</h2><p class="muted">Loading…</p></section>`}
       </div>
     </div>`;
@@ -1840,6 +2039,22 @@ async function refreshHome(){
       if(error){ toast(/daily_target/.test(error.message) ? "Run tasks-and-dashboard.sql in Supabase first." : "Couldn’t save: " + error.message, true); return; }
       S.clinic = data; toast("Daily target saved"); refreshHome();
     });
+  }
+
+  if($("hStock")){
+    const sb2 = $("hStock");
+    await loadMeds();
+    if(!S.stockOk) sb2.innerHTML = `<h2>Pharmacy stock</h2>${STOCK_SETUP()}`;
+    else {
+      const meds = [...S.medInfo.values()], need = meds.filter(m => ["low", "out"].includes(stockState(m).k)).sort((a, b) => a.stock / (a.min_stock || 1) - b.stock / (b.min_stock || 1));
+      const out = need.filter(m => stockState(m).k === "out").length, show = need.slice(0, 6);
+      sb2.innerHTML = `<div class="panel-head"><h2>Pharmacy stock</h2><button class="btn ghost small" data-go="stock">Open register</button></div>
+        ${need.length ? `<p style="margin:.1rem 0 0"><b>${need.length - out}</b> low${out ? ` · <b>${out}</b> out of stock` : ""}</p>
+          <ul class="lowlist">${show.map(m => `<li><span>${esc(m.name)}<br><span class="muted" style="font-size:.88rem">${plural(m.stock, m.unit)} left · keep ${fmtQty(m.min_stock)}</span></span><span class="chip ${stockState(m).cls}">${stockState(m).label}</span></li>`).join("")}</ul>
+          ${need.length > show.length ? `<p class="muted" style="margin:.4rem 0 0">+ ${need.length - show.length} more</p>` : ""}`
+          : `<p class="muted" style="margin:.2rem 0 0">${meds.some(m => stockState(m).k !== "none") ? "Everything is above its minimum level." : "No stock entered yet. Pharmacy can add stock in the Stock register."}</p>`}`;
+      sb2.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { if(need.length) regFilter = "order"; goView(b.dataset.go); });
+    }
   }
 
   const box = $("hTasks");

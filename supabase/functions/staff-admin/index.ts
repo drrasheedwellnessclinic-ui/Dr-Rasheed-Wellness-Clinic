@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
     const password = String(body.password || "");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email address." }, 400);
     if (!fullName) return reply({ error: "Enter the staff member’s name." }, 400);
-    if (!["receptionist", "pharmacist"].includes(role)) return reply({ error: "Choose reception or pharmacy." }, 400);
+    if (!["receptionist", "pharmacist", "nurse"].includes(role)) return reply({ error: "Choose reception, pharmacy or daycare nurse." }, 400);
     if (password.length < 8) return reply({ error: "The password must be at least 8 characters." }, 400);
 
     const { data: made, error: makeErr } = await admin.auth.admin.createUser({ email, password, email_confirm: true });

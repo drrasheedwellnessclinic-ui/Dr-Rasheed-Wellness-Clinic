@@ -585,11 +585,12 @@ const MR_PREFIX = "DRW-";   // patient MR numbers look like DRW-00001
 
 const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed","Once","Weekly","As directed"];
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
-const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
+const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy", nurse:"Daycare nurse"};
 const VIEWS = {
   doctor:       [["doctor","Consultation"],["daycare","Daycare"],["patients","Patients"],["followups","Follow-ups"],["analysis","Analysis"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
   receptionist: [["reception","Reception"],["daycare","Daycare"],["patients","Patients"],["tasks","Tasks"]],
-  pharmacist:   [["pharmacy","Pharmacy"],["daycare","Daycare"],["stock","Stock register"],["tasks","Tasks"]]
+  pharmacist:   [["pharmacy","Pharmacy"],["daycare","Daycare"],["stock","Stock register"],["tasks","Tasks"]],
+  nurse:        [["daycare","Daycare"],["tasks","Tasks"]]
 };
 
 const app = document.getElementById("app");
@@ -943,6 +944,7 @@ function printSlip(p, ck){
 
 /* ---------- shell ---------- */
 function renderShell(){
+  if(S.view === "home" && S.me.role === "nurse") S.view = "daycare";   // the nurse's home is the daycare list
   const tabs = VIEWS[S.me.role];
   app.innerHTML = `<header class="top"><div class="bar">
       <div class="brand" id="brand"><a href="#" id="homeLink" class="brand-link" title="Go to the dashboard" aria-label="Dashboard"><img class="brand-logo lt" src="logo-print.png" alt="${esc(S.clinic.clinic_name)}"><img class="brand-logo dk" src="logo-on-dark.png" alt="${esc(S.clinic.clinic_name)}"></a><small>${esc(S.me.full_name)}<br>${ROLE_NAME[S.me.role]}</small></div>
@@ -1342,13 +1344,16 @@ async function handleVisitScan(id){
   const {data: v, error} = await sb.from("visits").select("*, patients(*)").eq("id", id).maybeSingle();
   if(error || !v){ toast("That slip couldn’t be found.", true); return; }
   // Not on daycare (or an old slip): treat it like scanning the patient's own code
-  if(!v.daycare || v.visit_date !== today() || v.discharged_at) return showCheckin(mr(v.patients.mr_number));
+  if(!v.daycare || v.visit_date !== today() || v.discharged_at){
+    if(S.me.role === "nurse"){ toast(`${v.patients.full_name} isn’t on daycare today.`, true); return; }
+    return showCheckin(mr(v.patients.mr_number));
+  }
   const name = esc(v.patients.full_name), mins = stayMinutes(v.daycare_stay);
   if(!("daycare_started_at" in v)){ toast("Starting daycare from the slip needs the updated daycare.sql in Supabase.", true); return; }
   const endsAt = t => mins ? ` It ends at <b>${clockTime(new Date(t).getTime() + mins * 60000)}</b>.` : "";
   let msg, started = v.daycare_started_at;
   if(started) msg = `Daycare for <b>${name}</b> already started at <b>${clockTime(started)}</b>.${endsAt(started)}`;
-  else if(!["receptionist", "doctor"].includes(S.me.role)) msg = `<b>${name}</b> is on daycare but it hasn’t started yet. Reception or the doctor can start it.`;
+  else if(!["receptionist", "doctor", "nurse"].includes(S.me.role)) msg = `<b>${name}</b> is on daycare but it hasn’t started yet. Reception, the nurse or the doctor can start it.`;
   else {
     const {data: u, error: e2} = await sb.from("visits").update({daycare_started_at: new Date().toISOString()}).eq("id", id).select("daycare_started_at").single();
     if(e2){ fail(e2, "Couldn’t start daycare"); return; }
@@ -1532,6 +1537,33 @@ async function renderDaycareView(){
   // keep the times left up to date while this screen is open
   dcvTimer = setInterval(() => { if(S.view !== "daycare" || !$("dcv")){ clearInterval(dcvTimer); return; } if(!document.querySelector(".modal")) loadDaycareToday().then(drawDaycareView); }, 60000);
 }
+// Daycare care recorded by the nurse or the doctor: treatments given, and vitals during the stay
+const dcKey = i => `${i.type}:${i.name}`;
+async function markDaycareDone(v, key, on){
+  const prog = {...(v.daycare_progress || {})};
+  if(on) prog[key] = {at: new Date().toISOString(), by: S.me.full_name}; else delete prog[key];
+  const {error} = await sb.from("visits").update({daycare_progress: prog}).eq("id", v.id);
+  if(error){ fail(error, "Couldn’t save"); return; }
+  await loadDaycareToday(); drawDaycareView();
+}
+function recordDaycareVitals(v){
+  const {close} = showModal(`<form id="dvForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Vitals · ${esc(v.patients.full_name)}</h2>
+    <div class="row2"><div><label for="dv-sys">BP systolic</label><input id="dv-sys" inputmode="numeric" placeholder="e.g. 120"></div><div><label for="dv-dia">BP diastolic</label><input id="dv-dia" inputmode="numeric" placeholder="e.g. 80"></div></div>
+    <div class="row2"><div><label for="dv-pulse">Heart rate (bpm)</label><input id="dv-pulse" inputmode="numeric" placeholder="e.g. 78"></div><div><label for="dv-spo2">Oxygen SpO₂ (%)</label><input id="dv-spo2" inputmode="numeric" placeholder="e.g. 98"></div></div>
+    <div><label for="dv-temp">Temperature (°F)</label><input id="dv-temp" inputmode="decimal" placeholder="e.g. 98.6"></div>
+    <div class="actions" style="margin:0"><button class="btn" type="submit" id="dvSave">Save</button><button class="btn ghost" type="button" id="dvCancel">Cancel</button></div></form>`, "Daycare vitals");
+  $("dvCancel").onclick = close; $("dv-sys").focus();
+  $("dvForm").onsubmit = e => { e.preventDefault(); busy($("dvSave"), async () => {
+    const g = id => $(id).value.trim(), sys = g("dv-sys"), dia = g("dv-dia");
+    const r = {at: new Date().toISOString(), by: S.me.full_name, bp: sys || dia ? `${sys}/${dia}` : "", pulse: g("dv-pulse"), spo2: g("dv-spo2"), temperature: g("dv-temp")};
+    if(!r.bp && !r.pulse && !r.spo2 && !r.temperature){ toast("Enter at least one reading", true); return; }
+    if((sys && !dia) || (!sys && dia)){ toast("Enter both BP numbers", true); return; }
+    if([sys, dia, r.pulse, r.spo2, r.temperature].some(x => x && !(parseFloat(x) > 0))){ toast("Readings must be numbers", true); return; }
+    const {error} = await sb.from("visits").update({daycare_vitals: [...(v.daycare_vitals || []), r]}).eq("id", v.id);
+    if(error){ fail(error, "Couldn’t save the vitals"); return; }
+    close(); toast("Vitals saved"); await loadDaycareToday(); drawDaycareView();
+  }); };
+}
 const DCV_STATE = {due: ["s-waiting", "Time is up"], now: ["s-ready", "In daycare"], notyet: ["s-none", "Not started"], gone: ["s-done", "Discharged"]};
 // Start the clock now (reception or doctor), or the doctor sets another time or clears it
 async function setDaycareStart(id, when){
@@ -1561,7 +1593,7 @@ function drawDaycareView(){
   const L = S.dcList || [], n = k => L.filter(x => x.state === k).length;
   const timeRow = x => x.start ? `<span>Started <b>${clockTime(x.start)}</b></span>${x.end ? `<span>Ends <b>${clockTime(x.end)}</b></span>` : ""}${x.state === "gone" ? `<span>Left <b>${clockTime(x.v.discharged_at)}</b></span>` : x.left !== null ? `<span><b>${x.left >= 0 ? minsText(x.left) + " left" : "over by " + minsText(x.left)}</b></span>` : ""}`
     : `<span class="muted">Not started yet. Press Start, or scan the QR code on the patient’s queue slip.</span>`;
-  const canStart = ["receptionist", "doctor"].includes(S.me.role);
+  const canStart = ["receptionist", "doctor", "nurse"].includes(S.me.role);
   const head = `<div class="ana-head"><div><h1>Daycare</h1><p class="muted">Patients having treatment in the clinic today, ${fmtDate(today())}</p></div>${canStart ? `<button class="btn ghost" id="dcvScan">Scan queue slip</button>` : ""}</div>
     <div class="dcv-sum">
       <div class="kpi"><span class="muted">In daycare now</span><b>${n("now") + n("due")}</b></div>
@@ -1574,7 +1606,7 @@ function drawDaycareView(){
     box.querySelectorAll("[data-dcedit]").forEach(b => b.onclick = () => changeDaycareStart(L.find(x => x.v.id === b.dataset.dcedit)));
   };
   if(!L.length){ box.innerHTML = head + `<section class="panel"><p class="muted" style="margin:0">No daycare patients today. ${isDoc ? "Turn on Daycare in a consultation to add one." : "They appear here when the doctor puts a patient on daycare."}</p></section>`; wire(); return; }
-  if(!isDoc){
+  if(!isDoc && S.me.role !== "nurse"){
     // Reception and pharmacy: who is in daycare and the times only
     box.innerHTML = head + `<section class="panel"><div class="scroll"><table class="meds dcv-t"><thead><tr><th>Token</th><th>Patient</th><th>Stay</th><th>Started</th><th>Ends</th><th>Time left</th><th></th><th></th></tr></thead><tbody>
       ${L.map(x => `<tr><td><b>${x.v.token}</b></td><td>${esc(x.v.patients.full_name)}<br><span class="muted" style="font-size:.85rem">${mr(x.v.patients.mr_number)}</span></td><td>${esc(x.v.daycare_stay || "–")}</td>
@@ -1585,20 +1617,30 @@ function drawDaycareView(){
     wire();
     return;
   }
-  // The doctor: everything about each patient's daycare
-  const label = {pending: ["To give", "s-waiting"], given: ["Given", "s-done"], out: ["Out of stock", "s-out"]};
+  // The doctor sees everything; the nurse sees the treatments to give, not the diagnosis
+  const isNurse = S.me.role === "nurse";
+  const label = {pending: ["Pharmacy: to give", "s-waiting"], given: ["Pharmacy: issued", "s-done"], out: ["Pharmacy: out of stock", "s-out"]};
   box.innerHTML = head + `<div class="dcv-cards">${L.map(x => { const v = x.v, p = v.patients, lines = (v.prescription_items || []).filter(m => m.in_clinic);
+    const care = "daycare_progress" in v, prog = v.daycare_progress || {}, vit = v.daycare_vitals || [], live = x.state !== "gone";
     return `<article class="dcv-card ${x.state}">
       <div class="dcv-top"><div><h3>${esc(p.full_name)}</h3><span class="muted">${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")} · token ${v.token}</span></div><span class="chip ${DCV_STATE[x.state][0]}">${DCV_STATE[x.state][1]}</span></div>
-      <div><span class="muted">Diagnosis:</span> <b>${esc(v.diagnosis) || "–"}</b>${complaintText(v) ? `<br><span class="muted" style="font-size:.9rem">${esc(complaintText(v))}</span>` : ""}</div>
+      ${isNurse ? "" : `<div><span class="muted">Diagnosis:</span> <b>${esc(v.diagnosis) || "–"}</b>${complaintText(v) ? `<br><span class="muted" style="font-size:.9rem">${esc(complaintText(v))}</span>` : ""}</div>`}
       ${vitalsText(v) ? `<div class="muted" style="font-size:.9rem">${vitalsText(v)}</div>` : ""}
       <div class="dcv-time"><span>Stay <b>${esc(v.daycare_stay || "not set")}</b></span>${timeRow(x)}</div>
       ${x.start && x.mins && x.state !== "gone" ? `<div class="dcv-bar" role="progressbar" aria-valuenow="${Math.round(x.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="Time of stay used"><i style="width:${x.pct}%"></i></div>` : ""}
-      <ul class="dcv-tx">${(v.daycare_items || []).map(i => { const line = lines.find(m => m.medicine === i.name), st = line && label[line.dispense_status];
-        return `<li><span><span class="dc-type">${dcTypeLabel(i.type)}</span> <b>${esc(i.name)}</b>${dcLine(i) ? `<span class="muted">${esc(dcLine(i))}</span>` : ""}</span>${i.type === "procedure" ? "" : st ? `<span class="chip ${st[1]}">${st[0]}</span>` : v.status === "waiting" ? `<span class="chip s-none">Not sent yet</span>` : ""}</li>`; }).join("") || `<li class="muted">No treatments listed.</li>`}</ul>
-      <div class="actions" style="margin:0">${x.state === "notyet" ? `<button class="btn small" data-dcstart="${v.id}">Start now</button>` : ""}${x.state !== "gone" ? `<button class="btn ghost small" data-dcedit="${v.id}">${x.start ? "Change start time" : "Set start time"}</button>` : ""}<button class="btn ghost small" data-dcopen="${v.id}">Open consultation</button><button class="btn ghost small" data-dcrec="${v.patient_id}">Full record</button></div>
+      <ul class="dcv-tx">${(v.daycare_items || []).map(i => { const line = lines.find(m => m.medicine === i.name), st = line && label[line.dispense_status], key = dcKey(i), done = prog[key];
+        return `<li><span><span class="dc-type">${dcTypeLabel(i.type)}</span> <b>${esc(i.name)}</b>${dcLine(i) ? `<span class="muted">${esc(dcLine(i))}</span>` : ""}
+            ${i.type !== "procedure" ? (st ? `<span class="muted">${st[0]}</span>` : v.status === "waiting" ? `<span class="muted">Not sent to pharmacy yet</span>` : "") : ""}
+            ${done ? `<span class="muted"><b style="color:var(--green)">Done ${clockTime(done.at)}</b>${done.by ? " by " + esc(done.by) : ""}</span>` : ""}</span>
+          ${care && live ? (done ? `<button class="btn ghost small" data-undone="${v.id}" data-key="${esc(key)}">Undo</button>` : `<button class="btn small" data-done="${v.id}" data-key="${esc(key)}">${i.type === "procedure" ? "Mark done" : "Mark given"}</button>`) : done ? `<span class="chip s-done">Done</span>` : ""}</li>`; }).join("") || `<li class="muted">No treatments listed.</li>`}</ul>
+      ${care ? `<div><b style="font-size:.95rem">Vitals during the stay</b>${vit.length ? `<ul class="dcv-tx" style="margin-top:.3rem">${vit.map(r => `<li><span>${esc([r.bp && "BP " + r.bp, r.pulse && "Pulse " + r.pulse, r.spo2 && "SpO₂ " + r.spo2 + "%", r.temperature && "Temp " + r.temperature + "°F"].filter(Boolean).join(" · "))}<span class="muted">${clockTime(r.at)}${r.by ? " · " + esc(r.by) : ""}</span></span></li>`).join("")}</ul>` : ` <span class="muted" style="font-size:.9rem">none yet</span>`}</div>` : ""}
+      <div class="actions" style="margin:0">${x.state === "notyet" ? `<button class="btn small" data-dcstart="${v.id}">Start now</button>` : ""}${care && live ? `<button class="btn ghost small" data-dcvit="${v.id}">Record vitals</button>` : ""}${!isNurse && x.state !== "gone" ? `<button class="btn ghost small" data-dcedit="${v.id}">${x.start ? "Change start time" : "Set start time"}</button>` : ""}${isNurse ? "" : `<button class="btn ghost small" data-dcopen="${v.id}">Open consultation</button><button class="btn ghost small" data-dcrec="${v.patient_id}">Full record</button>`}</div>
     </article>`; }).join("")}</div>`;
   wire();
+  const visitOf = id => L.find(x => x.v.id === id).v;
+  box.querySelectorAll("[data-done]").forEach(b => b.onclick = () => busy(b, () => markDaycareDone(visitOf(b.dataset.done), b.dataset.key, true)));
+  box.querySelectorAll("[data-undone]").forEach(b => b.onclick = () => busy(b, () => markDaycareDone(visitOf(b.dataset.undone), b.dataset.key, false)));
+  box.querySelectorAll("[data-dcvit]").forEach(b => b.onclick = () => recordDaycareVitals(visitOf(b.dataset.dcvit)));
   box.querySelectorAll("[data-dcopen]").forEach(b => b.onclick = () => { S.view = "doctor"; S.selected = b.dataset.dcopen; S.visit = null; renderShell(); window.scrollTo(0, 0); });
   box.querySelectorAll("[data-dcrec]").forEach(b => b.onclick = () => goRecord(b.dataset.dcrec));
 }
@@ -2898,7 +2940,7 @@ async function renderTasks(){
   const isDoc = S.me.role === "doctor";
   if(isDoc){
     const {data: staff} = await sb.from("profiles").select("id, full_name, role").order("role");
-    const rank = {receptionist:0, pharmacist:1, doctor:2};
+    const rank = {receptionist:0, pharmacist:1, nurse:2, doctor:3};
     const people = (staff || []).slice().sort((a, b) => rank[a.role] - rank[b.role] || a.full_name.localeCompare(b.full_name));
     $("left").innerHTML = `<h2>Assign a task</h2><div class="panel grid">
       <div><label for="t-title">Task</label><input id="t-title" placeholder="e.g. Call Usman Tariq about his HbA1c report" autocomplete="off"></div>
@@ -3242,7 +3284,7 @@ function setAccess(p){
   $("accCancel").onclick = close;
   $("accOff").onclick = e => go(e.currentTarget);
 }
-const ROLE_PICK = [["receptionist", "Reception"], ["pharmacist", "Pharmacy"], ["doctor", "Doctor (full access, including Settings)"]];
+const ROLE_PICK = [["receptionist", "Reception"], ["pharmacist", "Pharmacy"], ["nurse", "Daycare nurse"], ["doctor", "Doctor (full access, including Settings)"]];
 function editStaff(p){
   const {close} = showModal(`<form id="esForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Edit ${esc(p.full_name)}</h2>
     <div><label for="es-name">Name</label><input id="es-name" value="${esc(p.full_name)}" autocomplete="off"></div>
@@ -3266,7 +3308,7 @@ function newPassword(){
 function addStaff(){
   const {close} = showModal(`<form id="asForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Add staff member</h2>
     <div><label for="as-name">Name</label><input id="as-name" autocomplete="off" placeholder="e.g. Bilal Ahmed"></div>
-    <div><label for="as-role">Role</label><select id="as-role">${ROLE_PICK.slice(0, 2).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
+    <div><label for="as-role">Role</label><select id="as-role">${ROLE_PICK.slice(0, 3).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
     <div><label for="as-email">Their email (used to sign in)</label><input id="as-email" type="email" inputmode="email" autocomplete="off"></div>
     <div><label for="as-pass">First password</label><div style="display:flex;gap:.5rem"><input id="as-pass" autocomplete="off" value="${newPassword()}"><button class="btn ghost small" type="button" id="as-gen">New</button></div></div>
     <p class="muted" style="margin:0;font-size:.9rem">You’ll give them this password. They can change it after signing in.</p>

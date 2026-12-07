@@ -9,6 +9,10 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#191a1b">
+<script>/* Apply the last person's look straight away, so the screen doesn't flash the wrong colours */
+try{var L=JSON.parse(localStorage.getItem("drw.look.last")||"{}"),d=document.documentElement;
+if(L.theme==="light"||L.theme==="dark")d.dataset.theme=L.theme;if(L.size&&L.size!=="normal")d.dataset.size=L.size;
+if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.density="compact";}catch(e){}</script>
 <meta name="apple-mobile-web-app-title" content="Dr Rasheed">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -26,16 +30,28 @@
   --focus:#3a8fd6; --on-teal:#ffffff; --lime:#dee933;
   color-scheme: light;
 }
+/* Dark colours: when the device is dark (unless the person chose light), or when they chose dark */
 @media (prefers-color-scheme: dark){
-  :root{
+  :root:not([data-theme=light]){
     --ink:#ececea; --ink-soft:#a8a8a2; --line:#34363a; --paper:#161718; --surface:#1f2022;
     --teal:#dee933; --teal-wash:#33361a; --green:#6cc08f; --green-wash:#173326;
     --amber:#e3a65a; --amber-wash:#3a2a14; --red:#e78585; --red-wash:#3b1d1d; --on-teal:#191a1b;
     color-scheme: dark;
   }
 }
+:root[data-theme=dark]{
+    --ink:#ececea; --ink-soft:#a8a8a2; --line:#34363a; --paper:#161718; --surface:#1f2022;
+    --teal:#dee933; --teal-wash:#33361a; --green:#6cc08f; --green-wash:#173326;
+    --amber:#e3a65a; --amber-wash:#3a2a14; --red:#e78585; --red-wash:#3b1d1d; --on-teal:#191a1b;
+    color-scheme: dark;
+}
+/* Text size and layout choices from Appearance */
+html{font-size:100%}
+:root[data-size=large]{font-size:112.5%}
+:root[data-size=larger]{font-size:125%}
+:root[data-motion=off] *,:root[data-motion=off] *::before,:root[data-motion=off] *::after{animation:none!important;transition:none!important}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible","Noto Nastaliq Urdu",system-ui,-apple-system,"Segoe UI",sans-serif;
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.5 "Atkinson Hyperlegible","Noto Nastaliq Urdu",system-ui,-apple-system,"Segoe UI",sans-serif;
   padding-bottom:env(safe-area-inset-bottom,0px)}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -203,7 +219,24 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .llogo{position:relative;width:100%;max-width:300px;aspect-ratio:900/378;margin:0 auto 1.1rem}
 .llogo img,.flyer img{position:absolute;inset:0;width:100%;height:100%}
 .lg .dark{display:none}
-@media (prefers-color-scheme:dark){.lg .light{display:none}.lg .dark{display:block}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lg .light{display:none}:root:not([data-theme=light]) .lg .dark{display:block}}
+:root[data-theme=dark] .lg .light{display:none}:root[data-theme=dark] .lg .dark{display:block}
+.brand-logo.dk{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .brand-logo.lt{display:none}:root:not([data-theme=light]) .brand-logo.dk{display:block}}
+:root[data-theme=dark] .brand-logo.lt{display:none}:root[data-theme=dark] .brand-logo.dk{display:block}
+.icon-btn{display:inline-grid;place-items:center;width:2.4rem;height:2.4rem;padding:0;border-radius:999px}
+.icon-btn svg{width:1.2rem;height:1.2rem}
+.look-group{margin:1rem 0 0}.look-group h3{margin:0 0 .15rem}.look-group p{margin:0 0 .5rem;font-size:.9rem}
+.look-group .tabs{display:inline-flex;flex-wrap:wrap;border-radius:16px}
+/* Compact layout: less space around things, more on the screen */
+:root[data-density=compact] .panel{padding:.7rem .85rem}
+:root[data-density=compact] .layout{gap:.7rem}
+:root[data-density=compact] .qitem{padding-block:.3rem}
+:root[data-density=compact] .queue{gap:.25rem}
+:root[data-density=compact] .payrow,:root[data-density=compact] .staff li{padding-block:.4rem}
+:root[data-density=compact] table.meds td,:root[data-density=compact] table.meds th{padding-block:.3rem}
+:root[data-density=compact] .stat{padding:.6rem .8rem}
+:root[data-density=compact] .stat b{font-size:1.6rem}
 .play .script{-webkit-mask-image:linear-gradient(100deg,#000 40%,transparent 52%);mask-image:linear-gradient(100deg,#000 40%,transparent 52%);-webkit-mask-size:260% 100%;mask-size:260% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:lwrite 1.45s cubic-bezier(.45,.05,.35,1) both}
 @keyframes lwrite{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
 .play .words{animation:lrise .55s 1.15s ease-out both}
@@ -416,6 +449,31 @@ details.paid summary{cursor:pointer;margin-top:.8rem;color:var(--ink-soft)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+/* ================= Appearance (each person, on each device) ================= */
+const LOOK_DEFAULT = {theme: "system", size: "normal", motion: "on", density: "normal"};
+function loadLook(key){ try{ return {...LOOK_DEFAULT, ...JSON.parse(localStorage.getItem("drw.look." + key) || "{}")}; }catch(_){ return {...LOOK_DEFAULT}; } }
+let look = loadLook("last");
+const isDark = () => look.theme === "dark" || (look.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+const noMotion = () => look.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+function saveLook(){
+  try{ const j = JSON.stringify(look); if(typeof S !== "undefined" && S.me) localStorage.setItem("drw.look." + S.me.id, j); localStorage.setItem("drw.look.last", j); }catch(_){}
+}
+function applyLook(){
+  const d = document.documentElement, set = (k, v, def) => v === def ? delete d.dataset[k] : d.dataset[k] = v;
+  set("theme", look.theme, "system"); set("size", look.size, "normal"); set("motion", look.motion, "on"); set("density", look.density, "normal");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isDark() ? "#191a1b" : "#ffffff");
+  drawThemeBtn();
+}
+const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>`;
+const MOON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8z"/></svg>`;
+function drawThemeBtn(){
+  const b = document.getElementById("themeBtn"); if(!b) return;
+  const label = isDark() ? "Switch to light mode" : "Switch to dark mode";
+  b.innerHTML = isDark() ? SUN : MOON; b.title = label; b.setAttribute("aria-label", label);
+  b.onclick = () => { look.theme = isDark() ? "light" : "dark"; applyLook(); saveLook(); if(document.getElementById("lookPanel")) renderLookSettings(); };
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if(look.theme === "system") applyLook(); });
+
 /* ================= Settings ================= */
 const SUPABASE_URL = "https://igaggkrsdhwczlcejkml.supabase.co";
 const SUPABASE_KEY = "sb_publishable_A6yG_seBWEqHxyd-xRQbYw_JF5cFE-s";
@@ -506,7 +564,7 @@ async function busy(btn, fn){
 
 /* ---------- start-up and login ---------- */
 // The splash stays at least this long, so the writing can finish, then hands over
-const SPLASH_MIN = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100;
+const SPLASH_MIN = noMotion() ? 0 : 1100;
 const splashUntil = performance.now() + SPLASH_MIN;
 let splashSeen = false;
 function hideSplash(fade){
@@ -648,8 +706,8 @@ function showNewPassword(){
 }
 // After signing in, the logo glides from the sign-in card up into the header
 function flyLogo(from){
-  const target = $("brand")?.querySelector("img");
-  if(!from || !target || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const target = [...($("brand")?.querySelectorAll("img") || [])].find(i => i.offsetParent !== null);
+  if(!from || !target || noMotion()) return;
   const to = target.getBoundingClientRect();
   if(!to.width) return;
   const fly = document.createElement("div");
@@ -675,6 +733,7 @@ async function afterLogin(user, fromRect, fromSplash){
   }
   if(prof.active === false){ await sb.auth.signOut(); showLogin("Your access to the app has been turned off. Please speak to the doctor."); return; }
   S.me = prof;
+  look = loadLook(prof.id); applyLook(); saveLook();
   S.view = "home";   // everyone starts on the dashboard
   await Promise.all([loadClinic(), loadMeds(), checkBilling(), fromSplash ? waitSplash() : null]);
   if(fromSplash && $("splash")) fromRect = $("splashLogo").getBoundingClientRect();
@@ -771,9 +830,9 @@ function printSlip(p, ck){
 function renderShell(){
   const tabs = VIEWS[S.me.role];
   app.innerHTML = `<header class="top"><div class="bar">
-      <div class="brand" id="brand"><a href="#" id="homeLink" class="brand-link" title="Go to the dashboard" aria-label="Dashboard"><picture><source srcset="logo-on-dark.png" media="(prefers-color-scheme: dark)"><img class="brand-logo" src="logo-print.png" alt="${esc(S.clinic.clinic_name)}"></picture></a><small>${esc(S.me.full_name)}<br>${ROLE_NAME[S.me.role]}</small></div>
+      <div class="brand" id="brand"><a href="#" id="homeLink" class="brand-link" title="Go to the dashboard" aria-label="Dashboard"><img class="brand-logo lt" src="logo-print.png" alt="${esc(S.clinic.clinic_name)}"><img class="brand-logo dk" src="logo-on-dark.png" alt="${esc(S.clinic.clinic_name)}"></a><small>${esc(S.me.full_name)}<br>${ROLE_NAME[S.me.role]}</small></div>
       ${tabs.length > 1 ? `<div class="tabs" role="group" aria-label="Screen">${tabs.map(([k,l]) => `<button data-view="${k}" aria-pressed="${S.view===k}">${l}</button>`).join("")}</div>` : ""}
-      <div class="who"><button class="btn ghost small" id="pwBtn">Change password</button><button class="btn ghost small" id="outBtn">Sign out</button></div>
+      <div class="who"><button class="btn ghost small icon-btn" id="themeBtn"></button><button class="btn ghost small" id="pwBtn">Change password</button><button class="btn ghost small" id="outBtn">Sign out</button></div>
     </div></header>
     <main><div class="layout"><section id="left"></section><section id="right"></section></div></main>`;
   app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { if(S.view === b.dataset.view) return; S.view = b.dataset.view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); playTransition(); });
@@ -782,6 +841,7 @@ function renderShell(){
   fitHeader();
   updateTaskBadge();
   $("pwBtn").onclick = showPasswordDialog;
+  drawThemeBtn();
   renderView();
 }
 
@@ -800,7 +860,7 @@ if(document.fonts) document.fonts.ready.then(() => fitHeader());
 // Nothing covers the screen, so taps and scrolling keep working.
 function playTransition(){
   const layout = app.querySelector(".layout");
-  if(!layout || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if(!layout || noMotion()) return;
   let d = $("dmark");
   if(!d){
     d = document.createElement("div"); d.id = "dmark"; d.className = "dmark lg"; d.setAttribute("aria-hidden", "true");
@@ -2610,11 +2670,26 @@ async function drawWaHistory(){
 let setTab = "staff";
 function renderSettings(){
   const tabs = [["staff", "Staff", "Add staff logins, change names and roles, turn access off or on"],
-                ["clinic", "Clinic details", "Printed on every prescription, plus fees, WhatsApp and signature"]];
+                ["clinic", "Clinic details", "Printed on every prescription, plus fees, WhatsApp and signature"],
+                ["look", "Appearance", "Light or dark, text size, animations and a compact layout"]];
   $("left").innerHTML = `<h2>Settings</h2><p class="muted" style="margin:.2rem 0 0;font-size:.92rem">Only you can see and change these.</p>
     <div class="setnav" role="group" aria-label="Settings sections">${tabs.map(([k, l, d]) => `<button class="setbtn" data-set="${k}" aria-pressed="${setTab === k}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>`;
   $("left").querySelectorAll("[data-set]").forEach(b => b.onclick = () => { setTab = b.dataset.set; renderSettings(); });
-  setTab === "staff" ? renderStaff() : renderClinicSettings();
+  setTab === "staff" ? renderStaff() : setTab === "look" ? renderLookSettings() : renderClinicSettings();
+}
+function renderLookSettings(){
+  const groups = [
+    ["theme", "Light or dark", "Match device follows the phone, tablet or computer’s own setting.", [["system", "Match device"], ["light", "Light"], ["dark", "Dark"]]],
+    ["size", "Text size", "Makes all the writing and buttons bigger, handy on a tablet at arm’s length.", [["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]]],
+    ["motion", "Animations", "The logo animations when signing in, refreshing and changing screens.", [["on", "On"], ["off", "Off"]]],
+    ["density", "Layout", "Compact puts less space between things, so more fits on the screen.", [["normal", "Comfortable"], ["compact", "Compact"]]]];
+  $("right").innerHTML = `<div class="panel" id="lookPanel"><h2>Appearance</h2>
+    <p class="muted" style="margin:.2rem 0 0">Changes show straight away and are kept for you on this device. Everyone can also switch light and dark with the ${isDark() ? "sun" : "moon"} button at the top, next to Change password.</p>
+    ${groups.map(([k, title, help, opts]) => `<div class="look-group"><h3>${title}</h3><p class="muted">${help}</p>
+      <div class="tabs" role="group" aria-label="${title}">${opts.map(([v, l]) => `<button data-look="${k}" data-v="${v}" aria-pressed="${look[k] === v}">${l}</button>`).join("")}</div></div>`).join("")}
+    <div class="actions"><button class="btn ghost" id="lookReset">Back to the default look</button></div></div>`;
+  $("right").querySelectorAll("[data-look]").forEach(b => b.onclick = () => { look[b.dataset.look] = b.dataset.v; applyLook(); saveLook(); renderLookSettings(); });
+  $("lookReset").onclick = () => { look = {...LOOK_DEFAULT}; applyLook(); saveLook(); renderLookSettings(); toast("Back to the default look"); };
 }
 async function renderStaff(){
   $("right").innerHTML = `<div class="panel" id="staffPanel"><h2>Staff</h2><p class="muted">Loading…</p></div>`;

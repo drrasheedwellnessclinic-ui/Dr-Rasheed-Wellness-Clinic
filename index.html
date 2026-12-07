@@ -343,6 +343,14 @@ table.t{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:.5rem}tab
 .dc-type{font-size:.78rem;padding:.1rem .5rem;border-radius:999px;background:var(--teal-wash);white-space:nowrap}
 .dc-ro{margin:.4rem 0 0;padding-left:1.1rem}.dc-ro li{margin:.2rem 0}
 .vt-dc{color:var(--teal);font-weight:700}
+/* Symptoms with durations */
+.sym-list{list-style:none;margin:.3rem 0 0;padding:0;display:grid;gap:.35rem}
+.sym-row{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem 7.5rem auto;gap:.5rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.35rem .5rem .35rem .75rem}
+.sym-row b{overflow-wrap:anywhere}
+.sym-row input,.sym-row select{padding:.35rem .5rem}
+.sym-add{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem 7.5rem auto;gap:.5rem;align-items:end;margin-top:.5rem}
+@media (max-width:560px){.sym-row,.sym-add{grid-template-columns:minmax(0,1fr) 5.5rem 6.5rem}.sym-row .btn,.sym-add .btn{grid-column:1/-1}}
+.sym-ro{margin:.2rem 0 0;padding-left:1.1rem}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
 @media (max-width:480px){.row2{grid-template-columns:1fr}}
 .linkbtn{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:.4rem 0}
@@ -1496,6 +1504,68 @@ function daycarePrint(v){
     ${items.length ? `<table><tbody>${items.map((i, n) => `<tr><td class="k">${n + 1}</td><td><b>${esc(i.name)}</b></td><td>${esc(i.details || "")}</td><td>${esc(i.route || "")}</td><td>${esc(i.time || "")}</td></tr>`).join("")}</tbody></table>` : ""}</div>`;
 }
 
+/* ---------- symptoms with how long each has been present ---------- */
+const SYM_UNITS = [["hours", 1], ["days", 24], ["weeks", 168], ["months", 730], ["years", 8760]];
+const symHours = x => { const n = parseFloat(x.n); const u = SYM_UNITS.find(u => u[0] === x.unit); return n > 0 && u ? n * u[1] : Infinity; };
+// Most recent symptom first; ones without a duration go last
+const sortSymptoms = list => list.map((x, i) => [x, i]).sort((a, b) => symHours(a[0]) - symHours(b[0]) || a[1] - b[1]).map(a => a[0]);
+const symDur = x => { const n = parseFloat(x.n); if(!(n > 0)) return ""; const u = n === 1 ? x.unit.replace(/s$/, "") : x.unit; return `${n} ${u}`; };
+const symptomsText = list => sortSymptoms(list || []).map(x => x.name + (symDur(x) ? ` (${symDur(x)})` : "")).join(", ");
+// Everything under "Complaints": symptoms with durations, then findings and notes
+const complaintText = v => [symptomsText(v.symptoms), v.complaint].filter(Boolean).join(". ");
+function drawSymptoms(locked){
+  const box = $("symBox"); if(!box) return;
+  S.sym.list = sortSymptoms(S.sym.list);
+  const L = S.sym.list;
+  if(locked){ box.innerHTML = L.length ? `<ol class="sym-ro">${L.map(x => `<li>${esc(x.name)}${symDur(x) ? ` <span class="muted">for ${esc(symDur(x))}</span>` : ""}</li>`).join("")}</ol>` : `<p class="muted" style="margin:.2rem 0 0">No symptoms recorded.</p>`; return; }
+  // The list and the add boxes are drawn separately, so re-sorting never clears what is being typed
+  box.innerHTML = `<div id="symRows"></div>
+    <div class="sym-add"><div><label for="symName" class="sr">Symptom</label><input id="symName" list="symList" autocomplete="off" placeholder="Add a symptom"><datalist id="symList">${CL.complaints.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
+      <div><label for="symN" class="sr">How long</label><input id="symN" inputmode="decimal" autocomplete="off" placeholder="How long"></div>
+      <div><label for="symU" class="sr">Unit</label>${symUnitSel(`id="symU"`, "days")}</div>
+      <button class="btn ghost" type="button" id="symAdd">Add</button></div>`;
+  drawSymRows();
+  const add = () => {
+    const name = $("symName").value.trim(); if(!name){ toast("Type or pick a symptom first", true); return; }
+    const n = $("symN").value.trim();
+    if(n && !(parseFloat(n) > 0)){ toast("Enter how long as a number, for example 3", true); return; }
+    const ex = S.sym.list.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if(ex){ ex.n = n || ex.n; ex.unit = $("symU").value; } else S.sym.list.push({name, n, unit: $("symU").value});
+    $("symName").value = ""; $("symN").value = ""; $("symU").value = "days";
+    drawSymRows(); syncSymChips(); $("symName").focus();
+  };
+  $("symAdd").onclick = add;
+  ["symName", "symN"].forEach(id => $(id).onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); if(id === "symName" && !$("symN").value) $("symN").focus(); else add(); } });
+}
+const symUnitSel = (attr, cur) => `<select ${attr}>${SYM_UNITS.map(([u]) => `<option value="${u}" ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+function drawSymRows(){
+  const rows = $("symRows"); if(!rows) return;
+  S.sym.list = sortSymptoms(S.sym.list);
+  const L = S.sym.list;
+  rows.innerHTML = L.length ? `<ul class="sym-list">${L.map((x, i) => `<li class="sym-row"><b>${esc(x.name)}</b>
+      <input data-symn="${i}" inputmode="decimal" autocomplete="off" placeholder="How long" aria-label="How long ${esc(x.name)}" value="${esc(x.n ?? "")}">
+      ${symUnitSel(`data-symu="${i}" aria-label="Hours, days, weeks, months or years"`, x.unit || "days")}
+      <button class="btn danger small" data-symrm="${i}" aria-label="Remove ${esc(x.name)}">Remove</button></li>`).join("")}</ul>` : `<p class="muted" style="margin:.2rem 0 0">No symptoms yet. Tap one below or type it.</p>`;
+  // Wait a moment, so typing a number and then changing the unit re-sorts once, cleanly
+  const resort = () => { clearTimeout(drawSymRows.t); drawSymRows.t = setTimeout(() => { drawSymRows(); syncSymChips(); }, 0); };
+  rows.querySelectorAll("[data-symn]").forEach(inp => { inp.oninput = () => { L[+inp.dataset.symn].n = inp.value; }; inp.onchange = resort; inp.onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); inp.blur(); } }; });
+  rows.querySelectorAll("[data-symu]").forEach(sel => sel.onchange = () => { L[+sel.dataset.symu].unit = sel.value; resort(); });
+  rows.querySelectorAll("[data-symrm]").forEach(b => b.onclick = () => { L.splice(+b.dataset.symrm, 1); resort(); });
+}
+function syncSymChips(){ const box = $("symPicks"); if(!box) return; const have = new Set(S.sym.list.map(x => x.name.toLowerCase())); box.querySelectorAll("[data-pick-item]").forEach(b => b.setAttribute("aria-pressed", have.has(b.dataset.pickItem.toLowerCase()))); }
+function wireSymChips(){
+  const box = $("symPicks"); if(!box) return;
+  box.addEventListener("click", e => {
+    const b = e.target.closest("button"); if(!b) return;
+    if(b.hasAttribute("data-more")){ const m = box.querySelector(".more"); m.hidden = !m.hidden; b.textContent = m.hidden ? "More…" : "Fewer"; return; }
+    const name = b.dataset.pickItem, i = S.sym.list.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+    if(i >= 0){ S.sym.list.splice(i, 1); drawSymRows(); syncSymChips(); return; }
+    S.sym.list.push({name, n: "", unit: "days"}); drawSymRows(); syncSymChips();
+    const j = S.sym.list.findIndex(x => x.name === name); $("symBox").querySelector(`[data-symn="${j}"]`)?.focus();   // type how long straight away
+  });
+  syncSymChips();
+}
+
 async function openVisit(id){
   S.selected = id; drawQueue();
   const [{data: v, error}, {data: items}] = await Promise.all([
@@ -1510,6 +1580,7 @@ async function openVisit(id){
   await withPhones([v.patients]);
   S.visit = v; S.history = hist || [];
   S.draft = (items || []).map(m => ({medicine:m.medicine, frequency:m.frequency, days:m.days, instructions:m.instructions, dispense_status:m.dispense_status}));
+  S.sym = {ok: "symptoms" in v, list: (v.symptoms || []).map(x => ({...x}))};
   S.dc = {ok: "daycare" in v, on: !!v.daycare, stay: v.daycare_stay || "", items: [...(v.daycare_items || [])]};
   dcType = "infusion";
   drawConsult();
@@ -1522,8 +1593,11 @@ function drawConsult(){
     <h3>Vitals ${hasVitals(v) && !locked ? `<span class="muted" style="font-weight:400;font-size:.85rem">recorded at reception; correct them if needed</span>` : ""}</h3>
     ${vitalsForm(v, dis)}
     <h3>Condition</h3>
-    <label for="complaint">Complaints and findings</label><textarea id="complaint" ${dis}>${esc(v.complaint)}</textarea>
-    ${locked ? "" : chipBox("cmpPicks", CL.complaints, 18)}
+    ${S.sym.ok ? `<label>Symptoms and how long <span class="muted" style="font-weight:400">· most recent first</span></label><div id="symBox"></div>
+      ${locked ? "" : chipBox("symPicks", CL.complaints, 18)}
+      <label for="complaint" style="margin-top:.8rem">Findings and other notes</label><textarea id="complaint" style="min-height:3.5rem" ${dis}>${esc(v.complaint)}</textarea>`
+    : `<label for="complaint">Complaints and findings</label><textarea id="complaint" ${dis}>${esc(v.complaint)}</textarea>
+    ${locked ? "" : chipBox("cmpPicks", CL.complaints, 18)}`}
     <div style="margin-top:.9rem"><label for="dx">Diagnosis</label><input id="dx" list="dxlist" value="${esc(v.diagnosis)}" autocomplete="off" ${dis}>
       <datalist id="dxlist">${CL.diagnoses.map(d => `<option value="${esc(d)}">`).join("")}</datalist></div>
     ${locked ? "" : chipBox("dxPicks", CL.diagnoses, 16)}
@@ -1559,6 +1633,7 @@ function drawConsult(){
     </div></div>`;
   drawMeds(locked);
   drawDaycare(locked);
+  if(S.sym.ok){ drawSymptoms(locked); if(!locked) wireSymChips(); }
   S.vitalsDirty = false;
   wireVitals(() => { S.vitalsDirty = true; });
   $("fullRec").onclick = () => goRecord(v.patient_id);
@@ -1573,7 +1648,7 @@ function drawConsult(){
     $("m-name").onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); $("addMed").click(); } };
     $("m-name").addEventListener("change", fillMedDefaults);
     $("m-name").addEventListener("input", () => { if(MED_DEFAULTS.has(val("m-name").toLowerCase())) fillMedDefaults(); else if($("m-hint")) $("m-hint").hidden = true; });
-    wireChips("cmpPicks", "complaint", ", ");
+    if(!S.sym.ok) wireChips("cmpPicks", "complaint", ", ");
     wireChips("dxPicks", "dx", "; ");
     Object.keys(CL.investigations).forEach(g => wireChips("inv-" + g.replace(/\W+/g, ""), "inv", ", "));
     const drawLangPicks = () => {
@@ -1612,6 +1687,11 @@ async function saveVisit(send, quiet){
   if(vit.error){ toast(vit.error, true); return false; }
   const fields = {complaint:val("complaint"), ...vit.values, diagnosis:val("dx"), advice:val("advice"), follow_up:$("fu").value || null};
   if(send && !fields.diagnosis){ toast("Add a diagnosis before sending", true); return false; }
+  if(S.sym?.ok){
+    const bad = S.sym.list.find(x => String(x.n ?? "").trim() && !(parseFloat(x.n) > 0));
+    if(bad){ toast(`Enter how long ${bad.name} has been present as a number`, true); return false; }
+    fields.symptoms = sortSymptoms(S.sym.list).map(x => ({name: x.name, n: String(x.n ?? "").trim(), unit: x.unit || "days"}));
+  }
   if(S.dc?.ok){
     if(send && S.dc.on && !S.dc.items.length && !S.dc.stay.trim()){ toast("Add the daycare treatment or stay, or turn daycare off", true); return false; }
     Object.assign(fields, {daycare: S.dc.on, daycare_stay: S.dc.on ? S.dc.stay.trim() : "", daycare_items: S.dc.on ? S.dc.items : []});
@@ -2334,7 +2414,7 @@ function drawRecord(editing){
         ${v.diagnosis && (isDoc || v.status === "done") ? `<button class="btn ghost small" data-printv="${i}">Print prescription</button>` : ""}${isDoc && v.diagnosis ? `<button class="btn ghost small" data-wav="${i}">Send on WhatsApp</button>` : ""}</div>
       ${vitalsText(v) ? `<p class="muted">${vitalsText(v)}</p>` : ""}
       ${v.daycare ? `<p><b>Daycare</b>${v.daycare_stay ? ` (stay ${esc(v.daycare_stay)})` : ""}: ${(v.daycare_items || []).map(i => esc(i.name) + (dcLine(i) ? ` <span class="muted">${esc(dcLine(i))}</span>` : "")).join(", ") || "no treatments listed"}</p>` : ""}
-      ${v.complaint ? `<p><span class="muted">Complaints:</span> ${esc(v.complaint)}</p>` : ""}
+      ${complaintText(v) ? `<p><span class="muted">Complaints:</span> ${esc(complaintText(v))}</p>` : ""}
       <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis) || "<span class='muted'>Not recorded yet</span>"}</p>
       ${v.prescription_items.length ? `<div class="scroll"><table class="meds"><tbody>${v.prescription_items.map(m => `<tr><td>${esc(m.medicine)}${label[m.dispense_status] || ""}</td><td>${esc(m.frequency)}</td><td>${m.days ? esc(m.days) + " days" : ""}</td><td>${tx(m.instructions)}</td></tr>`).join("")}</tbody></table></div>` : ""}
       ${v.investigations ? `<p><span class="muted">Tests advised:</span> ${esc(v.investigations)}</p>` : ""}
@@ -3229,7 +3309,7 @@ function patientStrip(p, date){
 function clinicalBlock(v){
   const vit = vitalsText(v);
   return `<div class="clin">
-    ${field("Complaints", esc(v.complaint))}
+    ${field("Complaints", esc(complaintText(v)))}
     ${field("Diagnosis", "<b>" + (esc(v.diagnosis) || "–") + "</b>")}
     ${vit ? `<div class="wide"><span class="lbl">Vitals</span>${vit}</div>` : ""}</div>`;
 }

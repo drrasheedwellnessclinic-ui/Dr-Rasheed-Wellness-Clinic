@@ -327,6 +327,22 @@ table.t{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:.5rem}tab
 .legend i.q1,.legend i.q2,.legend i.q3,.legend i.q4,.legend i.q5{margin:0;height:10px}
 .ana-tip{position:fixed;pointer-events:none;z-index:40;background:var(--ink);color:var(--paper);font-size:.85rem;padding:.35rem .55rem;border-radius:6px;white-space:nowrap;opacity:0;transition:opacity .1s}
 .howlist{list-style:none;margin:.2rem 0 0;padding:0}.howlist li{display:flex;gap:.55rem;align-items:flex-start;padding:.35rem 0;border-top:1px solid var(--line);font-size:.95rem}
+/* Daycare in the consultation */
+.dc-box{border:1px solid var(--line);border-radius:10px;padding:.8rem .9rem;margin:1rem 0 .4rem;background:var(--paper)}
+.dc-box.on{border-color:var(--teal);background:var(--surface);box-shadow:inset 5px 0 0 var(--lime)}
+.dc-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem}
+.dc-head h3{margin:0}.dc-head .muted{display:block;font-size:.88rem}
+.switch{position:relative;flex:none;width:3.2rem;height:1.8rem;border-radius:999px;border:1px solid var(--line);background:var(--line);cursor:pointer;padding:0}
+.switch .knob{position:absolute;top:2px;left:2px;width:calc(1.8rem - 6px);height:calc(1.8rem - 6px);border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.switch[aria-checked=true]{background:var(--lime);border-color:var(--lime)}
+.switch[aria-checked=true] .knob{left:calc(100% - 1.8rem + 4px)}
+.switch:disabled{opacity:.6;cursor:default}
+.dc-add{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,1fr);gap:.6rem;margin-top:.6rem;align-items:end}
+.dc-add2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:.6rem;margin-top:.6rem;align-items:end}
+@media (max-width:640px){.dc-add,.dc-add2{grid-template-columns:1fr}}
+.dc-type{font-size:.78rem;padding:.1rem .5rem;border-radius:999px;background:var(--teal-wash);white-space:nowrap}
+.dc-ro{margin:.4rem 0 0;padding-left:1.1rem}.dc-ro li{margin:.2rem 0}
+.vt-dc{color:var(--teal);font-weight:700}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
 @media (max-width:480px){.row2{grid-template-columns:1fr}}
 .linkbtn{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:.4rem 0}
@@ -458,6 +474,11 @@ details.paid summary{cursor:pointer;margin-top:.8rem;color:var(--ink-soft)}
 .sheet table.bill tfoot .big td{font-weight:700;font-size:11.5pt}
 .sheet .paynote{margin-top:4mm;font-size:8.5pt;color:#444}
 .sheet .paynote div{margin-bottom:.8mm}
+.sheet .dcp{margin:2.5mm 0 1mm;border:.75pt solid #999;border-radius:1.5mm;padding:1.8mm 2.5mm}
+.sheet .dcp-h{font-weight:700;font-size:10pt;margin-bottom:1mm}.sheet .dcp-h span{font-weight:400;color:#444}
+.sheet .dcp table{width:100%;border-collapse:collapse;font-size:9pt}.sheet .dcp td{padding:.6mm 1.2mm .6mm 0;border:0;vertical-align:top}
+.sheet .dcp td.k{color:#555;white-space:nowrap;width:1%}
+.sheet .rx-sub{font-size:8.5pt;color:#555;margin:-1mm 0 1mm}
 .sheet table.order td.r,.sheet table.order th.r{text-align:right;white-space:nowrap;width:1%;min-width:0}
 .sheet .slip{width:72mm;margin:0 auto;text-align:center;font-size:9.5pt;line-height:1.35}
 .sheet .slip-logo{height:13mm;width:auto;display:block;margin:0 auto 1mm}
@@ -1009,7 +1030,7 @@ function queueHtml(list, clickable, emptyMsg){
   return `<ul class="queue">${list.map(v => {
     const p = v.patients || {};
     const inner = `<span class="tok">${v.token}</span>
-      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${S.view === "reception" || S.view === "doctor" ? (hasVitals(v) ? ` · <b class="vt-ok">vitals taken</b>` : ` · no vitals yet`) + feeTag(v) : ""}</span></span>
+      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${S.view === "reception" || S.view === "doctor" ? (hasVitals(v) ? ` · <b class="vt-ok">vitals taken</b>` : ` · no vitals yet`) + feeTag(v) : ""}${v.daycare ? ` · <b class="vt-dc">daycare${v.daycare_stay ? " " + esc(v.daycare_stay) : ""}</b>` : ""}</span></span>
       ${statusChip(v)}`;
     return `<li>${clickable ? `<button class="qitem" data-open="${v.id}" aria-current="${S.selected===v.id}">${inner}</button>` : `<div class="qitem">${inner}</div>`}</li>`;
   }).join("")}</ul>`;
@@ -1404,6 +1425,77 @@ async function renderDoctor(){
   await loadQueue(); drawQueue();
   if(S.selected) openVisit(S.selected);
 }
+/* ---------- daycare: treatment in the clinic ---------- */
+const DC_TYPES = [["infusion", "Infusion / drip"], ["injection", "Injection"], ["procedure", "Procedure"]];
+const DC_ROUTES = ["IV infusion", "IV", "IM", "SC", "Nebulized", "Oral", "Topical"];
+const DC_STAYS = ["30 minutes", "1 hour", "2 hours", "3 hours", "4 hours"];
+const DC_PICKS = {
+  infusion: ["Normal saline 0.9% 1000 ml", "Normal saline 0.9% 500 ml", "Ringer’s lactate 1000 ml", "Dextrose 5% 500 ml", "Dextrose saline 1000 ml",
+    "Paracetamol IV 1 g / 100 ml", "Metronidazole IV 500 mg / 100 ml", "Ciprofloxacin IV 400 mg / 200 ml", "Levofloxacin IV 500 mg / 100 ml"],
+  injection: ["Ceftriaxone 1 g", "Omeprazole 40 mg", "Ondansetron 4 mg", "Metoclopramide 10 mg", "Hydrocortisone 100 mg", "Dexamethasone 4 mg",
+    "Diclofenac 75 mg", "Ketorolac 30 mg", "Tramadol 50 mg", "Drotaverine 40 mg", "Furosemide 20 mg", "Chlorpheniramine 10 mg", "Tetanus toxoid 0.5 ml"],
+  procedure: ["Wound dressing", "Wound debridement", "Burn dressing", "Suturing", "Suture removal", "Incision and drainage", "Nebulization",
+    "IV cannulation", "Urinary catheterization", "Nasogastric tube insertion", "Foreign body removal", "Ear wax removal", "Back slab / plaster", "ECG", "Blood sugar check"]};
+const DC_ROUTE_DEFAULT = {infusion: "IV infusion", injection: "IV", procedure: ""};
+const dcTypeLabel = t => (DC_TYPES.find(x => x[0] === t) || [, "Treatment"])[1];
+const dcLine = i => [i.details, i.route, i.time].filter(Boolean).join(" · ");
+let dcType = "infusion";
+function drawDaycare(locked){
+  const box = $("dcBox"); if(!box) return;
+  const d = S.dc, dis = locked ? "disabled" : "";
+  if($("medHead")) $("medHead").textContent = d.on ? "Discharge medicines" : "Medicines";
+  if(locked && !d.on){ box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="dc-box ${d.on ? "on" : ""}">
+    <div class="dc-head"><div><h3 id="dcLbl">Daycare</h3><span class="muted">${d.on ? "Treatment in the clinic before the patient goes home" : "Turn on if the patient needs a drip, injection or procedure here, or to stay for a while"}</span></div>
+      <button type="button" class="switch" role="switch" id="dcToggle" aria-checked="${d.on}" aria-labelledby="dcLbl" ${dis}><span class="knob"></span></button></div>
+    ${d.on ? `
+      <div style="margin-top:.8rem"><label for="dcStay">Stay in the clinic</label>
+        <div class="grid" style="grid-template-columns:minmax(0,14rem) 1fr;gap:.6rem;align-items:center"><input id="dcStay" value="${esc(d.stay)}" placeholder="e.g. 2 hours" autocomplete="off" ${dis}>
+        ${locked ? "" : `<div class="picks" id="dcStayPicks" style="margin:0">${DC_STAYS.map(x => `<button type="button" class="pick" data-stay="${x}" aria-pressed="${d.stay === x}">${x}</button>`).join("")}</div>`}</div></div>
+      <div class="scroll" style="margin-top:.8rem"><table class="meds"><thead><tr><th>Treatment</th><th>Dose or site</th><th>Route</th><th>Time or rate</th>${locked ? "" : "<th></th>"}</tr></thead><tbody>
+        ${d.items.length ? d.items.map((i, n) => `<tr><td><span class="dc-type">${dcTypeLabel(i.type)}</span><br><b>${esc(i.name)}</b></td><td>${esc(i.details || "")}</td><td>${esc(i.route || "")}</td><td>${esc(i.time || "")}</td>
+          ${locked ? "" : `<td><button class="btn danger small" data-dcrm="${n}" aria-label="Remove ${esc(i.name)}">Remove</button></td>`}</tr>`).join("")
+          : `<tr><td colspan="5" class="muted">No infusions or procedures added yet.</td></tr>`}</tbody></table></div>
+      ${locked ? "" : `
+        <div class="tabs" role="group" aria-label="Kind of treatment" style="margin-top:.8rem;display:inline-flex;flex-wrap:wrap;border-radius:16px">${DC_TYPES.map(([k, l]) => `<button type="button" data-dctype="${k}" aria-pressed="${dcType === k}">${l}</button>`).join("")}</div>
+        <div class="dc-add"><div><label for="dcName">${dcType === "procedure" ? "Procedure" : dcType === "injection" ? "Injection" : "Infusion"}</label><input id="dcName" list="dcList" autocomplete="off" placeholder="Type or pick"><datalist id="dcList">${DC_PICKS[dcType].map(x => `<option value="${esc(x)}">`).join("")}</datalist></div>
+          <div><label for="dcDet">${dcType === "procedure" ? "Site or details" : "Dose or volume"}</label><input id="dcDet" autocomplete="off" placeholder="${dcType === "procedure" ? "e.g. left foot ulcer" : "e.g. 1000 ml"}"></div>
+          ${dcType === "procedure" ? `<div></div>` : `<div><label for="dcRoute">Route</label><select id="dcRoute">${DC_ROUTES.map(r => `<option ${r === DC_ROUTE_DEFAULT[dcType] ? "selected" : ""}>${r}</option>`).join("")}</select></div>`}</div>
+        <div class="dc-add2"><div><label for="dcTime">${dcType === "procedure" ? "When" : "Time or rate"}</label><input id="dcTime" autocomplete="off" placeholder="${dcType === "infusion" ? "e.g. over 2 hours, 30 drops/min" : dcType === "injection" ? "e.g. stat" : "e.g. now, before discharge"}"></div><div></div>
+          <button class="btn ghost" type="button" id="dcAdd">Add</button></div>
+        <div class="picks" id="dcPicks" style="margin-top:.5rem">${DC_PICKS[dcType].slice(0, 8).map(x => `<button type="button" class="pick" data-dcpick="${esc(x)}">${esc(x)}</button>`).join("")}</div>`}` : ""}
+  </div>`;
+  if(locked) return;
+  $("dcToggle").onclick = () => { d.on = !d.on; if(d.on) dcType = "infusion"; drawDaycare(false); if(d.on) $("dcStay")?.focus(); };
+  if(!d.on) return;
+  $("dcStay").oninput = () => { d.stay = $("dcStay").value; box.querySelectorAll("[data-stay]").forEach(b => b.setAttribute("aria-pressed", b.dataset.stay === d.stay)); };
+  box.querySelectorAll("[data-stay]").forEach(b => b.onclick = () => { d.stay = b.dataset.stay; $("dcStay").value = d.stay; box.querySelectorAll("[data-stay]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+  box.querySelectorAll("[data-dctype]").forEach(b => b.onclick = () => { dcType = b.dataset.dctype; drawDaycare(false); $("dcName").focus(); });
+  box.querySelectorAll("[data-dcrm]").forEach(b => b.onclick = () => { d.items.splice(+b.dataset.dcrm, 1); drawDaycare(false); });
+  box.querySelectorAll("[data-dcpick]").forEach(b => b.onclick = () => { $("dcName").value = b.dataset.dcpick; $("dcDet").focus(); });
+  const add = () => {
+    const name = $("dcName").value.trim(); if(!name){ toast("Type or pick a treatment first", true); return; }
+    d.items.push({type: dcType, name, details: $("dcDet").value.trim(), route: $("dcRoute") ? $("dcRoute").value : "", time: $("dcTime").value.trim()});
+    drawDaycare(false); $("dcName").focus();
+  };
+  $("dcAdd").onclick = add;
+  ["dcName", "dcDet", "dcTime"].forEach(id => $(id).onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); add(); } });
+}
+// Read-only summary, for pharmacy and the patient record
+function daycareSummary(v){
+  if(!v.daycare) return "";
+  const items = v.daycare_items || [];
+  return `<div class="dc-box on"><h3 style="margin:0">Daycare${v.daycare_stay ? ` <span class="muted" style="font-weight:400">· stay ${esc(v.daycare_stay)}</span>` : ""}</h3>
+    ${items.length ? `<ul class="dc-ro">${items.map(i => `<li><b>${esc(i.name)}</b>${dcLine(i) ? ` <span class="muted">${esc(dcLine(i))}</span>` : ""}</li>`).join("")}</ul>` : `<p class="muted" style="margin:.3rem 0 0">No treatments listed.</p>`}</div>`;
+}
+// For the printed prescription, above the medicines to take home
+function daycarePrint(v){
+  if(!v.daycare) return "";
+  const items = v.daycare_items || [];
+  return `<div class="dcp"><div class="dcp-h">In-clinic treatment (daycare)${v.daycare_stay ? ` <span>· stay ${esc(v.daycare_stay)}</span>` : ""}</div>
+    ${items.length ? `<table><tbody>${items.map((i, n) => `<tr><td class="k">${n + 1}</td><td><b>${esc(i.name)}</b></td><td>${esc(i.details || "")}</td><td>${esc(i.route || "")}</td><td>${esc(i.time || "")}</td></tr>`).join("")}</tbody></table>` : ""}</div>`;
+}
+
 async function openVisit(id){
   S.selected = id; drawQueue();
   const [{data: v, error}, {data: items}] = await Promise.all([
@@ -1418,6 +1510,8 @@ async function openVisit(id){
   await withPhones([v.patients]);
   S.visit = v; S.history = hist || [];
   S.draft = (items || []).map(m => ({medicine:m.medicine, frequency:m.frequency, days:m.days, instructions:m.instructions, dispense_status:m.dispense_status}));
+  S.dc = {ok: "daycare" in v, on: !!v.daycare, stay: v.daycare_stay || "", items: [...(v.daycare_items || [])]};
+  dcType = "infusion";
   drawConsult();
 }
 function drawConsult(){
@@ -1433,7 +1527,8 @@ function drawConsult(){
     <div style="margin-top:.9rem"><label for="dx">Diagnosis</label><input id="dx" list="dxlist" value="${esc(v.diagnosis)}" autocomplete="off" ${dis}>
       <datalist id="dxlist">${CL.diagnoses.map(d => `<option value="${esc(d)}">`).join("")}</datalist></div>
     ${locked ? "" : chipBox("dxPicks", CL.diagnoses, 16)}
-    <div class="lang-row"><h3>Medicines</h3>${locked ? "" : langSwitch()}</div>
+    ${S.dc.ok ? `<div id="dcBox"></div>` : ""}
+    <div class="lang-row"><h3 id="medHead">Medicines</h3>${locked ? "" : langSwitch()}</div>
     <div class="scroll"><table class="meds"><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th>${locked ? "<th>Pharmacy</th>" : "<th></th>"}</tr></thead><tbody id="medRows"></tbody></table></div>
     ${locked ? "" : `<div class="grid g-med" style="margin-top:.6rem">
         <div><label for="m-name">Add medicine</label><input id="m-name" list="medlist" placeholder="Type or pick" autocomplete="off"><datalist id="medlist">${allMedNames().map(m => `<option value="${esc(m)}">`).join("")}</datalist></div>
@@ -1463,6 +1558,7 @@ function drawConsult(){
       <button class="btn ghost" id="print">Print prescription</button>
     </div></div>`;
   drawMeds(locked);
+  drawDaycare(locked);
   S.vitalsDirty = false;
   wireVitals(() => { S.vitalsDirty = true; });
   $("fullRec").onclick = () => goRecord(v.patient_id);
@@ -1516,6 +1612,10 @@ async function saveVisit(send, quiet){
   if(vit.error){ toast(vit.error, true); return false; }
   const fields = {complaint:val("complaint"), ...vit.values, diagnosis:val("dx"), advice:val("advice"), follow_up:$("fu").value || null};
   if(send && !fields.diagnosis){ toast("Add a diagnosis before sending", true); return false; }
+  if(S.dc?.ok){
+    if(send && S.dc.on && !S.dc.items.length && !S.dc.stay.trim()){ toast("Add the daycare treatment or stay, or turn daycare off", true); return false; }
+    Object.assign(fields, {daycare: S.dc.on, daycare_stay: S.dc.on ? S.dc.stay.trim() : "", daycare_items: S.dc.on ? S.dc.items : []});
+  }
   // Replace the medicine list first, so the pharmacy never sees a half-saved prescription
   const del = await sb.from("prescription_items").delete().eq("visit_id", v.id);
   if(del.error){ fail(del.error, "Couldn’t save medicines"); return false; }
@@ -1626,6 +1726,7 @@ async function openPharmacy(id, silent){
   const totalNow = () => S.draft.reduce((a, m) => { const x = lineAmt(m); return a + (x === null || isNaN(x) ? 0 : x); }, 0);
   $("right").innerHTML = `<div class="panel">
     <div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")} · token ${v.token}${v.visit_date !== today() ? " · " + fmtDate(v.visit_date) : ""}</span></div>
+    ${daycareSummary(v)}
     <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis)}</p>
     <div class="scroll"><table class="meds"><thead><tr><th>Medicine</th><th>When</th><th>Days</th><th>Instructions</th><th>Status</th>${billing ? `<th>Qty</th><th>Price each</th><th class="amt">Amount</th>` : ""}</tr></thead><tbody>
     ${S.draft.map(m => `<tr class="${m.dispense_status === "out" ? "off" : ""}"><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${tx(m.instructions)}</td><td>
@@ -2232,6 +2333,7 @@ function drawRecord(editing){
       <div class="visit-head"><b>${fmtDate(v.visit_date)}</b><span class="chip s-${v.status}">${STATUS[v.status]}</span>
         ${v.diagnosis && (isDoc || v.status === "done") ? `<button class="btn ghost small" data-printv="${i}">Print prescription</button>` : ""}${isDoc && v.diagnosis ? `<button class="btn ghost small" data-wav="${i}">Send on WhatsApp</button>` : ""}</div>
       ${vitalsText(v) ? `<p class="muted">${vitalsText(v)}</p>` : ""}
+      ${v.daycare ? `<p><b>Daycare</b>${v.daycare_stay ? ` (stay ${esc(v.daycare_stay)})` : ""}: ${(v.daycare_items || []).map(i => esc(i.name) + (dcLine(i) ? ` <span class="muted">${esc(dcLine(i))}</span>` : "")).join(", ") || "no treatments listed"}</p>` : ""}
       ${v.complaint ? `<p><span class="muted">Complaints:</span> ${esc(v.complaint)}</p>` : ""}
       <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis) || "<span class='muted'>Not recorded yet</span>"}</p>
       ${v.prescription_items.length ? `<div class="scroll"><table class="meds"><tbody>${v.prescription_items.map(m => `<tr><td>${esc(m.medicine)}${label[m.dispense_status] || ""}</td><td>${esc(m.frequency)}</td><td>${m.days ? esc(m.days) + " days" : ""}</td><td>${tx(m.instructions)}</td></tr>`).join("")}</tbody></table></div>` : ""}
@@ -3136,7 +3238,9 @@ function printVisit(v, items){
   doPrint(`${printHeader(p)}
     ${patientStrip(p, v.visit_date)}
     ${clinicalBlock(v)}
+    ${daycarePrint(v)}
     <div class="rx">Rx</div>
+    ${v.daycare && items.length ? `<div class="rx-sub">Medicines to take home</div>` : ""}
     ${medsTable(items)}
     <div class="after"><div>
         ${v.investigations ? `<div class="sec"><span class="lbl">Investigations</span>${esc(v.investigations)}</div>` : ""}

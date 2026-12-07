@@ -222,6 +222,16 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .lrow{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.92rem}
 .lrow label{display:flex;gap:.45rem;align-items:center;margin:0;color:var(--ink);font-size:.92rem;cursor:pointer}
 .lrow input{width:18px;height:18px;accent-color:var(--teal)}
+.setnav{display:grid;gap:.5rem;margin-top:.6rem}
+.setbtn{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.7rem .8rem;cursor:pointer;min-height:44px}
+.setbtn[aria-pressed=true]{border-color:var(--ink);background:var(--teal-wash)}
+.setbtn small{display:block;color:var(--ink-soft);font-size:.86rem;margin-top:.1rem}
+.staff{list-style:none;margin:.6rem 0 0;padding:0}
+.staff li{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;padding:.7rem 0;border-top:1px solid var(--line)}
+.staff li .qname{flex:1 1 14rem}
+.staff li .qname span{display:block;font-weight:400;color:var(--ink-soft);font-size:.9rem;overflow-wrap:anywhere}
+.staff li.off .qname{color:var(--ink-soft)}
+.creds{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:.7rem .9rem;font-size:1.02rem;overflow-wrap:anywhere}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
 @media (max-width:480px){.row2{grid-template-columns:1fr}}
 .linkbtn{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:.4rem 0}
@@ -408,7 +418,7 @@ const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed","Onc
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
 const VIEWS = {
-  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Clinic details"]],
+  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
   receptionist: [["reception","Reception"],["patients","Patients"],["tasks","Tasks"]],
   pharmacist:   [["pharmacy","Pharmacy"],["stock","Stock register"],["tasks","Tasks"]]
 };
@@ -646,7 +656,14 @@ function flyLogo(from){
 async function afterLogin(user, fromRect, fromSplash){
   const {data: prof, error} = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
   if(error){ showLogin("Couldn’t load your staff details: " + error.message); return; }
-  if(!prof){ await sb.auth.signOut(); showLogin("This login isn’t set up as staff yet. Ask the doctor to add it."); return; }
+  if(!prof){
+    const {data: acc} = await sb.rpc("my_access");
+    const off = Array.isArray(acc) && acc[0] && acc[0].active === false;
+    await sb.auth.signOut();
+    showLogin(off ? "Your access to the app has been turned off. Please speak to the doctor." : "This login isn’t set up as staff yet. Ask the doctor to add it.");
+    return;
+  }
+  if(prof.active === false){ await sb.auth.signOut(); showLogin("Your access to the app has been turned off. Please speak to the doctor."); return; }
   S.me = prof;
   S.view = "home";   // everyone starts on the dashboard
   await Promise.all([loadClinic(), loadMeds(), checkBilling(), fromSplash ? waitSplash() : null]);
@@ -701,7 +718,7 @@ async function checkIn(patientId){
       <h2 style="margin:0">Consultation fee</h2>
       <p style="margin:0"><b>${esc(p.full_name)}</b> <span class="muted">${mr(p.mr_number)}</span></p>
       ${isDoc ? `<div><label for="ckAmt">Amount (Rs)</label><input id="ckAmt" inputmode="decimal" autocomplete="off" value="${fee}"></div>`
-        : `<p class="fee-big">${fee ? money(fee) : "No fee set"}</p>${fee ? "" : `<p class="muted" style="margin:0">The doctor sets the fee in Clinic details.</p>`}`}
+        : `<p class="fee-big">${fee ? money(fee) : "No fee set"}</p>${fee ? "" : `<p class="muted" style="margin:0">The doctor sets the fee in Settings.</p>`}`}
       ${charge ? `<fieldset class="paidby"><legend>Paid by</legend>${Object.entries(PAY).map(([k, l], i) => `<label><input type="radio" name="ckm" value="${k}" ${i ? "" : "checked"}> ${l}</label>`).join("")}</fieldset>` : ""}
       <div class="actions" style="margin:0"><button class="btn" type="submit" id="ckOk">${charge ? "Payment received, add to queue" : "Add to queue"}</button><button class="btn ghost" type="button" id="ckCancel">Cancel</button></div></form>`, "Consultation fee");
     el.addEventListener("closing", () => resolve(result));
@@ -811,15 +828,29 @@ function startLive(){
     .on("postgres_changes", {event:"*", schema:"public", table:"bills"}, scheduleRefresh)
     .on("postgres_changes", {event:"*", schema:"public", table:"stock_moves"}, scheduleRefresh)
     .subscribe();
-  poll = setInterval(() => refreshList(), 60000);
+  poll = setInterval(() => { refreshList(); checkAccess(); }, 60000);
   document.addEventListener("visibilitychange", onVisible);
+}
+// If the doctor turns someone's access off while they're signed in, sign them out with a clear message
+async function checkAccess(){
+  if(!S.me) return;
+  const {data, error} = await sb.rpc("my_access");
+  if(error || !Array.isArray(data) || !data[0]) return;
+  if(data[0].active === false){
+    S.me = null; stopLive();
+    await sb.auth.signOut();
+    showLogin("Your access to the app has been turned off. Please speak to the doctor.");
+  } else if(data[0].role !== S.me.role){
+    S.me.role = data[0].role; S.view = "home"; renderShell();
+  }
 }
 function stopLive(){
   if(channel){ sb.removeChannel(channel); channel = null; }
   clearInterval(poll); poll = null;
   document.removeEventListener("visibilitychange", onVisible);
 }
-function onVisible(){ if(document.visibilityState === "visible") refreshList(); }
+function onVisible(){
+  if(document.visibilityState === "visible") checkAccess(); if(document.visibilityState === "visible") refreshList(); }
 function scheduleRefresh(){ clearTimeout(refreshTimer); refreshTimer = setTimeout(refreshList, 400); }
 async function refreshList(){
   if(!S.me) return;
@@ -2019,6 +2050,7 @@ async function refreshHome(){
        stat(n("done"), "Completed today", isDoc ? "doctor" : "reception"),
        isDoc ? stat(fuToday, `Follow-ups due today${fuOver ? ` <em>+ ${fuOver} overdue</em>` : ""}`, "followups", fuToday + fuOver ? "hot" : "")
              : stat(myOpen.length, "Open tasks", "tasks", myOpen.length ? "hot" : "")];
+  if(!$("hStats") || !S.me) return;   // the screen changed (or the person was signed out) while loading
   $("hStats").innerHTML = cards.join("");
   $("hStats").querySelectorAll("[data-go]").forEach(b => b.onclick = () => goView(b.dataset.go));
 
@@ -2042,8 +2074,9 @@ async function refreshHome(){
   }
 
   if($("hStock")){
-    const sb2 = $("hStock");
     await loadMeds();
+    const sb2 = $("hStock");
+    if(!sb2) return;
     if(!S.stockOk) sb2.innerHTML = `<h2>Pharmacy stock</h2>${STOCK_SETUP()}`;
     else {
       const meds = [...S.medInfo.values()], need = meds.filter(m => ["low", "out"].includes(stockState(m).k)).sort((a, b) => a.stock / (a.min_stock || 1) - b.stock / (b.min_stock || 1));
@@ -2058,6 +2091,7 @@ async function refreshHome(){
   }
 
   const box = $("hTasks");
+  if(!box) return;
   if(!tasksOk){ box.innerHTML = `<h2>${isDoc ? "Staff tasks" : "My tasks"}</h2>${SETUP_NOTE}`; return; }
   const list = myOpen.slice(0, 8);
   box.innerHTML = `<div class="panel-head"><h2>${isDoc ? "Staff tasks" : "My tasks"}</h2><button class="btn ghost small" data-go="tasks">${isDoc ? "Assign a task" : "All my tasks"}</button></div>
@@ -2404,9 +2438,112 @@ async function drawWaHistory(){
 }
 
 /* ---------- clinic details (doctor) ---------- */
+/* ---------- settings (doctor only) ---------- */
+let setTab = "staff";
 function renderSettings(){
+  const tabs = [["staff", "Staff", "Add staff logins, change names and roles, turn access off or on"],
+                ["clinic", "Clinic details", "Printed on every prescription, plus fees, WhatsApp and signature"]];
+  $("left").innerHTML = `<h2>Settings</h2><p class="muted" style="margin:.2rem 0 0;font-size:.92rem">Only you can see and change these.</p>
+    <div class="setnav" role="group" aria-label="Settings sections">${tabs.map(([k, l, d]) => `<button class="setbtn" data-set="${k}" aria-pressed="${setTab === k}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>`;
+  $("left").querySelectorAll("[data-set]").forEach(b => b.onclick = () => { setTab = b.dataset.set; renderSettings(); });
+  setTab === "staff" ? renderStaff() : renderClinicSettings();
+}
+async function renderStaff(){
+  $("right").innerHTML = `<div class="panel" id="staffPanel"><h2>Staff</h2><p class="muted">Loading…</p></div>`;
+  const {data, error} = await sb.from("profiles").select("*").order("role").order("full_name");
+  if(error){ fail(error, "Couldn’t load the staff list"); return; }
+  S.staff = data; drawStaff();
+}
+function drawStaff(){
+  const box = $("staffPanel"); if(!box) return;
+  const ok = S.staff.length > 0 && "active" in S.staff[0];
+  box.innerHTML = `<div class="panel-head"><h2>Staff</h2>${ok ? `<button class="btn" id="addStaff">Add staff member</button>` : ""}</div>
+    ${ok ? "" : `<p class="muted">To add logins and turn access off or on from here, run <b>staff-admin.sql</b> in Supabase, then reload the app.</p>`}
+    <ul class="staff">${S.staff.map(p => { const me = p.id === S.me.id, off = p.active === false; return `<li class="${off ? "off" : ""}">
+      <span class="qname">${esc(p.full_name)}${me ? " (you)" : ""}<span>${ROLE_NAME[p.role] || p.role}${p.email ? " · " + esc(p.email) : ""}</span></span>
+      <span class="chip ${off ? "s-out" : "s-done"}">${off ? "Access off" : "Active"}</span>
+      ${ok && !me ? `<button class="btn ghost small" data-edit="${p.id}">Edit</button><button class="btn ${off ? "" : "danger"} small" data-acc="${p.id}">${off ? "Turn access on" : "Turn access off"}</button>` : ""}</li>`; }).join("")}</ul>
+    <p class="muted" style="font-size:.88rem;margin-bottom:0">Turning access off locks the person out of everything straight away, even if they’re signed in. Their past records stay, and you can turn access back on at any time.</p>`;
+  if($("addStaff")) $("addStaff").onclick = addStaff;
+  box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editStaff(S.staff.find(p => p.id === b.dataset.edit)));
+  box.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => setAccess(S.staff.find(p => p.id === b.dataset.acc)));
+}
+function setAccess(p){
+  const on = p.active === false;
+  const go = async btn => busy(btn, async () => {
+    const {error} = await sb.from("profiles").update({active: on}).eq("id", p.id);
+    if(error){ fail(error, "Couldn’t change access"); return; }
+    toast(on ? `${p.full_name} can use the app again` : `${p.full_name}’s access is off`);
+    close?.(); await renderStaff();
+  });
+  let close = null;
+  if(on) return go(document.querySelector(`[data-acc="${p.id}"]`));
+  ({close} = showModal(`<h2 style="margin:0 0 .5rem">Turn off access for ${esc(p.full_name)}?</h2>
+    <p>They’ll be locked out of the app straight away and can’t sign in again until you turn access back on. Patients, visits and bills they recorded stay as they are.</p>
+    <div class="actions"><button class="btn danger" id="accOff">Turn access off</button><button class="btn ghost" id="accCancel">Cancel</button></div>`, "Turn off access"));
+  $("accCancel").onclick = close;
+  $("accOff").onclick = e => go(e.currentTarget);
+}
+const ROLE_PICK = [["receptionist", "Reception"], ["pharmacist", "Pharmacy"], ["doctor", "Doctor (full access, including Settings)"]];
+function editStaff(p){
+  const {close} = showModal(`<form id="esForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Edit ${esc(p.full_name)}</h2>
+    <div><label for="es-name">Name</label><input id="es-name" value="${esc(p.full_name)}" autocomplete="off"></div>
+    <div><label for="es-role">Role</label><select id="es-role">${ROLE_PICK.map(([k, l]) => `<option value="${k}" ${p.role === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    <p class="muted" style="margin:0;font-size:.9rem">The role decides which screens they see. A change applies the next time their screen refreshes.</p>
+    <div class="actions" style="margin:0"><button class="btn" type="submit" id="esSave">Save</button><button class="btn ghost" type="button" id="esCancel">Cancel</button></div></form>`, "Edit staff member");
+  $("esCancel").onclick = close;
+  $("esForm").onsubmit = e => { e.preventDefault(); busy($("esSave"), async () => {
+    const full_name = $("es-name").value.trim(), role = $("es-role").value;
+    if(!full_name){ toast("Enter a name", true); return; }
+    const {error} = await sb.from("profiles").update({full_name, role}).eq("id", p.id);
+    if(error){ fail(error, "Couldn’t save"); return; }
+    close(); toast("Saved"); await renderStaff();
+  }); };
+}
+// A password that is easy to read out: no 0/O or 1/l look-alikes
+function newPassword(){
+  const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint32Array(10));
+  return [...r].map(x => a[x % a.length]).join("");
+}
+function addStaff(){
+  const {close} = showModal(`<form id="asForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Add staff member</h2>
+    <div><label for="as-name">Name</label><input id="as-name" autocomplete="off" placeholder="e.g. Bilal Ahmed"></div>
+    <div><label for="as-role">Role</label><select id="as-role">${ROLE_PICK.slice(0, 2).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
+    <div><label for="as-email">Their email (used to sign in)</label><input id="as-email" type="email" inputmode="email" autocomplete="off"></div>
+    <div><label for="as-pass">First password</label><div style="display:flex;gap:.5rem"><input id="as-pass" autocomplete="off" value="${newPassword()}"><button class="btn ghost small" type="button" id="as-gen">New</button></div></div>
+    <p class="muted" style="margin:0;font-size:.9rem">You’ll give them this password. They can change it after signing in.</p>
+    <div class="actions" style="margin:0"><button class="btn" type="submit" id="asSave">Create login</button><button class="btn ghost" type="button" id="asCancel">Cancel</button></div></form>`, "Add staff member");
+  $("asCancel").onclick = close; $("as-name").focus();
+  $("as-gen").onclick = () => { $("as-pass").value = newPassword(); };
+  $("asForm").onsubmit = e => { e.preventDefault(); busy($("asSave"), async () => {
+    const body = {action: "create", full_name: $("as-name").value.trim(), role: $("as-role").value, email: $("as-email").value.trim().toLowerCase(), password: $("as-pass").value};
+    if(!body.full_name){ toast("Enter their name", true); return; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)){ toast("Enter a valid email address", true); return; }
+    if(body.password.length < 8){ toast("The password must be at least 8 characters", true); return; }
+    let msg = null;
+    try{
+      const {data, error} = await sb.functions.invoke("staff-admin", {body});
+      if(error){
+        const res = error.context; let j = null;
+        try{ j = res && typeof res.json === "function" ? await res.json() : null; }catch(_){}
+        msg = j?.error || (res?.status === 404 || /fetch|Failed to send/i.test(error.message) ? "NOT_SET_UP" : error.message);
+      } else if(data?.error) msg = data.error;
+    }catch(err){ msg = "NOT_SET_UP"; }
+    if(msg === "NOT_SET_UP"){ toast("Adding logins needs a one-time setup: deploy the staff-admin function in Supabase.", true); return; }
+    if(msg){ toast(msg, true); return; }
+    close();
+    const link = location.origin + location.pathname;
+    const {close: c2} = showModal(`<h2 style="margin:0 0 .4rem">Login ready for ${esc(body.full_name)}</h2>
+      <p style="margin:0 0 .6rem">Give them these details. They can change the password with <b>Change password</b> after signing in.</p>
+      <div class="creds" id="credText">App: ${esc(link)}<br>Email: <b>${esc(body.email)}</b><br>Password: <b>${esc(body.password)}</b></div>
+      <div class="actions"><button class="btn" id="credCopy">Copy details</button><button class="btn ghost" id="credDone">Done</button></div>`, "Login ready");
+    $("credDone").onclick = c2;
+    $("credCopy").onclick = async () => { try{ await navigator.clipboard.writeText(`App: ${link}\nEmail: ${body.email}\nPassword: ${body.password}`); toast("Copied"); }catch(_){ toast("Couldn’t copy. Write the details down instead.", true); } };
+    await renderStaff();
+  }); };
+}
+function renderClinicSettings(){
   const c = S.clinic;
-  $("left").innerHTML = `<h2>Clinic details</h2><p class="muted">These appear on every printed prescription and patient record.</p>`;
   $("right").innerHTML = `<div class="panel grid">
     <div><label for="c-name">Clinic name</label><input id="c-name" value="${esc(c.clinic_name)}"></div>
     <div><label for="c-doc">Doctor’s name</label><input id="c-doc" value="${esc(c.doctor_name)}"></div>

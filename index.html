@@ -231,8 +231,9 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .brand-logo.dk{display:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .brand-logo.lt{display:none}:root:not([data-theme=light]) .brand-logo.dk{display:block}}
 :root[data-theme=dark] .brand-logo.lt{display:none}:root[data-theme=dark] .brand-logo.dk{display:block}
-.icon-btn{display:inline-grid;place-items:center;width:2.4rem;height:2.4rem;padding:0;border-radius:999px}
-.icon-btn svg{width:1.2rem;height:1.2rem}
+/* Light/dark button: same height and corners as the buttons beside it, and square */
+.btn.icon-btn{display:inline-grid;place-items:center;align-self:stretch;aspect-ratio:1;padding:0;min-width:2.1rem;line-height:1}
+.btn.icon-btn svg{width:1.15rem;height:1.15rem;display:block}
 .look-group{margin:1rem 0 0}.look-group h3{margin:0 0 .15rem}.look-group p{margin:0 0 .5rem;font-size:.9rem}
 .look-group .tabs{display:inline-flex;flex-wrap:wrap;border-radius:16px}
 /* Compact layout: less space around things, more on the screen */
@@ -509,8 +510,8 @@ function applyLook(){
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isDark() ? "#191a1b" : "#ffffff");
   drawThemeBtn();
 }
-const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>`;
-const MOON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8z"/></svg>`;
+const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+const MOON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
 function drawThemeBtn(){
   const b = document.getElementById("themeBtn"); if(!b) return;
   const label = isDark() ? "Switch to light mode" : "Switch to dark mode";

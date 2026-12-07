@@ -1752,7 +1752,11 @@ function drawRegister(){
     <div class="reg-tools"><label class="sr" for="regQ">Search medicines</label><input id="regQ" type="search" placeholder="Search medicines" autocomplete="off" value="${esc(regSearch)}">
       <label class="sr" for="regF">Show</label><select id="regF">${[["all", "All medicines"], ["order", "Low or out of stock"], ["none", "Not counted yet"]].map(([k, l]) => `<option value="${k}" ${regFilter === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     <div id="regTable"></div>
-    <p class="muted" style="font-size:.88rem;margin-bottom:0">Stock goes down by itself when pharmacy dispenses. Tap a medicine’s name to change its details, correct the count, or see its history.</p>`;
+    <p class="muted" style="font-size:.88rem;margin-bottom:0">Stock goes down by itself when pharmacy dispenses. Tap a price to change it, or a medicine’s name to change its details, correct the count, or see its history.</p>`;
+  if(S.me.role === "doctor"){
+    if(!$("priceAna")) box.insertAdjacentHTML("afterend", `<section class="panel" id="priceAna" style="margin-top:1rem"><h2>Price changes and income</h2><p class="muted">Working it out…</p></section>`);
+    drawPriceAnalysis();
+  }
   drawRegTable();
   $("regQ").oninput = () => { regSearch = $("regQ").value; drawRegTable(); };
   $("regF").onchange = () => { regFilter = $("regF").value; drawRegTable(); };
@@ -1765,11 +1769,12 @@ function drawRegTable(){
     && (regFilter === "all" || (regFilter === "order" ? ["low", "out"].includes(stockState(m).k) : stockState(m).k === regFilter)));
   $("regTable").innerHTML = rows.length ? `<div class="scroll"><table class="meds reg"><thead><tr><th>Medicine</th><th>Unit</th><th class="num">Price each</th><th class="num">In stock</th><th class="num">Keep at least</th><th>Status</th><th></th></tr></thead><tbody>
     ${rows.map(m => { const st = stockState(m); return `<tr class="${Number(m.stock) < 0 ? "neg" : ""}"><td><button class="linkbtn" data-med="${m.id}">${esc(m.name)}</button></td><td>${esc(m.unit)}</td>
-      <td class="num">${m.price != null ? money(m.price) : "–"}</td><td class="num stockn"><b>${fmtQty(m.stock)}</b></td><td class="num">${Number(m.min_stock) ? fmtQty(m.min_stock) : "–"}</td>
+      <td class="num"><button class="linkbtn" data-chprice="${m.id}" title="Change the price">${m.price != null ? money(m.price) : "Set price"}</button></td><td class="num stockn"><b>${fmtQty(m.stock)}</b></td><td class="num">${Number(m.min_stock) ? fmtQty(m.min_stock) : "–"}</td>
       <td><span class="chip ${st.cls}">${st.label}</span></td><td><button class="btn ghost small" data-recv="${m.id}">Receive</button></td></tr>`; }).join("")}</tbody></table></div>`
     : `<p class="muted">${S.reg.length ? "No medicines match." : "No medicines yet. Tap Add medicine."}</p>`;
   $("regTable").querySelectorAll("[data-med]").forEach(b => b.onclick = () => medicineDetails(S.reg.find(m => m.id === b.dataset.med)));
   $("regTable").querySelectorAll("[data-recv]").forEach(b => b.onclick = () => receiveStock(S.reg.find(m => m.id === b.dataset.recv)));
+  $("regTable").querySelectorAll("[data-chprice]").forEach(b => b.onclick = () => changePrice(S.reg.find(m => m.id === b.dataset.chprice)));
 }
 async function afterStockChange(){ await loadRegister(); drawRegister(); }
 function addMedicine(){
@@ -1820,6 +1825,82 @@ function receiveStock(m){
     if(price !== null && price !== Number(m.price)) await sb.from("medicines").update({price}).eq("id", m.id);
     close(); toast(`${plural(qty, m.unit)} of ${m.name} added`); await afterStockChange(); loadMeds();
   }); };
+}
+// Only the doctor and pharmacy can change a price (the database enforces this too)
+function changePrice(m){
+  const {close} = showModal(`<form id="cpForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Change price</h2>
+    <p style="margin:0"><b>${esc(m.name)}</b> <span class="muted">· now ${m.price != null ? money(m.price) : "no price set"} per ${esc(m.unit)}</span></p>
+    <div><label for="cp-price">New price per ${esc(m.unit)} (Rs)</label><input id="cp-price" inputmode="decimal" autocomplete="off" value="${m.price ?? ""}"></div>
+    <p class="muted" style="margin:0;font-size:.9rem" id="cpNote">Patients pay the new price from the next prescription. Bills already paid don’t change.</p>
+    <div class="actions" style="margin:0"><button class="btn" type="submit" id="cpSave">Save price</button><button class="btn ghost" type="button" id="cpCancel">Cancel</button></div></form>`, "Change price");
+  $("cpCancel").onclick = close; $("cp-price").focus(); $("cp-price").select();
+  $("cp-price").oninput = () => { const v = num($("cp-price").value), o = Number(m.price);
+    const pc = o ? Math.round((v - o) / o * 100) : 0;
+    $("cpNote").textContent = m.price != null && v > 0 && v !== o ? `${Math.abs(pc) >= 50 ? "Check this: it’s a big change. " : ""}That’s ${v > o ? "up" : "down"} ${Math.abs(pc)}% from ${money(o)}. Patients pay it from the next prescription.` : "Patients pay the new price from the next prescription. Bills already paid don’t change.";
+    $("cpNote").style.color = Math.abs(pc) >= 50 && v !== o ? "var(--amber)" : ""; };
+  $("cpForm").onsubmit = e => { e.preventDefault(); busy($("cpSave"), async () => {
+    const price = num($("cp-price").value);
+    if(!(price >= 0)){ toast("Enter the price as a number", true); return; }
+    if(m.price != null && price === Number(m.price)){ close(); return; }
+    const {error} = await sb.from("medicines").update({price}).eq("id", m.id);
+    if(error){ fail(error, "Couldn’t change the price"); return; }
+    close(); toast(`${m.name}: ${money(price)} per ${m.unit}`); priceAnaCache = null; await afterStockChange(); loadMeds();
+  }); };
+}
+// For the doctor only: did each price change bring in more or less?
+let priceAnaCache = null;
+async function drawPriceAnalysis(){
+  const box = $("priceAna"); if(!box) return;
+  if(!priceAnaCache || Date.now() - priceAnaCache.at > 5 * 60000){
+    const {data: ch, error} = await sb.from("medicine_price_changes").select("*, profiles(full_name)").order("changed_at", {ascending: false}).limit(40);
+    if(error){ box.innerHTML = `<h2>Price changes and income</h2><p class="muted">To see how price changes affect income, run <b>price-changes.sql</b> in Supabase, then reload the app.</p>`; return; }
+    let bills = [], visits = [];
+    if(ch.length){
+      const since = new Date(Math.min(...ch.map(c => new Date(c.changed_at))) - 60 * 864e5).toISOString();
+      [bills, visits] = await Promise.all([
+        anaFetchAll(() => sb.from("bills").select("items, paid_at").eq("kind", "medicines").eq("status", "paid").gte("paid_at", since)).catch(() => []),
+        anaFetchAll(() => sb.from("visits").select("visit_date").gte("visit_date", since.slice(0, 10))).catch(() => [])]);
+    }
+    priceAnaCache = {at: Date.now(), ch, bills, visits};
+  }
+  if(!$("priceAna")) return;
+  const {ch, bills, visits} = priceAnaCache, now = Date.now(), DAY = 864e5;
+  const names = new Map(S.reg.map(m => [m.id, m]));
+  const rows = ch.filter(c => names.has(c.medicine_id)).map(c => {
+    const med = names.get(c.medicine_id), t = new Date(c.changed_at).getTime();
+    const later = ch.filter(x => x.medicine_id === c.medicine_id && new Date(x.changed_at) > t).map(x => new Date(x.changed_at).getTime());
+    const earlier = ch.filter(x => x.medicine_id === c.medicine_id && new Date(x.changed_at) < t).map(x => new Date(x.changed_at).getTime());
+    const end = later.length ? Math.min(...later) : now, afterDays = (end - t) / DAY;
+    const w = Math.min(30, afterDays), start = Math.max(t - w * DAY, earlier.length ? Math.max(...earlier) : 0), beforeDays = (t - start) / DAY;
+    const sales = (a, b) => { let units = 0, income = 0; bills.forEach(bl => { const pt = new Date(bl.paid_at).getTime(); if(pt < a || pt >= b) return;
+      (bl.items || []).forEach(i => { if(i.name === med.name){ units += +i.qty; income += +i.qty * +i.price; } }); }); return {units, income}; };
+    const pts = (a, b) => visits.filter(v => { const d = new Date(v.visit_date + "T12:00:00+05:00").getTime(); return d >= a && d < b; }).length;
+    const bef = sales(start, t), aft = sales(t, t + w * DAY), since = sales(t, end), pB = pts(start, t), pA = pts(t, t + w * DAY);
+    const per100 = (u, p) => p ? u / p * 100 : null;
+    const r = {c, med, afterDays, w, beforeDays, bef, aft, pB, pA, extra: since.units * (c.new_price - c.old_price),
+      uB: per100(bef.units, pB), uA: per100(aft.units, pA), iB: per100(bef.income, pB), iA: per100(aft.income, pA)};
+    r.state = afterDays < 3 ? "early" : beforeDays < 3 || r.iB === null || r.iA === null || (!bef.units && !aft.units) ? "nodata"
+      : r.iA >= r.iB * 1.05 ? "helped" : r.iA <= r.iB * 0.95 ? "hurt" : "same";
+    return r;
+  });
+  const fmt1 = x => x === null ? "–" : (Math.round(x * 10) / 10).toLocaleString("en-US");
+  const pctTxt = (a, b) => a === null || b === null || !b ? "" : ` (${a >= b ? "+" : "−"}${Math.abs(Math.round((a - b) / b * 100))}%)`;
+  const STATE = {helped: ["s-done", "Brought in more"], hurt: ["s-out", "Brought in less"], same: ["s-none", "About the same"], early: ["s-waiting", "Too early to tell"], nodata: ["s-none", "Not enough sales"]};
+  const counted = rows.filter(r => r.afterDays >= 1), total = counted.reduce((t, r) => t + r.extra, 0);
+  const helped = rows.filter(r => r.state === "helped").length, hurt = rows.filter(r => r.state === "hurt").length;
+  box.innerHTML = `<div class="panel-head"><h2>Price changes and income</h2><span class="chip s-none">Only you see this</span></div>
+    ${rows.length ? `<p style="margin:.2rem 0 .3rem">${counted.length ? `Since these changes, the new prices brought in <b>${total >= 0 ? "" : "−"}${money(Math.abs(Math.round(total)))}</b> ${total >= 0 ? "more" : "less"} than the old prices would have on the same sales.` : "These changes are too recent to measure yet."}
+      ${helped || hurt ? ` ${helped} brought in more and ${hurt} brought in less per patient.` : ""}
+      ${rows.filter(r => r.state === "hurt").length ? ` Watch ${rows.filter(r => r.state === "hurt").map(r => esc(r.med.name)).join(", ")}: fewer were sold after the change, so it now brings in less per patient.` : ""}</p>
+      <p class="muted" style="margin:0 0 .6rem;font-size:.9rem">Each change compares up to 30 days before with the same number of days after. Sales are counted per 100 patients, so busier or quieter days don’t skew the result.</p>
+      <div class="scroll"><table class="meds reg"><thead><tr><th>Medicine</th><th>Changed</th><th class="num">Price</th><th class="num">Sold per 100 patients</th><th class="num">Income per 100 patients</th><th>Result</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td><b>${esc(r.med.name)}</b></td>
+        <td>${fmtDate(anaDate(r.c.changed_at))}<br><span class="muted" style="font-size:.85rem">${r.c.source === "sales" ? "from sales records" : r.c.profiles?.full_name ? "by " + esc(r.c.profiles.full_name) : ""}</span></td>
+        <td class="num">${money(r.c.old_price)} → <b>${money(r.c.new_price)}</b><br><span class="muted" style="font-size:.85rem">${r.c.new_price >= r.c.old_price ? "+" : "−"}${Math.abs(Math.round((r.c.new_price - r.c.old_price) / r.c.old_price * 100))}%</span></td>
+        <td class="num">${r.state === "early" ? "–" : `${fmt1(r.uB)} → ${fmt1(r.uA)}<span class="muted" style="font-size:.85rem">${pctTxt(r.uA, r.uB)}</span>`}</td>
+        <td class="num">${r.state === "early" ? "–" : `${r.iB === null ? "–" : money(Math.round(r.iB))} → ${r.iA === null ? "–" : money(Math.round(r.iA))}`}</td>
+        <td><span class="chip ${STATE[r.state][0]}">${STATE[r.state][1]}</span>${r.state === "hurt" && r.uA < r.uB ? `<br><span class="muted" style="font-size:.85rem">${Math.round((1 - r.uA / r.uB) * 100)}% fewer sold per patient</span>` : r.state === "early" ? `<br><span class="muted" style="font-size:.85rem">${Math.max(0, Math.floor(r.afterDays))} day${Math.floor(r.afterDays) === 1 ? "" : "s"} so far</span>` : r.afterDays >= 1 && r.extra ? `<br><span class="muted" style="font-size:.85rem">${r.extra >= 0 ? "+" : "−"}${money(Math.abs(Math.round(r.extra)))} from the price</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="muted" style="margin:.2rem 0 0">No price changes yet. When you or pharmacy change a price, this shows whether it brought in more or less.</p>`}`;
 }
 const MOVE = {opening: "Opening stock", received: "Received", adjusted: "Count corrected", dispensed: "Dispensed"};
 async function medicineDetails(m){

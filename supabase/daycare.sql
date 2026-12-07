@@ -8,6 +8,8 @@
 --  The daycare clock starts only when reception or the doctor presses
 --  Start (or scans the QR code on the queue slip). Reception's start is
 --  always "now"; only the doctor can change or clear a start time.
+--  Reception, the daycare nurse or the doctor marks daycare completed
+--  (at the current time); only the doctor can reopen it.
 --  Daycare infusions and injections also go to pharmacy as prescription
 --  lines marked "in clinic", so they are dispensed, charged and taken
 --  off stock like any medicine, but not printed as take-home medicines.
@@ -61,12 +63,12 @@ begin
     new.daycare_started_by := case when new.daycare_started_at is null then null else auth.uid() end;
     return new;
   end if;
-  if r = 'receptionist' and old.daycare_started_at is null and new.daycare_started_at is not null then
+  if r in ('receptionist', 'nurse') and old.daycare_started_at is null and new.daycare_started_at is not null then
     new.daycare_started_at := now();      -- reception starts the clock now, never at another time
     new.daycare_started_by := auth.uid();
     return new;
   end if;
-  raise exception 'Only reception or the doctor can start daycare, and only the doctor can change the start time';
+  raise exception 'Only reception, the daycare nurse or the doctor can start daycare, and only the doctor can change the start time';
 end
 $$;
 
@@ -74,6 +76,43 @@ drop trigger if exists visits_guard_daycare_start on public.visits;
 create trigger visits_guard_daycare_start
   before update on public.visits
   for each row execute function public.guard_daycare_start();
+
+-- When daycare was completed, and who completed it
+alter table public.visits add column if not exists daycare_completed_at timestamptz;
+alter table public.visits add column if not exists daycare_completed_by uuid references auth.users (id);
+
+create or replace function public.guard_daycare_complete()
+returns trigger
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  r text := public.my_role();
+begin
+  if (new.daycare_completed_at, new.daycare_completed_by) is not distinct from (old.daycare_completed_at, old.daycare_completed_by) then
+    return new;
+  end if;
+  if auth.uid() is null then return new; end if;
+  if new.daycare_completed_at is not null and (not new.daycare or new.daycare_started_at is null) then
+    raise exception 'Daycare has to be started before it can be completed';
+  end if;
+  if r = 'doctor' then
+    new.daycare_completed_by := case when new.daycare_completed_at is null then null else auth.uid() end;
+    return new;
+  end if;
+  if r in ('receptionist', 'nurse') and old.daycare_completed_at is null and new.daycare_completed_at is not null then
+    new.daycare_completed_at := now();    -- completed now, never at another time
+    new.daycare_completed_by := auth.uid();
+    return new;
+  end if;
+  raise exception 'Only reception, the daycare nurse or the doctor can complete daycare, and only the doctor can reopen it';
+end
+$$;
+
+drop trigger if exists visits_guard_daycare_complete on public.visits;
+create trigger visits_guard_daycare_complete
+  before update on public.visits
+  for each row execute function public.guard_daycare_complete();
 
 -- In-clinic lines on the prescription (daycare infusions and injections)
 alter table public.prescription_items add column if not exists in_clinic boolean not null default false;

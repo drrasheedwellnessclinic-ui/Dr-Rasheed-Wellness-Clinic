@@ -184,6 +184,7 @@ textarea{min-height:4.5rem;resize:vertical}
 .sig-preview img{max-height:90px;max-width:100%}
 a.btn{display:inline-block;text-decoration:none;text-align:center}
 .btn.wa{background:#25d366;border-color:#25d366;color:#0b2e17}
+.btn.disabled{opacity:.45;pointer-events:none}
 .fu-filters{display:flex;flex-direction:column;gap:.4rem}
 .fu-filters button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.6rem .75rem;cursor:pointer}
 .fu-filters button[aria-pressed="true"]{border-color:var(--teal);box-shadow:inset 5px 0 0 var(--lime);font-weight:700}
@@ -232,6 +233,15 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .staff li .qname span{display:block;font-weight:400;color:var(--ink-soft);font-size:.9rem;overflow-wrap:anywhere}
 .staff li.off .qname{color:var(--ink-soft)}
 .creds{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:.7rem .9rem;font-size:1.02rem;overflow-wrap:anywhere}
+.cap-wrap{position:fixed;left:-10000px;top:0;pointer-events:none}
+.cap-wrap .sheet{width:148mm;padding:9mm 10mm;background:#fff}
+.rxres{list-style:none;margin:.4rem 0 0;padding:0}
+.rxres button{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem;margin-top:.35rem;cursor:pointer;min-height:44px}
+.rxres button[aria-pressed=true]{border-color:var(--ink);background:var(--teal-wash)}
+.rxres small{display:block;color:var(--ink-soft)}
+.rx-preview{display:block;width:100%;max-width:420px;margin:.4rem auto 0;border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.08);background:#fff}
+.steps{margin:.6rem 0 0;padding-left:1.3rem}.steps li{margin:.2rem 0 1rem}.steps .btn{margin:.35rem .4rem 0 0}
+.steps p{margin:.3rem 0 0;font-size:.9rem;color:var(--ink-soft)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
 @media (max-width:480px){.row2{grid-template-columns:1fr}}
 .linkbtn{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:.4rem 0}
@@ -1744,6 +1754,151 @@ function printOrderList(){
     <div class="foot"><span>${esc(c.clinic_name)}</span><span>Printed ${fmtDate(today())} by ${esc(S.me.full_name)}</span></div>`);
 }
 
+/* ---------- WhatsApp: send a prescription as a PDF ---------- */
+function drawRxWho(){
+  const box = $("rxWho"); if(!box) return;
+  const q = W.rx.q.trim().toLowerCase(), digits = q.replace(/\D/g, "");
+  const found = q ? (W.all || []).filter(p => p.full_name.toLowerCase().includes(q) || mr(p.mr_number).toLowerCase().includes(q)
+      || (digits.length >= 3 && String(p.phone || "").replace(/\D/g, "").includes(digits))).slice(0, 8) : [];
+  const p = W.rx.pid && (W.all || []).find(x => x.id === W.rx.pid);
+  box.innerHTML = `<label for="rxQ">Find the patient</label><input id="rxQ" type="search" autocomplete="off" placeholder="Name, MR number or phone" value="${esc(W.rx.q)}">
+    ${q ? `<ul class="rxres">${found.length ? found.map(x => `<li><button data-rxp="${x.id}" aria-pressed="${x.id === W.rx.pid}"><b>${esc(x.full_name)}</b><small>${mr(x.mr_number)}${x.phone ? " · " + esc(x.phone) : ""}</small></button></li>`).join("") : `<li class="muted" style="margin-top:.4rem">No patient matches.</li>`}</ul>` : ""}
+    ${p ? `<div class="panel" style="margin-top:.9rem"><b>${esc(p.full_name)}</b> <span class="muted">${mr(p.mr_number)}</span>
+      <h3 style="margin:.7rem 0 .2rem">Which visit</h3>${W.rx.visits === null ? `<p class="muted">Loading visits…</p>`
+        : W.rx.visits.length ? `<ul class="rxres">${W.rx.visits.map(v => `<li><button data-rxv="${v.id}" aria-pressed="${v.id === W.rx.visitId}"><b>${fmtDate(v.visit_date)}</b><small>${esc(v.diagnosis || "No diagnosis written")} · ${v.prescription_items.length} medicine${v.prescription_items.length === 1 ? "" : "s"}</small></button></li>`).join("")}</ul>`
+        : `<p class="muted">This patient has no prescriptions yet.</p>`}</div>` : ""}`;
+  const inp = $("rxQ");
+  inp.oninput = () => { W.rx.q = inp.value; const pos = inp.selectionStart; drawRxWho(); $("rxQ").focus(); $("rxQ").setSelectionRange(pos, pos); };
+  box.querySelectorAll("[data-rxp]").forEach(b => b.onclick = () => { W.rx.q = ""; pickRxPatient(b.dataset.rxp); });
+  box.querySelectorAll("[data-rxv]").forEach(b => b.onclick = () => pickRxVisit(b.dataset.rxv));
+}
+async function pickRxPatient(pid){
+  if(W.rx.pid !== pid){ W.rx.visitId = null; W.rx.to = "patient"; W.rx.other = ""; W.rx.msg = null; }
+  W.rx.pid = pid; W.rx.visits = null; drawRxWho();
+  const {data, error} = await sb.from("visits").select("*, patients(*), prescription_items(*)").eq("patient_id", pid).order("visit_date", {ascending: false});
+  if(error){ fail(error, "Couldn’t load visits"); return; }
+  data.forEach(v => v.prescription_items.sort((a, b) => a.position - b.position));
+  W.rx.visits = data.filter(v => v.diagnosis || v.prescription_items.length);
+  if(!W.rx.visits.some(v => v.id === W.rx.visitId)) W.rx.visitId = W.rx.visits[0]?.id || null;
+  drawRxWho();
+  if(W.rx.visitId) await pickRxVisit(W.rx.visitId);
+}
+async function pickRxVisit(id){
+  W.rx.visitId = id; drawRxWho();
+  const v = W.rx.visits.find(x => x.id === id);
+  if(W.rx.key !== id){
+    W.rx.pdf = null; W.rx.key = id;
+    $("rxPrev").innerHTML = `<h2>Prescription</h2><p class="muted">Preparing the PDF…</p>`; $("rxSend").hidden = true;
+    try{ const r = await makeRxPdf(v); if(W.rx.key !== id) return; Object.assign(W.rx, r); }
+    catch(err){ if(W.rx.key === id){ W.rx.key = null; const why = err instanceof Event ? "a picture on it (logo, signature or QR code) didn’t load" : (err.message || String(err));
+      $("rxPrev").innerHTML = `<h2>Prescription</h2><p class="muted">Couldn’t make the PDF: ${esc(why)}. Check the internet connection and try again.</p><button class="btn ghost" id="rxRetry">Try again</button>`;
+      $("rxRetry").onclick = () => pickRxVisit(id); } return; }
+  }
+  $("rxPrev").innerHTML = `<div class="panel-head"><h2>Prescription</h2><span class="muted">${fmtDate(v.visit_date)} · PDF, ${Math.max(1, Math.round(W.rx.pdf.size / 1024))} KB</span></div>
+    <img class="rx-preview" src="${W.rx.img}" alt="Prescription for ${esc(v.patients.full_name)}, ${fmtDate(v.visit_date)}">`;
+  drawRxSend(v);
+}
+function rxFileName(v){ return `Prescription ${v.patients.full_name} ${fmtDate(v.visit_date)}`.replace(/[^\p{L}\p{N} _-]+/gu, " ").replace(/\s+/g, " ").trim() + ".pdf"; }
+const canShareFiles = () => { try{ return !!navigator.canShare && navigator.canShare({files: [new File(["x"], "x.pdf", {type: "application/pdf"})]}); }catch(_){ return false; } };
+function drawRxSend(v){
+  const box = $("rxSend"); box.hidden = false;
+  const p = (W.all || []).find(x => x.id === v.patient_id) || v.patients, phone = p.phone && waNumber(p.phone) ? p.phone : "";
+  if(!phone && W.rx.to === "patient") W.rx.to = "other";
+  if(W.rx.msg === null) W.rx.msg = `Assalam-o-Alaikum ${p.full_name}, here is your prescription from your visit on ${fmtDate(v.visit_date)}. Please take your medicines as written on it.\n\n${waSignoff()}`;
+  const share = canShareFiles();
+  box.innerHTML = `<h2>Send it</h2>
+    <fieldset class="paidby" style="display:grid;gap:.5rem"><legend>Send to</legend>
+      <label><input type="radio" name="rxTo" value="patient" ${W.rx.to === "patient" ? "checked" : ""} ${phone ? "" : "disabled"}> ${esc(p.full_name)} ${phone ? `<span class="muted">${esc(phone)}</span>` : `<span class="muted">(no WhatsApp number saved)</span>`}</label>
+      <label><input type="radio" name="rxTo" value="other" ${W.rx.to === "other" ? "checked" : ""}> Someone else, for example a relative</label></fieldset>
+    <div id="rxOtherBox" ${W.rx.to === "other" ? "" : "hidden"} style="margin-top:.6rem"><label for="rxOther">Their WhatsApp number</label><input id="rxOther" inputmode="tel" autocomplete="off" placeholder="03xx xxxxxxx" value="${esc(W.rx.other)}"></div>
+    <label for="rxMsg" style="margin-top:.6rem">Message</label><textarea id="rxMsg" style="min-height:7rem">${esc(W.rx.msg)}</textarea>
+    <ol class="steps">
+      <li><b>Open the chat and send the message</b><br><a class="btn wa" id="rxChat" target="_blank" rel="noopener">Open WhatsApp chat</a><p id="rxChatNote"></p></li>
+      <li><b>Attach the prescription</b><br>${share
+        ? `<button class="btn" id="rxShare">Share the PDF</button><button class="btn ghost" id="rxDl">Download PDF</button><p>Choose <b>WhatsApp</b>, then the chat you just opened.</p>`
+        : `<button class="btn" id="rxDl">Download PDF</button><p>In the WhatsApp chat, tap <b>Attach</b> (the paperclip), choose <b>Document</b>, and pick the downloaded file <b>${esc(rxFileName(v))}</b>.</p>`}</li></ol>`;
+  const link = () => { const n = W.rx.to === "patient" ? phone : W.rx.other; const href = waLink(n, W.rx.msg);
+    const a = $("rxChat"); if(href){ a.href = href; a.removeAttribute("aria-disabled"); a.classList.remove("disabled"); $("rxChatNote").textContent = ""; }
+    else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.classList.add("disabled"); $("rxChatNote").textContent = "Enter a WhatsApp number first."; } };
+  link();
+  box.querySelectorAll("[name=rxTo]").forEach(r => r.onchange = () => { W.rx.to = r.value; $("rxOtherBox").hidden = r.value !== "other"; if(r.value === "other") $("rxOther").focus(); link(); });
+  $("rxOther").oninput = e => { W.rx.other = e.target.value; link(); };
+  $("rxMsg").oninput = e => { W.rx.msg = e.target.value; link(); };
+  $("rxChat").onclick = e => { if(!$("rxChat").href) e.preventDefault(); };
+  const file = () => new File([W.rx.pdf], rxFileName(v), {type: "application/pdf"});
+  $("rxDl").onclick = () => { const url = URL.createObjectURL(W.rx.pdf), a = document.createElement("a");
+    a.href = url; a.download = rxFileName(v); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); toast("PDF downloaded"); };
+  if($("rxShare")) $("rxShare").onclick = async () => {
+    try{ await navigator.share({files: [file()], title: rxFileName(v)}); }
+    catch(err){ if(err.name !== "AbortError") toast("Couldn’t open sharing. Use Download PDF instead.", true); }
+  };
+}
+// The prescription exactly as it prints, drawn into a picture and wrapped in an A5 PDF
+let h2iLoading = null;
+function loadHtmlToImage(){
+  return h2iLoading ||= new Promise((res, rej) => {
+    if(window.htmlToImage) return res();
+    const sc = document.createElement("script"); sc.src = "html-to-image.js";
+    sc.onload = res; sc.onerror = () => { h2iLoading = null; rej(new Error("the PDF maker didn’t load")); };
+    document.head.appendChild(sc);
+  });
+}
+// The fonts the PDF needs, built once: the app's font always, the Urdu font only for Urdu text
+const pdfFontCss = {};
+async function fontsForPdf(urdu){
+  if(pdfFontCss[urdu]) return pdfFontCss[urdu];
+  const fam = "family=Atkinson+Hyperlegible:wght@400;700" + (urdu ? "&family=Noto+Nastaliq+Urdu:wght@400;700" : "");
+  const css = await (await fetch(`https://fonts.googleapis.com/css2?${fam}&display=swap`)).text();
+  // Only the letters a prescription uses: English, plus Urdu when needed
+  const blocks = css.split(/(?=\/\*\s*[\w-]+\s*\*\/\s*@font-face)/).filter(b => /\/\*\s*(latin|arabic)\s*\*\//.test(b));
+  const out = await Promise.all(blocks.map(async b => {
+    const url = (b.match(/url\((https:[^)]+)\)/) || [])[1]; if(!url) return "";
+    const buf = await (await fetch(url)).arrayBuffer();
+    let bin = ""; const u8 = new Uint8Array(buf); for(let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+    return b.replace(url, "data:font/woff2;base64," + btoa(bin));
+  }));
+  return pdfFontCss[urdu] = out.join("\n");
+}
+async function makeRxPdf(v){
+  await loadHtmlToImage();
+  const html = await new Promise(r => { captureHtml = r; printVisit(v, v.prescription_items); });
+  const wrap = document.createElement("div"); wrap.className = "cap-wrap"; wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML = `<div class="sheet">${html}</div>`;
+  document.body.appendChild(wrap);
+  try{
+    const node = wrap.firstElementChild;
+    await Promise.all([...node.querySelectorAll("img")].map(i => i.complete ? 0 : i.decode().catch(() => {})));
+    if(document.fonts?.ready) await document.fonts.ready;
+    const opt = {pixelRatio: 2.5, backgroundColor: "#ffffff"};
+    try{ opt.fontEmbedCSS = await fontsForPdf(/[\u0600-\u06FF]/.test(html)); }
+    catch(_){ opt.skipFonts = true; }   // no internet for fonts: a standard font is used instead
+    // Safari sometimes leaves pictures blank on the first pass, so it draws twice
+    if(/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) await htmlToImage.toCanvas(node, opt).catch(() => {});
+    const canvas = await htmlToImage.toCanvas(node, opt);
+    const img = canvas.toDataURL("image/jpeg", 0.9);
+    return {img, pdf: jpegToPdf(img, canvas.width, canvas.height)};
+  } finally { wrap.remove(); }
+}
+// A one-page PDF holding a JPEG: A5 width, taller only if the prescription is longer than A5
+function jpegToPdf(dataUrl, w, h){
+  const bin = atob(dataUrl.split(",")[1]), jpg = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) jpg[i] = bin.charCodeAt(i);
+  const PW = 419.53, ih = +(PW * h / w).toFixed(2), PH = Math.max(595.28, ih);
+  const enc = new TextEncoder(), parts = [], at = []; let len = 0;
+  const add = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body) => { at[n] = len; add(`${n} 0 obj\n${body}\nendobj\n`); };
+  add("%PDF-1.4\n");
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  at[4] = len; add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); add(jpg); add("\nendstream\nendobj\n");
+  const draw = `q ${PW} 0 0 ${ih} 0 ${(PH - ih).toFixed(2)} cm /Im0 Do Q`;
+  obj(5, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
+  const xref = len;
+  add(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(n => String(at[n]).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type: "application/pdf"});
+}
+
 /* ---------- patients log and records ---------- */
 const PAGE = 30;
 let pPage = 0, pQuery = "";
@@ -1881,7 +2036,7 @@ function drawRecord(editing){
   const label = {pending:"", given:"", out:" (out of stock)"};
   const visitHtml = (v, i) => isDoc ? `<article class="visit">
       <div class="visit-head"><b>${fmtDate(v.visit_date)}</b><span class="chip s-${v.status}">${STATUS[v.status]}</span>
-        ${v.diagnosis && (isDoc || v.status === "done") ? `<button class="btn ghost small" data-printv="${i}">Print prescription</button>` : ""}</div>
+        ${v.diagnosis && (isDoc || v.status === "done") ? `<button class="btn ghost small" data-printv="${i}">Print prescription</button>` : ""}${isDoc && v.diagnosis ? `<button class="btn ghost small" data-wav="${i}">Send on WhatsApp</button>` : ""}</div>
       ${vitalsText(v) ? `<p class="muted">${vitalsText(v)}</p>` : ""}
       ${v.complaint ? `<p><span class="muted">Complaints:</span> ${esc(v.complaint)}</p>` : ""}
       <p><span class="muted">Diagnosis:</span> ${esc(v.diagnosis) || "<span class='muted'>Not recorded yet</span>"}</p>
@@ -1925,6 +2080,8 @@ function drawRecord(editing){
   });
   if($("printRec")) $("printRec").onclick = () => printRecord(p, visits);
   $("right").querySelectorAll("[data-printv]").forEach(b => b.onclick = () => { const v = visits[+b.dataset.printv]; printVisit(v, v.prescription_items); });
+  $("right").querySelectorAll("[data-wav]").forEach(b => b.onclick = () => { const v = visits[+b.dataset.wav];
+    W.mode = "rx"; W.rx = {...W.rx, pid: p.id, visitId: v.id, q: "", pdf: null, key: null}; goView("whatsapp"); });
 }
 
 /* ---------- follow-ups and WhatsApp reminders ---------- */
@@ -2254,7 +2411,8 @@ If you have difficulty breathing or a fever that lasts more than 3 days, please 
 
 {clinic}`]
 ];
-const W = { all:null, mode:"group", picked:new Map(), f:{days:"", dx:"", sex:"", ageMin:"", ageMax:"", followup:false}, body:"", sent:new Set(), campaign:null };
+const W = { all:null, mode:"group", picked:new Map(), f:{days:"", dx:"", sex:"", ageMin:"", ageMax:"", followup:false}, body:"", sent:new Set(), campaign:null,
+  rx: {pid: null, visitId: null, q: "", to: "patient", other: "", msg: null, visits: null, pdf: null, img: null, key: null} };
 
 function waSignoff(){ const c = S.clinic; return `${c.doctor_name ? c.doctor_name + ", " : ""}${c.clinic_name}${c.phone ? "\n" + c.phone : ""}`; }
 function waFill(body, p){
@@ -2305,14 +2463,24 @@ async function renderWhatsApp(){
   for(const [id, p] of W.picked){ const fresh = W.all.find(x => x.id === id); if(fresh) W.picked.set(id, fresh); }
   if(!W.body) W.body = WA_TEMPLATES[0][2];
   $("left").innerHTML = `<h2>Who gets it</h2>
-    <div class="tabs" role="group" aria-label="Choose recipients" style="margin-bottom:.8rem">
+    <div class="tabs" role="group" aria-label="What to send" style="margin-bottom:.8rem;flex-wrap:wrap;border-radius:16px">
       <button data-mode="group" aria-pressed="${W.mode === "group"}">A group</button>
       <button data-mode="pick" aria-pressed="${W.mode === "pick"}">Choose patients</button>
+      <button data-mode="rx" aria-pressed="${W.mode === "rx"}">Prescription</button>
     </div>
     <div id="waWho"></div>
     <div class="panel" id="waCount" style="margin-top:.8rem"></div>
     <div id="waHistory"></div>`;
   $("left").querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { W.mode = b.dataset.mode; resetSending(); renderWhatsApp(); });
+  if(W.mode === "rx"){
+    $("left").querySelector("h2").textContent = "Send a prescription";
+    ["waWho", "waCount", "waHistory"].forEach(id => $(id).remove());
+    $("left").insertAdjacentHTML("beforeend", `<div id="rxWho"></div>`);
+    $("right").innerHTML = `<div class="panel" id="rxPrev"><h2>Prescription</h2><p class="muted">Find the patient, then choose the visit. The prescription is turned into a PDF, exactly as it prints.</p></div><div class="panel" id="rxSend" hidden></div>`;
+    drawRxWho();
+    if(W.rx.pid) await pickRxPatient(W.rx.pid);
+    return;
+  }
   $("right").innerHTML = `<div class="panel">
       <h2>Message</h2>
       <div class="actions" style="margin-top:0;margin-bottom:.6rem" id="waTpl">${WA_TEMPLATES.map(([k, label]) => `<button class="btn ghost small" data-tpl="${k}">${label}</button>`).join("")}</div>
@@ -2730,7 +2898,9 @@ function signatureBlock(){
   const c = S.clinic, sig = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.signature || "") ? c.signature : "";
   return `<div class="sig">${sig ? `<img src="${sig}" alt="Signature">` : ""}<div class="line"><b>${esc(c.doctor_name)}</b>${esc(c.qualifications)}</div></div>`;
 }
+let captureHtml = null;   // set while making a PDF: the next print is captured instead of printed
 function doPrint(html){
+  if(captureHtml){ const done = captureHtml; captureHtml = null; done(html); return; }
   const sheet = $("print-sheet");
   sheet.innerHTML = html;
   const imgs = [...sheet.querySelectorAll("img")].map(i => i.complete ? Promise.resolve() : i.decode().catch(() => {}));

@@ -936,7 +936,7 @@ function printSlip(p, ck){
     <div class="slip-row small">${when}</div>
     <div class="slip-paid">${Number(ck.amount) > 0 ? `Consultation fee paid<br><b>${money(ck.amount)}</b> · ${PAY[ck.method] || "Cash"}` : "No consultation fee"}</div>
     ${ck.receipt_no ? `<div class="slip-row small">Receipt no. ${receiptNo(ck.receipt_no)}</div>` : ""}
-    ${ck.visit_id && window.ClinicQR ? `<div class="slip-qr">${qrImg(visitQRText(ck.visit_id), "")}<span>For clinic staff:<br>scan to start daycare</span></div>` : ""}
+    ${ck.visit_id && window.ClinicQR ? `<div class="slip-qr">${qrImg(visitQRText(ck.visit_id), "")}</div>` : ""}
     <div class="slip-foot">Please wait for your token number to be called.</div>
     ${ck.duplicate ? `<div class="slip-dup-note">Duplicate printed ${esc(dupAt)} by ${esc(S.me.full_name)}</div>` : ""}</div>`);
 }

@@ -134,6 +134,12 @@ input.abn{border-color:var(--red);background:var(--red-wash);color:var(--red);fo
 .tabs{display:flex;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px;min-width:0;overflow-x:auto;scrollbar-width:none}
 .tabs button{border:0;background:none;padding:.35rem .8rem;border-radius:999px;cursor:pointer;color:var(--ink-soft);white-space:nowrap}
 .tabs button[aria-pressed="true"]{background:var(--lime);color:#231f20;font-weight:700}
+/* The logo's "D" at the start of the tabs: opens the dashboard */
+.tabs .tab-home{display:grid;place-items:center;padding:0 .5rem;flex:none}
+.tab-home img{height:2.05rem;width:auto;display:block;margin:-.15rem 0}
+.tab-home .d-dk{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tab-home:not([aria-pressed=true]) .d-lt{display:none}:root:not([data-theme=light]) .tab-home:not([aria-pressed=true]) .d-dk{display:block}}
+:root[data-theme=dark] .tab-home:not([aria-pressed=true]) .d-lt{display:none}:root[data-theme=dark] .tab-home:not([aria-pressed=true]) .d-dk{display:block}
 .who{display:flex;gap:.4rem;align-items:center;flex:none;margin-left:.75rem;padding-left:1rem;border-left:1px solid var(--line)}
 /* When the tabs don't fit on one line: logo left and account buttons right on the top row, tabs on their own row below */
 .bar.stack{flex-wrap:wrap}
@@ -877,7 +883,7 @@ function renderShell(){
   const tabs = VIEWS[S.me.role];
   app.innerHTML = `<header class="top"><div class="bar">
       <div class="brand" id="brand"><a href="#" id="homeLink" class="brand-link" title="Go to the dashboard" aria-label="Dashboard"><img class="brand-logo lt" src="logo-print.png" alt="${esc(S.clinic.clinic_name)}"><img class="brand-logo dk" src="logo-on-dark.png" alt="${esc(S.clinic.clinic_name)}"></a><small>${esc(S.me.full_name)}<br>${ROLE_NAME[S.me.role]}</small></div>
-      ${tabs.length > 1 ? `<div class="tabs" role="group" aria-label="Screen">${tabs.map(([k,l]) => `<button data-view="${k}" aria-pressed="${S.view===k}">${l}</button>`).join("")}</div>` : ""}
+      ${tabs.length > 1 ? `<div class="tabs" role="group" aria-label="Screen"><button class="tab-home" data-view="home" aria-pressed="${S.view === "home"}" aria-label="Dashboard" title="Dashboard"><img class="d-lt" src="transition-d.png" alt=""><img class="d-dk" src="transition-d-dark.png" alt=""></button>${tabs.map(([k,l]) => `<button data-view="${k}" aria-pressed="${S.view===k}">${l}</button>`).join("")}</div>` : ""}
       <div class="who"><button class="btn ghost small icon-btn" id="themeBtn"></button><button class="btn ghost small" id="pwBtn">Change password</button><button class="btn ghost small" id="outBtn">Sign out</button></div>
     </div></header>
     <main><div class="layout"><section id="left"></section><section id="right"></section></div></main>`;

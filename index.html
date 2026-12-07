@@ -351,6 +351,22 @@ table.t{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:.5rem}tab
 .sym-add{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem 7.5rem auto;gap:.5rem;align-items:end;margin-top:.5rem}
 @media (max-width:560px){.sym-row,.sym-add{grid-template-columns:minmax(0,1fr) 5.5rem 6.5rem}.sym-row .btn,.sym-add .btn{grid-column:1/-1}}
 .sym-ro{margin:.2rem 0 0;padding-left:1.1rem}
+/* Daycare tab */
+.dcv-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin:.2rem 0 1rem}
+.dcv-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,26rem),1fr));gap:1rem}
+.dcv-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.55rem}
+.dcv-card.due{border-color:var(--amber);box-shadow:inset 5px 0 0 var(--amber)}
+.dcv-card.now{box-shadow:inset 5px 0 0 var(--lime)}
+.dcv-card.gone{opacity:.7}
+.dcv-top{display:flex;justify-content:space-between;gap:.6rem;align-items:flex-start}
+.dcv-top h3{margin:0}.dcv-top .muted{display:block;font-size:.88rem}
+.dcv-time{display:flex;flex-wrap:wrap;gap:.2rem 1rem;font-size:.92rem}.dcv-time b{white-space:nowrap}
+.dcv-bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}.dcv-bar i{display:block;height:100%;background:var(--lime)}
+.dcv-card.due .dcv-bar i{background:var(--amber)}
+.dcv-tx{list-style:none;margin:0;padding:0;display:grid;gap:.3rem}
+.dcv-tx li{display:flex;justify-content:space-between;gap:.6rem;align-items:flex-start;border-top:1px solid var(--line);padding-top:.35rem;font-size:.93rem}
+.dcv-tx .muted{display:block;font-size:.85rem}
+table.dcv-t td,table.dcv-t th{white-space:nowrap}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
 @media (max-width:480px){.row2{grid-template-columns:1fr}}
 .linkbtn{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:.4rem 0}
@@ -567,9 +583,9 @@ const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed","Onc
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy"};
 const VIEWS = {
-  doctor:       [["doctor","Consultation"],["patients","Patients"],["followups","Follow-ups"],["analysis","Analysis"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
-  receptionist: [["reception","Reception"],["patients","Patients"],["tasks","Tasks"]],
-  pharmacist:   [["pharmacy","Pharmacy"],["stock","Stock register"],["tasks","Tasks"]]
+  doctor:       [["doctor","Consultation"],["daycare","Daycare"],["patients","Patients"],["followups","Follow-ups"],["analysis","Analysis"],["whatsapp","WhatsApp"],["tasks","Tasks"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
+  receptionist: [["reception","Reception"],["daycare","Daycare"],["patients","Patients"],["tasks","Tasks"]],
+  pharmacist:   [["pharmacy","Pharmacy"],["daycare","Daycare"],["stock","Stock register"],["tasks","Tasks"]]
 };
 
 const app = document.getElementById("app");
@@ -955,10 +971,11 @@ function playTransition(){
 
 function renderView(){
   if($("left")) $("left").hidden = false;
-  app.querySelector(".layout")?.classList.toggle("full", S.view === "home" || S.view === "stock" || S.view === "analysis");
+  app.querySelector(".layout")?.classList.toggle("full", S.view === "home" || S.view === "stock" || S.view === "analysis" || S.view === "daycare");
   if(S.view === "home") return renderHome();
   if(S.view === "analysis") return renderAnalysis();
   if(S.view === "stock") return renderStock();
+  if(S.view === "daycare") return renderDaycareView();
   if(S.view === "tasks") return renderTasks();
   if(S.view === "reception") renderReception();
   else if(S.view === "doctor") renderDoctor();
@@ -1010,6 +1027,7 @@ async function refreshList(){
   // Don't redraw a box someone is typing in
   const typing = el => el && el.contains(document.activeElement) && document.activeElement.matches("input");
   if(S.view === "stock"){ if(!document.querySelector(".modal")){ await loadRegister(); drawRegister(); } return; }
+  if(S.view === "daycare"){ await loadDaycareToday(); drawDaycareView(); return; }
   if(S.view === "reception" || S.view === "doctor"){ await loadQueue(); drawQueue(); }
   if(S.view === "reception" && S.billsOk){ await loadDesk(); drawDesk(); }
   else if(S.view === "pharmacy"){ await loadPharmacyList(); drawPharmacyList(); if(S.selected && !typing($("right"))) await openPharmacy(S.selected, true); }
@@ -1433,6 +1451,75 @@ async function renderDoctor(){
   await loadQueue(); drawQueue();
   if(S.selected) openVisit(S.selected);
 }
+/* ---------- daycare tab: everyone sees who is in daycare; the doctor sees the treatment ---------- */
+// "2 hours", "30 minutes", "1.5 hours", "2 hours 30 min" -> minutes
+function stayMinutes(t){
+  let m = 0; String(t || "").toLowerCase().replace(/(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)\b/g, (_, n, u) => { m += parseFloat(n) * (u[0] === "h" ? 60 : 1); return ""; });
+  return m || null;
+}
+const clockTime = ts => new Date(ts).toLocaleTimeString("en-GB", {timeZone: CLINIC_TIME_ZONE, hour: "numeric", minute: "2-digit", hour12: true});
+const minsText = m => { m = Math.round(Math.abs(m)); return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) + " min" : ""}` : `${m} min`; };
+async function loadDaycareToday(){
+  const {data, error} = await sb.from("visits").select("*, patients(*), prescription_items(medicine, dispense_status, in_clinic)").eq("visit_date", today()).eq("daycare", true).order("token");
+  if(error){ S.dcList = null; S.dcErr = error; return; }
+  S.dcErr = null;
+  S.dcList = data.map(v => {
+    const start = v.seen_at || null, mins = stayMinutes(v.daycare_stay), now = Date.now();
+    const end = start && mins ? new Date(start).getTime() + mins * 60000 : null;
+    const state = v.discharged_at ? "gone" : v.status === "waiting" ? "notyet" : end && now >= end ? "due" : "now";
+    return {v, start, mins, end, state, left: end ? (end - now) / 60000 : null, pct: start && mins ? Math.min(100, Math.max(0, (now - new Date(start)) / (mins * 600))) : 0};
+  }).sort((a, b) => ({due: 0, now: 1, notyet: 2, gone: 3}[a.state] - {due: 0, now: 1, notyet: 2, gone: 3}[b.state]) || a.v.token - b.v.token);
+}
+let dcvTimer = null;
+async function renderDaycareView(){
+  $("left").innerHTML = ""; $("left").hidden = true;
+  $("right").innerHTML = `<div id="dcv"><div class="ana-head"><div><h1>Daycare</h1><p class="muted">Patients having treatment in the clinic today</p></div></div><section class="panel"><p class="muted">Loading…</p></section></div>`;
+  await loadDaycareToday(); drawDaycareView();
+  clearInterval(dcvTimer);
+  // keep the times left up to date while this screen is open
+  dcvTimer = setInterval(() => { if(S.view !== "daycare" || !$("dcv")){ clearInterval(dcvTimer); return; } if(!document.querySelector(".modal")) loadDaycareToday().then(drawDaycareView); }, 60000);
+}
+const DCV_STATE = {due: ["s-waiting", "Time is up"], now: ["s-ready", "In daycare"], notyet: ["s-none", "With the doctor"], gone: ["s-done", "Discharged"]};
+function drawDaycareView(){
+  const box = $("dcv"); if(!box) return;
+  const isDoc = S.me.role === "doctor";
+  if(S.dcErr){ box.innerHTML = `<div class="ana-head"><div><h1>Daycare</h1></div></div><section class="panel"><p class="muted">${isDoc ? "The daycare tab needs a one-time setup: run <b>daycare.sql</b> in Supabase, then reload the app." : "Daycare isn’t set up yet. Ask the doctor."}</p></section>`; return; }
+  const L = S.dcList || [], n = k => L.filter(x => x.state === k).length;
+  const timeRow = x => x.start ? `<span>Started <b>${clockTime(x.start)}</b></span>${x.end ? `<span>Ends <b>${clockTime(x.end)}</b></span>` : ""}${x.state === "gone" ? `<span>Left <b>${clockTime(x.v.discharged_at)}</b></span>` : x.left !== null ? `<span><b>${x.left >= 0 ? minsText(x.left) + " left" : "over by " + minsText(x.left)}</b></span>` : ""}`
+    : `<span class="muted">Starts when the doctor sends the prescription</span>`;
+  const head = `<div class="ana-head"><div><h1>Daycare</h1><p class="muted">Patients having treatment in the clinic today, ${fmtDate(today())}</p></div></div>
+    <div class="dcv-sum">
+      <div class="kpi"><span class="muted">In daycare now</span><b>${n("now") + n("due")}</b></div>
+      <div class="kpi"><span class="muted">Time is up</span><b style="${n("due") ? "color:var(--amber)" : ""}">${n("due")}</b></div>
+      <div class="kpi"><span class="muted">With the doctor</span><b>${n("notyet")}</b></div>
+      <div class="kpi"><span class="muted">Daycare today</span><b>${L.length}</b></div></div>`;
+  if(!L.length){ box.innerHTML = head + `<section class="panel"><p class="muted" style="margin:0">No daycare patients today. ${isDoc ? "Turn on Daycare in a consultation to add one." : "They appear here when the doctor puts a patient on daycare."}</p></section>`; return; }
+  if(!isDoc){
+    // Reception and pharmacy: who is in daycare and the times only
+    box.innerHTML = head + `<section class="panel"><div class="scroll"><table class="meds dcv-t"><thead><tr><th>Token</th><th>Patient</th><th>Stay</th><th>Started</th><th>Ends</th><th>Time left</th><th></th></tr></thead><tbody>
+      ${L.map(x => `<tr><td><b>${x.v.token}</b></td><td>${esc(x.v.patients.full_name)}<br><span class="muted" style="font-size:.85rem">${mr(x.v.patients.mr_number)}</span></td><td>${esc(x.v.daycare_stay || "–")}</td>
+        <td>${x.start ? clockTime(x.start) : "–"}</td><td>${x.end ? clockTime(x.end) : "–"}</td>
+        <td>${x.state === "gone" ? "–" : x.left === null ? "–" : x.left >= 0 ? minsText(x.left) : `<b style="color:var(--amber)">over by ${minsText(x.left)}</b>`}</td>
+        <td><span class="chip ${DCV_STATE[x.state][0]}">${DCV_STATE[x.state][1]}</span></td></tr>`).join("")}</tbody></table></div></section>`;
+    return;
+  }
+  // The doctor: everything about each patient's daycare
+  const label = {pending: ["To give", "s-waiting"], given: ["Given", "s-done"], out: ["Out of stock", "s-out"]};
+  box.innerHTML = head + `<div class="dcv-cards">${L.map(x => { const v = x.v, p = v.patients, lines = (v.prescription_items || []).filter(m => m.in_clinic);
+    return `<article class="dcv-card ${x.state}">
+      <div class="dcv-top"><div><h3>${esc(p.full_name)}</h3><span class="muted">${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")} · token ${v.token}</span></div><span class="chip ${DCV_STATE[x.state][0]}">${DCV_STATE[x.state][1]}</span></div>
+      <div><span class="muted">Diagnosis:</span> <b>${esc(v.diagnosis) || "–"}</b>${complaintText(v) ? `<br><span class="muted" style="font-size:.9rem">${esc(complaintText(v))}</span>` : ""}</div>
+      ${vitalsText(v) ? `<div class="muted" style="font-size:.9rem">${vitalsText(v)}</div>` : ""}
+      <div class="dcv-time"><span>Stay <b>${esc(v.daycare_stay || "not set")}</b></span>${timeRow(x)}</div>
+      ${x.start && x.mins && x.state !== "gone" ? `<div class="dcv-bar" role="progressbar" aria-valuenow="${Math.round(x.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="Time of stay used"><i style="width:${x.pct}%"></i></div>` : ""}
+      <ul class="dcv-tx">${(v.daycare_items || []).map(i => { const line = lines.find(m => m.medicine === i.name), st = line && label[line.dispense_status];
+        return `<li><span><span class="dc-type">${dcTypeLabel(i.type)}</span> <b>${esc(i.name)}</b>${dcLine(i) ? `<span class="muted">${esc(dcLine(i))}</span>` : ""}</span>${i.type === "procedure" ? "" : st ? `<span class="chip ${st[1]}">${st[0]}</span>` : v.status === "waiting" ? `<span class="chip s-none">Not sent yet</span>` : ""}</li>`; }).join("") || `<li class="muted">No treatments listed.</li>`}</ul>
+      <div class="actions" style="margin:0"><button class="btn ghost small" data-dcopen="${v.id}">Open consultation</button><button class="btn ghost small" data-dcrec="${v.patient_id}">Full record</button></div>
+    </article>`; }).join("")}</div>`;
+  box.querySelectorAll("[data-dcopen]").forEach(b => b.onclick = () => { S.view = "doctor"; S.selected = b.dataset.dcopen; S.visit = null; renderShell(); window.scrollTo(0, 0); });
+  box.querySelectorAll("[data-dcrec]").forEach(b => b.onclick = () => goRecord(b.dataset.dcrec));
+}
+
 /* ---------- daycare: treatment in the clinic ---------- */
 // Daycare infusions and injections go to pharmacy as "in clinic" prescription lines (needs daycare.sql)
 async function checkInClinic(){ const {error} = await sb.from("prescription_items").select("in_clinic").limit(1); S.inClinicOk = !error; }

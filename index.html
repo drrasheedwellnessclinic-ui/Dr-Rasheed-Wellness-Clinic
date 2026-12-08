@@ -20,13 +20,13 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612081305"></script>
-<script src="qr.js?v=202612081305"></script>
-<script src="analysis.js?v=202612081305"></script>
-<script src="labs.js?v=202612081305"></script>
-<script src="staff.js?v=202612081305"></script>
-<script src="notify.js?v=202612081305"></script>
-<script src="fb.js?v=202612081305"></script>
+<script src="clinical-lists.js?v=202612081313"></script>
+<script src="qr.js?v=202612081313"></script>
+<script src="analysis.js?v=202612081313"></script>
+<script src="labs.js?v=202612081313"></script>
+<script src="staff.js?v=202612081313"></script>
+<script src="notify.js?v=202612081313"></script>
+<script src="fb.js?v=202612081313"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -334,6 +334,20 @@ textarea{min-height:4.5rem;resize:vertical}
 
 .patient-head{display:flex;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:.75rem;margin-bottom:.5rem}
 .patient-head h2{margin:0}
+.patient-head.has-qr{align-items:center}
+.p-qr{display:flex;flex-direction:column;align-items:center;gap:.15rem;background:#fff;border:1px solid var(--line);border-radius:10px;padding:.35rem .35rem .25rem;cursor:pointer;font:inherit;color:#555;transition:transform .15s,box-shadow .15s}
+.p-qr:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.p-qr img{width:76px;height:76px;display:block}
+.p-qr span{font-size:.7rem}
+.pqr-big{width:min(240px,70vw);margin:0 auto;background:#fff;padding:8px;border-radius:12px;border:1px solid var(--line)}
+.pqr-big img{width:100%;display:block}
+.pqr-acts{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.6rem}
+.pqr-acts .btn{justify-content:center;text-align:center}
+.qlabel{width:50mm;height:30mm;box-sizing:border-box;border:.3mm dashed #999;border-radius:2mm;padding:2mm;display:flex;gap:2mm;align-items:center;font-family:"Atkinson Hyperlegible",Arial,sans-serif;color:#111}
+.ql-qr{width:25mm;height:25mm;flex:none;display:block}
+.ql-name{font-weight:700;font-size:8.5pt;line-height:1.15;overflow-wrap:anywhere}
+.ql-mr{font-weight:700;font-size:9pt;margin-top:1mm;letter-spacing:.02em}
+.ql-note{font-size:5.5pt;color:#555;margin-top:1mm}
 .meds{width:100%;border-collapse:collapse;font-size:.92rem}
 .meds th{text-align:left;font-weight:400;color:var(--ink-soft);border-bottom:1px solid var(--line);padding:.35rem .4rem}
 .meds td{border-bottom:1px solid var(--line);padding:.45rem .4rem;vertical-align:middle}
@@ -1557,6 +1571,26 @@ async function showCheckin(raw){
     if(S.view === "reception"){ await loadDesk(); drawDesk(); }
     if(S.view === "home") refreshHome();
   });
+}
+// The patient's QR, larger, with what can be printed from it
+function patientQRMenu(p){
+  const url = patientQRText(p);
+  const {close} = showModal(`<div class="pqr-big">${patientQR(p, "")}</div>
+    <h2 style="margin:.6rem 0 0;text-align:center">${esc(p.full_name)}</h2><p class="muted" style="text-align:center;margin:.1rem 0 .6rem">${mr(p.mr_number)}</p>
+    <p class="muted" style="font-size:.88rem;margin:0 0 .4rem">Opens the clinic page (timings, WhatsApp, feedback) with this MR number filled in. Scanning it in the app finds this patient.</p>
+    <div class="pqr-acts">
+      <button class="btn" id="pqCard">Print patient card</button>
+      <button class="btn ghost" id="pqLabel">Print QR label</button>
+      <a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">Open the page</a>
+      <button class="btn ghost" id="pqClose">Close</button></div>`, "Patient QR code");
+  $("pqClose").onclick = close;
+  $("pqCard").onclick = () => { close(); printCard(p); };
+  $("pqLabel").onclick = () => { close(); printQRLabel(p); };
+}
+// A small sticker (50 × 30 mm) with the QR, name and MR number, e.g. for a file folder
+function printQRLabel(p){
+  printAs("Patient QR label", p.full_name, mr(p.mr_number));
+  doPrint(`<div class="qlabel">${patientQR(p, "ql-qr")}<div><div class="ql-name">${esc(p.full_name)}</div><div class="ql-mr">${mr(p.mr_number)}</div><div class="ql-note">${esc(S.clinic.clinic_name)}</div></div></div>`);
 }
 function printCard(p){
   const c = S.clinic, n = clinicWaNumber();
@@ -2824,8 +2858,9 @@ function drawRecord(editing){
       <div><label for="e-sex">Sex</label><select id="e-sex">${["F","M","Other"].map(x => `<option value="${x}" ${p.sex === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
     </div>
     <div class="actions"><button class="btn" id="saveP">Save details</button><button class="btn ghost" id="cancelP">Cancel</button></div>`
-  : `<div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div>
-      <span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? ", " + showPhone(p) : ""}${p.created_at ? " · registered " + fmtDate(String(p.created_at).slice(0, 10)) : ""}</span></div>
+  : `<div class="patient-head has-qr"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span>
+        <div class="muted" style="margin-top:.3rem">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? ", " + showPhone(p) : ""}${p.created_at ? " · registered " + fmtDate(String(p.created_at).slice(0, 10)) : ""}</div></div>
+      ${window.ClinicQR ? `<button type="button" class="p-qr" id="pQR" title="Patient QR: tap to print" aria-label="Patient QR code. Tap for print options">${patientQR(p, "")}<span>Tap to print</span></button>` : ""}</div>
     <div class="actions" style="margin-top:.25rem">
       ${inQueue ? `<span class="chip s-waiting">In today’s queue</span>` : `<button class="btn" id="queueP">Add to today’s queue</button>`}
       <button class="btn ghost" id="editP">Edit details</button>
@@ -2875,6 +2910,7 @@ function drawRecord(editing){
   $("editP").onclick = () => drawRecord(true);
   drawLabs($("labBox"), p);
   if($("cardP")) $("cardP").onclick = () => printCard(p);
+  if($("pQR")) $("pQR").onclick = () => patientQRMenu(p);
   if($("delP")) $("delP").onclick = () => confirmDeletePatients([p], visits.length);
   if($("queueP")) $("queueP").onclick = e => busy(e.currentTarget, async () => {
     const ck = await checkIn(p.id);

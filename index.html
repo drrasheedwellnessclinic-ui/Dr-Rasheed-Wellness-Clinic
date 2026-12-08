@@ -178,6 +178,30 @@ button.qitem{cursor:pointer}
 .chip{font-size:.78rem;padding:.15rem .55rem;border-radius:999px;white-space:nowrap}
 .s-waiting{background:var(--amber-wash);color:var(--amber)}
 .lab-box{margin-top:.4rem}
+.scard{width:85.6mm;height:54mm;box-sizing:border-box;border:.3mm dashed #999;border-radius:3mm;overflow:hidden;background:#fff;color:#1a1a1a;font-family:"Atkinson Hyperlegible",Arial,sans-serif;display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sc-top{background:#231f20;border-bottom:1.2mm solid #dee933;display:flex;align-items:center;justify-content:space-between;padding:2mm 3.2mm;height:11.5mm;box-sizing:border-box}
+.sc-top span{color:#dee933;font-weight:700;font-size:7.5pt;letter-spacing:.14em}
+.sc-logo{height:8mm;width:auto;display:block}
+.sc-body{flex:1;display:flex;align-items:center;gap:2.6mm;padding:2.4mm 3mm 2.6mm}
+.sc-photo{width:19mm;height:24mm;flex:none;border-radius:1.6mm;overflow:hidden;background:#eef0d8;display:grid;place-items:center;border:.25mm solid #ccc}
+.sc-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.sc-photo span{font-size:15pt;font-weight:700;color:#231f20}
+.sc-info{flex:1;min-width:0;line-height:1.2}
+.sc-name{font-weight:700;font-size:10pt;overflow-wrap:anywhere}
+.sc-role{font-size:7.5pt;color:#444;margin-top:.6mm}
+.sc-id{font-size:9.5pt;font-weight:700;letter-spacing:.04em;margin-top:1.6mm}
+.sc-meta{font-size:6.3pt;color:#555;margin-top:1.2mm;line-height:1.35}
+.sc-qr{width:23mm;height:23mm;flex:none;display:block}
+.scard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:1.2rem;margin-top:.6rem}
+.scard-item .tick{margin:0 0 .35rem}
+.scard-empty{width:85.6mm;max-width:100%;height:54mm;box-sizing:border-box;border:1px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;gap:.6rem;align-items:center;justify-content:center;margin-top:.35rem}
+.scard-sheet{display:grid;grid-template-columns:repeat(2,85.6mm);gap:6mm;justify-content:center}
+.scard-sheet .scard{break-inside:avoid}
+.scard-note{font-size:8pt;color:#555;text-align:center;margin-top:5mm}
+.sc-edit{display:flex;gap:1rem;align-items:flex-start;margin-bottom:.6rem}
+.sc-photo.big{width:96px;height:122px;border-radius:10px}
+.sc-photo.big span{font-size:1.8rem}
+.sc-scan{display:flex;gap:1rem;align-items:center}
 .bell-btn{position:relative}
 .bell-n{position:absolute;top:-.45rem;right:-.45rem;min-width:1.15rem;height:1.15rem;padding:0 .25rem;border-radius:999px;background:var(--red);color:#fff;font-size:.68rem;font-weight:700;line-height:1.15rem;text-align:center;box-shadow:0 0 0 2px var(--paper)}
 .notif-panel{position:fixed;z-index:30;width:min(380px,calc(100vw - 16px));max-height:min(560px,calc(100dvh - 90px));display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);overflow:hidden}
@@ -1415,7 +1439,7 @@ async function openScanner(o = {}){
     }
   }
   if(!detect){ status("This browser can’t read QR codes. Type the MR number below."); return; }
-  status(o.attendance ? "Point the camera at the clinic’s attendance QR code." : "Point the camera at the QR code on the patient card or queue slip.");
+  status(o.title && /staff/i.test(o.title) ? "Point the camera at the QR code on the staff card." : o.attendance ? "Point the camera at the clinic’s attendance QR code." : "Point the camera at the QR code on the patient card or queue slip.");
   let busyScan = false;
   timer = setInterval(async () => {
     if(busyScan || done) return; busyScan = true;
@@ -1456,6 +1480,8 @@ async function handleVisitScan(id){
 function checkVisitHash(){
   const att = attFromScan(location.hash);
   if(att && S.me){ history.replaceState(null, "", location.pathname + location.search); attendancePunch(att); return; }
+  const sc = staffFromScan(location.hash);
+  if(sc && S.me){ history.replaceState(null, "", location.pathname + location.search); staffCardScan(sc); return; }
   const id = visitFromScan(location.hash); if(!id || !S.me) return;
   history.replaceState(null, "", location.pathname + location.search);
   handleVisitScan(id);
@@ -1463,6 +1489,7 @@ function checkVisitHash(){
 window.addEventListener("hashchange", checkVisitHash);
 async function showCheckin(raw){
   const att = attFromScan(raw); if(att) return attendancePunch(att);
+  const sc = staffFromScan(raw); if(sc) return staffCardScan(sc);
   const vid = visitFromScan(raw); if(vid) return handleVisitScan(vid);
   const n = mrFromScan(raw);
   if(n == null){ toast("That isn’t a patient QR code from this clinic.", true); return; }

@@ -117,6 +117,12 @@ async function renderTeamMine(){
         <span class="actions" style="margin:0"><span class="chip ${LV[l.status][0]}">${LV[l.status][1]}</span>${l.status === "pending" ? `<button class="btn ghost small" data-lvwd="${l.id}">Withdraw</button>` : ""}</span></li>`).join("")}</ul>` : `<p class="muted">No leave requested yet.</p>`}</section>
   </div>`;
   $("attScan").onclick = () => openScanner({title: "Scan the attendance QR", attendance: true});
+  sb.from("staff_cards").select("*").eq("staff_id", me).maybeSingle().then(({data: c}) => {
+    if(!c || !$("right").querySelector(".team-grid")) return;
+    const sec = document.createElement("section"); sec.className = "panel";
+    sec.innerHTML = `<h2>My ID card</h2>${staffCardHtml({full_name: S.me.full_name, role: S.me.role}, c)}<p class="muted" style="font-size:.86rem">Ask the doctor if your card is lost; a new one makes the old one stop working.</p>`;
+    $("right").querySelector(".team-grid").appendChild(sec);
+  });
   $("askLeave").onclick = () => leaveForm(null, renderTeamMine);
   $("right").querySelectorAll("[data-lvwd]").forEach(b => b.onclick = () => busy(b, async () => {
     const {error} = await sb.from("leave_requests").update({status: "cancelled"}).eq("id", b.dataset.lvwd);
@@ -161,13 +167,13 @@ async function renderTeamDoctor(){
   catch(e){ $("teamPanel").innerHTML = `<h2>Staff</h2>${isMissing(e) ? teamSetup : `<p class="error-box">${esc(e.message)}</p>`}`; return; }
   TEAM.D = D;
   const pending = D.leave.filter(l => l.status === "pending").length;
-  const tabs = [["today", "Today"], ["roster", "Roster"], ["leave", `Leave${pending ? ` (${pending})` : ""}`], ["pay", "Attendance & pay"], ["qr", "Attendance QR"]];
+  const tabs = [["today", "Today"], ["roster", "Roster"], ["leave", `Leave${pending ? ` (${pending})` : ""}`], ["pay", "Attendance & pay"], ["cards", "ID cards"], ["qr", "Attendance QR"]];
   $("right").innerHTML = `<div class="panel" id="teamPanel"><div class="panel-head"><h2>Staff</h2></div>
     <div class="set-tabs team-tabs" role="group" aria-label="Staff section">${tabs.map(([k, l]) => `<button class="btn ghost small" data-tt="${k}" aria-pressed="${TEAM.tab === k}">${l}</button>`).join("")}</div>
     <div id="teamBody"></div></div>`;
   $("right").querySelectorAll("[data-tt]").forEach(b => b.onclick = () => { TEAM.tab = b.dataset.tt; renderTeamDoctor(); });
   if(!D.staff.length && TEAM.tab !== "qr"){ $("teamBody").innerHTML = `<p class="muted">No staff yet. Add staff logins in Settings first.</p>`; return; }
-  ({today: teamToday, roster: teamRoster, leave: teamLeave, pay: teamPay, qr: teamQR})[TEAM.tab](D);
+  ({today: teamToday, roster: teamRoster, leave: teamLeave, pay: teamPay, cards: teamCards, qr: teamQR})[TEAM.tab](D);
 }
 
 function teamToday(D){
@@ -431,4 +437,125 @@ async function attendancePunch(code){
     <div class="actions"><button class="btn" id="apOk">OK</button></div>`, "Attendance");
   $("apOk").onclick = close;
   if(S.view === "team") renderTeam();
+}
+
+/* ======== staff ID cards ======== */
+const staffNo = n => `${MR_PREFIX}S${String(n ?? "").padStart(3, "0")}`;
+const staffQRText = code => `${location.origin}${location.pathname}#staff-${code}`;
+const staffFromScan = raw => (String(raw || "").match(/#staff-([a-f0-9]{8,64})/i) || [])[1] || null;
+const initials = name => String(name || "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+// One card, 85.6 × 54 mm (bank-card size); the same markup is shown on screen and printed
+function staffCardHtml(p, c){
+  return `<div class="scard">
+    <div class="sc-top"><img class="sc-logo" src="logo-on-dark.png" alt="${esc(S.clinic.clinic_name)}"><span>STAFF ID</span></div>
+    <div class="sc-body">
+      <div class="sc-photo">${c.photo ? `<img src="${c.photo}" alt="">` : `<span>${esc(initials(p.full_name))}</span>`}</div>
+      <div class="sc-info"><div class="sc-name">${esc(p.full_name)}</div><div class="sc-role">${esc(ROLE_LABEL(p.role))}</div>
+        <div class="sc-id">${staffNo(c.card_no)}</div>
+        <div class="sc-meta">${c.blood_group ? `Blood group <b>${esc(c.blood_group)}</b><br>` : ""}Valid until ${fmtDate(c.valid_until)}</div></div>
+      ${qrImg(staffQRText(c.code), "sc-qr")}
+    </div></div>`;
+}
+function printStaffCards(list){
+  if(!list.length){ toast("Pick at least one card to print", true); return; }
+  doPrint(`<div class="scard-sheet">${list.map(([p, c]) => staffCardHtml(p, c)).join("")}</div>
+    <p class="scard-note">Cut along the dashed lines. Cards are 85.6 × 54 mm, the size of a bank card, so they fit standard ID holders.</p>`);
+}
+async function teamCards(D){
+  const {data, error} = await sb.from("staff_cards").select("*");
+  if(error){ $("teamBody").innerHTML = isMissing(error) ? `<p class="muted">ID cards need a one-time setup: run <b>staff-cards.sql</b> in Supabase (SQL Editor).</p>` : `<p class="error-box">${esc(error.message)}</p>`; return; }
+  TEAM.cards = data;
+  const card = id => data.find(c => c.staff_id === id), t = today();
+  TEAM.pick = TEAM.pick || new Set();
+  $("teamBody").innerHTML = `<div class="panel-head"><p class="muted" style="margin:0">Each card has its own QR code. Scan it to check who it belongs to and whether it’s still valid.</p>
+      <span class="actions" style="margin:0"><button class="btn ghost small" id="scScan">Scan a staff card</button><button class="btn small" id="scPrint">Print selected</button></span></div>
+    <div class="scard-grid">${D.staff.map(p => { const c = card(p.id);
+      return c ? `<div class="scard-item"><label class="tick"><input type="checkbox" data-scpick="${p.id}" ${TEAM.pick.has(p.id) ? "checked" : ""}> ${esc(p.full_name)}${c.valid_until < t ? ` <span class="chip s-out">Expired</span>` : ""}</label>
+          ${staffCardHtml(p, c)}
+          <div class="actions" style="margin:.4rem 0 0"><button class="btn ghost small" data-scedit="${p.id}">Edit</button><button class="btn ghost small" data-scone="${p.id}">Print</button><button class="btn ghost small" data-scnew="${p.id}">Lost card: new QR</button></div></div>`
+        : `<div class="scard-item"><b>${esc(p.full_name)}</b> <span class="muted">${esc(ROLE_LABEL(p.role))}</span>
+          <div class="scard-empty"><span class="muted">No ID card yet</span><button class="btn small" data-scedit="${p.id}">Make ID card</button></div></div>`; }).join("")}</div>`;
+  $("scScan").onclick = () => openScanner({title: "Scan a staff ID card", attendance: true});
+  $("scPrint").onclick = () => printStaffCards(D.staff.filter(p => TEAM.pick.has(p.id) && card(p.id)).map(p => [p, card(p.id)]));
+  $("teamBody").querySelectorAll("[data-scpick]").forEach(c => c.onchange = () => { c.checked ? TEAM.pick.add(c.dataset.scpick) : TEAM.pick.delete(c.dataset.scpick); });
+  $("teamBody").querySelectorAll("[data-scone]").forEach(b => b.onclick = () => { const p = D.staff.find(x => x.id === b.dataset.scone); printStaffCards([[p, card(p.id)]]); });
+  $("teamBody").querySelectorAll("[data-scedit]").forEach(b => b.onclick = () => cardForm(D.staff.find(x => x.id === b.dataset.scedit), card(b.dataset.scedit)));
+  $("teamBody").querySelectorAll("[data-scnew]").forEach(b => b.onclick = () => {
+    const p = D.staff.find(x => x.id === b.dataset.scnew);
+    const {close} = showModal(`<h2 style="margin-top:0">New QR for ${esc(p.full_name)}?</h2><p>Use this if the card is lost or was handed back. The old card’s QR stops working at once; print the new card for them.</p>
+      <div class="actions"><button class="btn danger" id="snGo">Make new QR</button><button class="btn ghost" id="snNo">Cancel</button></div>`, "New QR");
+    $("snNo").onclick = close;
+    $("snGo").onclick = e => busy(e.currentTarget, async () => {
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(10)), x => x.toString(16).padStart(2, "0")).join("");
+      const {error} = await sb.from("staff_cards").update({code, issued_at: today(), updated_at: new Date().toISOString()}).eq("staff_id", p.id);
+      if(error){ fail(error, "Couldn’t make a new QR"); return; }
+      close(); toast("New QR made. Print the new card."); teamCards(D);
+    });
+  });
+}
+// Square-ish passport photo, made small enough to keep with the card
+async function cardPhoto(file){
+  const bmp = await createImageBitmap(file);
+  const W = 300, H = 380, r = Math.max(W / bmp.width, H / bmp.height);
+  const sw = W / r, sh = H / r, sx = (bmp.width - sw) / 2, sy = Math.max(0, (bmp.height - sh) * 0.3);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  c.getContext("2d").drawImage(bmp, sx, sy, sw, sh, 0, 0, W, H);
+  return c.toDataURL("image/jpeg", 0.82);
+}
+function cardForm(p, c){
+  let photo = c?.photo || null;
+  const t = today(), year = addDays(t, 365);
+  const {el, close} = showModal(`<h2 style="margin-top:0">${c ? "Edit" : "Make"} ID card: ${esc(p.full_name)}</h2>
+    <div class="sc-edit"><div class="sc-photo big" id="cfPhoto"></div>
+      <div><div class="actions" style="margin:0"><label class="btn ghost small lab-pick">Take photo<input type="file" id="cfCam" accept="image/*" capture="user" hidden></label>
+        <label class="btn ghost small lab-pick">Choose photo<input type="file" id="cfFile" accept="image/*" hidden></label><button class="btn ghost small" id="cfNoPhoto" type="button">Remove</button></div>
+        <p class="muted" style="font-size:.85rem">A face photo against a plain wall works best. Optional.</p></div></div>
+    <div class="grid g2"><div><label for="cfBlood">Blood group <span class="muted" style="font-weight:400">(optional)</span></label><select id="cfBlood"><option value="">Not shown</option>${["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map(b => `<option ${c?.blood_group === b ? "selected" : ""}>${b}</option>`).join("")}</select></div>
+      <div><label for="cfValid">Valid until</label><input type="date" id="cfValid" min="${t}" value="${c?.valid_until || year}"></div></div>
+    <div class="actions"><button class="btn" id="cfGo">${c ? "Save card" : "Make card"}</button><button class="btn ghost" id="cfCancel" type="button">Cancel</button></div>`, "ID card");
+  const draw = () => { $("cfPhoto").innerHTML = photo ? `<img src="${photo}" alt="">` : `<span>${esc(initials(p.full_name))}</span>`; $("cfNoPhoto").hidden = !photo; };
+  const pick = async e => { const f = e.target.files[0]; e.target.value = ""; if(!f) return;
+    try{ photo = await cardPhoto(f); draw(); }catch(err){ toast("Couldn’t read that photo", true); } };
+  $("cfCam").onchange = pick; $("cfFile").onchange = pick;
+  $("cfNoPhoto").onclick = () => { photo = null; draw(); };
+  $("cfCancel").onclick = close;
+  draw();
+  $("cfGo").onclick = e => busy(e.currentTarget, async () => {
+    const valid = $("cfValid").value;
+    if(!valid || valid < t){ toast("Pick a valid-until date from today on", true); return; }
+    const row = {staff_id: p.id, photo, blood_group: $("cfBlood").value || null, valid_until: valid, updated_at: new Date().toISOString()};
+    const {error} = c ? await sb.from("staff_cards").update(row).eq("staff_id", p.id) : await sb.from("staff_cards").insert(row);
+    if(error){ fail(error, "Couldn’t save the card"); return; }
+    close(); toast(c ? "Card saved" : "ID card made"); TEAM.pick.add(p.id); teamCards(TEAM.D);
+  });
+}
+// Scanning someone's card
+async function staffCardScan(code){
+  const {data, error} = await sb.rpc("staff_card_lookup", {p_code: code});
+  if(error){ toast(isMissing(error) ? "ID cards need the one-time setup (staff-cards.sql)." : error.message, true); return; }
+  const x = data?.[0], t = today();
+  if(!x){
+    const {close} = showModal(`<h2 style="margin-top:0">Card not valid</h2><p class="error-box">This staff card isn’t recognised. It may have been replaced by a new card.</p>
+      <div class="actions"><button class="btn ghost" id="ssNo">Close</button></div>`, "Staff card"); $("ssNo").onclick = close; return;
+  }
+  const status = !x.active ? ["s-out", "Access turned off"] : x.valid_until < t ? ["s-out", `Expired ${fmtDate(x.valid_until)}`] : ["s-done", "Valid card"];
+  const isDoc = S.me.role === "doctor";
+  const todayLine = !isDoc ? "" : x.on_leave ? "On leave today." : !x.shift_start ? "Not rostered today." + (x.checked_in ? ` Checked in ${clockTime(x.checked_in)}.` : "")
+    : x.checked_in ? `Shift ${hm(x.shift_start)} – ${hm(x.shift_end)}. Checked in <b>${clockTime(x.checked_in)}</b>${localMin(x.checked_in) - tMin(x.shift_start) > (TEAM.D?.rules?.late_grace_min ?? 15) ? ` <span class="fee-due">(${localMin(x.checked_in) - tMin(x.shift_start)} min late)</span>` : ""}${x.checked_out ? `, out <b>${clockTime(x.checked_out)}</b>` : ""}.`
+    : `Shift ${hm(x.shift_start)} – ${hm(x.shift_end)}. <b>Not checked in yet.</b>`;
+  const {close} = showModal(`<div class="sc-scan"><div class="sc-photo big">${x.photo ? `<img src="${x.photo}" alt="">` : `<span>${esc(initials(x.full_name))}</span>`}</div>
+      <div><h2 style="margin:0">${esc(x.full_name)}</h2><p style="margin:.2rem 0">${esc(ROLE_LABEL(x.role))} · <b>${staffNo(x.card_no)}</b>${x.blood_group ? ` · blood ${esc(x.blood_group)}` : ""}</p>
+        <span class="chip ${status[0]}">${status[1]}</span></div></div>
+    ${todayLine ? `<p class="team-today" style="margin-top:.8rem">${todayLine}</p>` : ""}
+    <div class="actions">${isDoc ? `<button class="btn" id="ssMark">${x.checked_in ? "Correct today’s times" : "Mark present now"}</button><button class="btn ghost" id="ssStaff">Open Staff</button>` : ""}<button class="btn ghost" id="ssClose">Close</button></div>`, "Staff card");
+  $("ssClose").onclick = close;
+  if($("ssStaff")) $("ssStaff").onclick = () => { close(); TEAM.tab = "today"; goView("team"); };
+  if($("ssMark")) $("ssMark").onclick = async () => {
+    close();
+    try{ const D = await loadTeam(addDays(t, -1), t); const p = D.staff.find(s => s.id === x.staff_id) || {id: x.staff_id, full_name: x.full_name, role: x.role};
+      if(!x.checked_in){ const {error} = await sb.from("attendance").upsert({staff_id: x.staff_id, work_date: t, check_in: new Date().toISOString(), source: "manual", note: "Card scanned by the doctor"}, {onConflict: "staff_id,work_date"});
+        if(error){ fail(error, "Couldn’t mark present"); return; } toast(`${x.full_name} marked present at ${clockTime(Date.now())}`); if(S.view === "team") renderTeam(); }
+      else markAttendance(p, t, D);
+    }catch(e){ fail(e, "Couldn’t open attendance"); }
+  };
 }

@@ -18,6 +18,7 @@ const NOTIF_KINDS = {
   staff_not_in:       ["Not checked in yet", "Someone rostered hasn’t checked in 30 minutes after their shift started"],
   leave_request:      ["Leave request", "A staff member asks for leave"],
   followups_due:      ["Follow-ups due today", "Once a day, from 8 am, if any patients are due back"],
+  feedback:           ["Feedback or complaint", "Someone sends feedback, a complaint or a compliment from the clinic’s QR page"],
   task_assigned:      ["New task", "A task is given to someone", "The person the task is for"],
   task_done:          ["Task done", "A task is marked done", "The person who set the task"],
   leave_decided:      ["Leave approved or declined", "The doctor decides a leave request", "The person who asked"]
@@ -170,6 +171,7 @@ function openNotif(n){
   const mine = VIEWS[S.me.role].map(v => v[0]);
   if(where === "patient" && id && mine.includes("patients")) return goRecord(id);
   if(where === "home" || !where) return goView("home");
+  if(where === "feedback" && S.me.role === "doctor") return goView("feedback");
   if(mine.includes(where)) goView(where);
 }
 

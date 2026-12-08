@@ -20,12 +20,13 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612081200"></script>
-<script src="qr.js?v=202612081200"></script>
-<script src="analysis.js?v=202612081200"></script>
-<script src="labs.js?v=202612081200"></script>
-<script src="staff.js?v=202612081200"></script>
-<script src="notify.js?v=202612081200"></script>
+<script src="clinical-lists.js?v=202612081211"></script>
+<script src="qr.js?v=202612081211"></script>
+<script src="analysis.js?v=202612081211"></script>
+<script src="labs.js?v=202612081211"></script>
+<script src="staff.js?v=202612081211"></script>
+<script src="notify.js?v=202612081211"></script>
+<script src="fb.js?v=202612081211"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -243,6 +244,33 @@ button.qitem{cursor:pointer}
 .att-qr{width:200px;height:200px;background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line)}
 .att-qr-box>div{flex:1 1 260px}
 .att-msg{font-size:1.08rem}
+.fb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.7rem;margin:.2rem 0 .6rem}
+.fb-kpis>div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.7rem .85rem;display:flex;flex-direction:column}
+.fb-kpis b{font-size:1.6rem;line-height:1.1}
+.fb-kpis .muted{font-size:.84rem}
+.fb-stars{color:#d9a400;letter-spacing:.05em;white-space:nowrap}.fb-stars span{color:var(--line)}
+.fb-top{display:grid;grid-template-columns:1fr minmax(200px,280px);gap:1rem;align-items:start}
+@media (max-width:760px){.fb-top{grid-template-columns:1fr}}
+.fb-dist{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem}
+.fb-dist div{display:grid;grid-template-columns:2rem 1fr 2rem;gap:.5rem;align-items:center}
+.fb-dist i{height:.55rem;background:var(--grid);border-radius:99px;overflow:hidden;display:block}
+.fb-dist em{display:block;height:100%;background:#d9a400;border-radius:99px}
+.fb-list{list-style:none;margin:0;padding:0}
+.fb-list li{border:1px solid var(--line);border-radius:12px;padding:.8rem 1rem;margin-bottom:.7rem;background:var(--surface)}
+.fb-list li.fresh{border-left:4px solid var(--lime)}
+.fb-line{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;font-size:.9rem}
+.fb-list p{margin:.5rem 0 .3rem;white-space:pre-line}
+.fb-who{font-size:.86rem}
+.fb-note{background:var(--teal-wash);border-radius:8px;padding:.4rem .6rem;margin-top:.4rem;font-size:.9rem}
+.fb-poster{text-align:center;font-family:"Atkinson Hyperlegible",Arial,sans-serif;color:#111;padding-top:12mm}
+.fbp-logo{height:24mm}
+.fb-poster h1{font-size:30pt;margin:8mm 0 1mm}
+.fbp-ur{font-family:"Noto Nastaliq Urdu",serif;font-size:20pt;margin:0 0 3mm;line-height:2}
+.fbp-ur.small{font-size:13pt;margin-top:2mm}
+.fbp-sub{font-size:14pt;margin:2mm 0}
+.fbp-qr{width:105mm;height:105mm;margin:6mm auto;border:1.2mm solid #231f20;border-radius:6mm;padding:3mm;box-sizing:border-box}
+.fbp-qr img{width:100%;height:100%;display:block}
+.fbp-foot{font-size:11pt;color:#444;margin-top:6mm}
 .ma-ph{width:9.5rem;padding:.35rem .5rem}
 .lab-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
 .lab-head h3{margin-bottom:.4rem}
@@ -1100,13 +1128,14 @@ function playTransition(){
 
 function renderView(){
   if($("left")) $("left").hidden = false;
-  app.querySelector(".layout")?.classList.toggle("full", S.view === "home" || S.view === "stock" || S.view === "analysis" || S.view === "daycare" || S.view === "team");
+  app.querySelector(".layout")?.classList.toggle("full", S.view === "home" || S.view === "stock" || S.view === "analysis" || S.view === "daycare" || S.view === "team" || S.view === "feedback");
   if(S.view === "home") return renderHome();
   if(S.view === "analysis") return renderAnalysis();
   if(S.view === "stock") return renderStock();
   if(S.view === "daycare") return renderDaycareView();
   if(S.view === "tasks") return renderTasks();
   if(S.view === "team") return renderTeam();
+  if(S.view === "feedback") return S.me.role === "doctor" ? renderFeedback() : renderHome();
   if(S.view === "reception") renderReception();
   else if(S.view === "doctor") renderDoctor();
   else if(S.view === "pharmacy") renderPharmacy();
@@ -2940,6 +2969,7 @@ async function renderHome(){
     <div class="home-grid">
       <div class="home-col">
         ${role === "pharmacist" ? "" : `<section class="panel" id="hTargets"><h2>Today’s targets</h2><p class="muted">Loading…</p></section>`}
+        ${role === "doctor" ? `<section class="panel" id="hFeedback"><h2>Feedback & complaints</h2><p class="muted">Loading…</p></section>` : ""}
         <section class="panel" id="hTasks"><h2>${isDoc ? "Staff tasks" : "My tasks"}</h2><p class="muted">Loading…</p></section>
       </div>
       <div class="home-col">
@@ -3004,6 +3034,7 @@ async function refreshHome(){
 
   if($("hHow")) drawHomeAnalysis();
   if($("hLabs")) drawHomeLabs();
+  if($("hFeedback")) drawHomeFeedback();
   if($("hStock")){
     await loadMeds();
     const sb2 = $("hStock");

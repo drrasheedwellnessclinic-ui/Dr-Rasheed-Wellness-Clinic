@@ -28,7 +28,8 @@ insert into public.notification_settings (kind, enabled, roles) values
   ('leave_decided',      true,  '{}'),     -- goes to the person who asked
   ('staff_late',         true,  '{doctor}'),
   ('staff_not_in',       true,  '{doctor}'),
-  ('followups_due',      true,  '{receptionist,doctor}')
+  ('followups_due',      true,  '{receptionist,doctor}'),
+  ('feedback',           true,  '{doctor}')
 on conflict (kind) do nothing;
 
 create table if not exists public.notifications (
@@ -199,6 +200,22 @@ do $$ begin
     end $f$;
     drop trigger if exists attendance_notify on public.attendance;
     create trigger attendance_notify after insert or update on public.attendance for each row execute function public.notify_attendance();
+  end if;
+end $$;
+
+-- feedback from the public page (feedback.sql)
+do $$ begin
+  if to_regclass('public.feedback') is not null then
+    create or replace function public.notify_feedback() returns trigger language plpgsql security definer set search_path = public as $f$
+    begin
+      perform public.notify('feedback',
+        case new.kind when 'complaint' then 'New complaint' when 'compliment' then 'New compliment' when 'suggestion' then 'New suggestion' else 'New feedback' end,
+        coalesce(repeat('★', new.rating) || ' · ', '') || left(new.message, 90) || coalesce(' · ' || new.name, ''),
+        'feedback', 'fb:' || new.id, null, true);
+      return new;
+    end $f$;
+    drop trigger if exists feedback_notify on public.feedback;
+    create trigger feedback_notify after insert on public.feedback for each row execute function public.notify_feedback();
   end if;
 end $$;
 

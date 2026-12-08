@@ -20,12 +20,12 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612081136"></script>
-<script src="qr.js?v=202612081136"></script>
-<script src="analysis.js?v=202612081136"></script>
-<script src="labs.js?v=202612081136"></script>
-<script src="staff.js?v=202612081136"></script>
-<script src="notify.js?v=202612081136"></script>
+<script src="clinical-lists.js?v=202612081149"></script>
+<script src="qr.js?v=202612081149"></script>
+<script src="analysis.js?v=202612081149"></script>
+<script src="labs.js?v=202612081149"></script>
+<script src="staff.js?v=202612081149"></script>
+<script src="notify.js?v=202612081149"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -1036,6 +1036,7 @@ async function reprintSlip(visitId){
 function printSlip(p, ck){
   const c = S.clinic, when = new Date(ck.paid_at || Date.now()).toLocaleString("en-GB", {timeZone: CLINIC_TIME_ZONE, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true});
   const dupAt = new Date().toLocaleString("en-GB", {timeZone: CLINIC_TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true});
+  printAs(ck.duplicate ? "Queue slip duplicate" : "Queue slip", p.full_name, mr(p.mr_number), ck.token != null ? "token " + ck.token : "", String(ck.paid_at ? new Date(ck.paid_at).toLocaleDateString("en-CA", {timeZone: CLINIC_TIME_ZONE}) : today()));
   doPrint(`<div class="slip">${ck.duplicate ? `<div class="slip-dup">DUPLICATE SLIP</div>` : ""}<img class="slip-logo" src="logo-print.png" alt="${esc(c.clinic_name)}">
     ${c.address || c.phone ? `<div class="slip-addr">${esc(c.address)}${c.address && c.phone ? "<br>" : ""}${c.phone ? "Phone: " + esc(c.phone) : ""}</div>` : ""}
     <div class="slip-tl">Token</div><div class="slip-tok">${esc(ck.token)}</div>
@@ -1524,6 +1525,7 @@ async function showCheckin(raw){
 }
 function printCard(p){
   const c = S.clinic, n = clinicWaNumber();
+  printAs("Patient card", p.full_name, mr(p.mr_number));
   doPrint(`<div class="pcard">
     <div class="pc-left"><img class="pc-logo" src="logo-print.png" alt="${esc(c.clinic_name)}">
       <div class="pc-name">${esc(p.full_name)}</div><div class="pc-mr">${mr(p.mr_number)}</div>
@@ -2510,6 +2512,7 @@ async function medicineDetails(m){
 function printOrderList(){
   const list = S.reg.filter(m => ["low", "out"].includes(stockState(m).k));
   const c = S.clinic;
+  printAs("Medicine order list", today());
   doPrint(`${printHeader(null)}
     <h2>Medicines to order</h2>
     <table class="order"><thead><tr><th></th><th>Medicine</th><th class="r">In stock</th><th class="r">Keep at least</th><th class="r">Short by</th></tr></thead><tbody>
@@ -2561,7 +2564,7 @@ async function pickRxVisit(id){
     <img class="rx-preview" src="${W.rx.img}" alt="Prescription for ${esc(v.patients.full_name)}, ${fmtDate(v.visit_date)}">`;
   drawRxSend(v);
 }
-function rxFileName(v){ return `Prescription ${v.patients.full_name} ${fmtDate(v.visit_date)}`.replace(/[^\p{L}\p{N} _-]+/gu, " ").replace(/\s+/g, " ").trim() + ".pdf"; }
+function rxFileName(v){ return fileSafe(["Prescription", v.patients.full_name, mr(v.patients.mr_number), v.visit_date].join(" - ")) + ".pdf"; }
 const canShareFiles = () => { try{ return !!navigator.canShare && navigator.canShare({files: [new File(["x"], "x.pdf", {type: "application/pdf"})]}); }catch(_){ return false; } };
 function drawRxSend(v){
   const box = $("rxSend"); box.hidden = false;
@@ -3685,12 +3688,28 @@ function signatureBlock(){
   return `<div class="sig">${sig ? `<img src="${sig}" alt="Signature">` : ""}<div class="line"><b>${esc(c.doctor_name)}</b>${esc(c.qualifications)}</div></div>`;
 }
 let captureHtml = null;   // set while making a PDF: the next print is captured instead of printed
+// The file name a saved PDF gets: what it is, whose it is, and the date, e.g.
+// "Prescription - Sana Malik - DRW-00004 - 2026-12-08". Browsers use the page title for it.
+let printName = "";
+const fileSafe = t => String(t).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim();
+function printAs(...parts){ printName = fileSafe(parts.filter(x => x != null && String(x).trim() !== "").join(" - ")); }
 function doPrint(html){
+  const name = printName; printName = "";
   if(captureHtml){ const done = captureHtml; captureHtml = null; done(html); return; }
   const sheet = $("print-sheet");
   sheet.innerHTML = html;
   const imgs = [...sheet.querySelectorAll("img")].map(i => i.complete ? Promise.resolve() : i.decode().catch(() => {}));
-  Promise.all(imgs).then(() => window.print());
+  Promise.all(imgs).then(() => {
+    const before = document.title;
+    let back = null;
+    if(name){
+      document.title = name;
+      back = () => { if(document.title === name) document.title = before; removeEventListener("afterprint", back); };
+      addEventListener("afterprint", back);
+      setTimeout(back, 60000);
+    }
+    window.print();
+  });
 }
 function patientStrip(p, date){
   return `<div class="pt">
@@ -3709,6 +3728,7 @@ function clinicalBlock(v){
 function printVisit(v, items){
   const p = v.patients;
   items = homeMeds(items);   // in-clinic drips and injections are in the daycare box, not the take-home list
+  printAs("Prescription", p.full_name, mr(p.mr_number), v.visit_date);
   doPrint(`${printHeader(p)}
     ${patientStrip(p, v.visit_date)}
     ${clinicalBlock(v)}
@@ -3736,6 +3756,7 @@ async function printReceipt(visitId){
     else b.items.forEach(i => rows.push(`<tr><td class="n">${++n}</td><td>${esc(i.name)}</td><td>${esc(i.qty)}</td><td class="r">${money(i.price)}</td><td class="r">${money(Math.round(i.qty * i.price * 100) / 100)}</td></tr>`));
   }
   const total = list.reduce((a, b) => a + Number(b.amount), 0), paidAmt = list.filter(b => b.status === "paid").reduce((a, b) => a + Number(b.amount), 0);
+  printAs("Receipt", p.full_name, mr(p.mr_number), v.visit_date);
   const time = t => new Date(t).toLocaleString("en-GB", {timeZone: CLINIC_TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true});
   doPrint(`${printHeader(p)}
     ${patientStrip(p, v.visit_date)}
@@ -3751,6 +3772,7 @@ async function printReceipt(visitId){
 }
 function printRecord(p, visits){
   const done = visits.filter(v => v.diagnosis);
+  printAs("Medical record", p.full_name, mr(p.mr_number), today());
   doPrint(`${printHeader()}
     ${patientStrip(p, null)}
     <h2>Medical record: ${done.length} visit${done.length === 1 ? "" : "s"}</h2>

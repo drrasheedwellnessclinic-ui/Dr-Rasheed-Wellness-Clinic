@@ -353,7 +353,7 @@ function teamPay(D){
     if(error){ fail(error, "Couldn’t save the rules"); return; }
     toast("Rules saved"); renderTeamDoctor();
   });
-  $("tpPrint").onclick = () => doPrint(`<div style="font-family:Atkinson Hyperlegible,system-ui,sans-serif;color:#111;padding:6mm">
+  $("tpPrint").onclick = () => printAs("Staff attendance and pay", monthLabel(ym)) || doPrint(`<div style="font-family:Atkinson Hyperlegible,system-ui,sans-serif;color:#111;padding:6mm">
     <h2 style="margin:0">${esc(S.clinic.clinic_name)}: staff attendance and pay</h2><p style="margin:.2rem 0 4mm">${monthLabel(ym)}${ym === today().slice(0, 7) ? ` (up to ${fmtDate(today())})` : ""}</p>
     <table style="width:100%;border-collapse:collapse;font-size:10.5pt" border="1" cellpadding="5"><tr><th align="left">Staff</th><th>Rostered</th><th>Present</th><th>Late</th><th>Absent</th><th>Leave</th><th align="right">Salary</th><th align="right">Cut</th><th align="right">Pay</th></tr>
     ${rows.map(({p, m}) => `<tr><td>${esc(p.full_name)}</td><td align="center">${m.rostered}</td><td align="center">${m.present + m.late}</td><td align="center">${m.late}</td><td align="center">${m.absent}</td><td align="center">${m.leave + m.unpaid}${m.unpaid ? ` (${m.unpaid} unpaid)` : ""}</td>
@@ -400,7 +400,7 @@ async function teamQR(){
       <p class="muted" style="font-size:.88rem">Made ${fmtDate(String(data.made_at).slice(0, 10))}. If a photo of the code gets passed around, make a new one: the old print stops working straight away.</p>
       <div class="actions"><button class="btn" id="qrPrint">Print attendance QR</button><button class="btn ghost" id="qrNew">Make a new code</button></div></div></div>
     <p class="muted" style="font-size:.88rem">Later, a biometric (fingerprint or face) machine can send its punches here too; they’ll show alongside the QR scans.</p>`;
-  $("qrPrint").onclick = () => doPrint(`<div style="text-align:center;font-family:Atkinson Hyperlegible,system-ui,sans-serif;color:#111;padding-top:15mm">
+  $("qrPrint").onclick = () => printAs("Staff attendance QR code", S.clinic.clinic_name) || doPrint(`<div style="text-align:center;font-family:Atkinson Hyperlegible,system-ui,sans-serif;color:#111;padding-top:15mm">
     <img src="logo-print.png" style="height:22mm" alt=""><h1 style="font-size:26pt;margin:8mm 0 2mm">Staff attendance</h1>
     <p style="font-size:14pt;margin:0 0 8mm">Scan when you arrive and when you leave</p>${qrImg(attQRText(data.code), "").replace("<img ", '<img style="width:110mm;height:110mm" ')}
     <p style="font-size:11pt;margin-top:8mm">Open the camera on your phone and point it at the code.<br>Your phone must be signed in to the clinic app.</p></div>`);
@@ -455,6 +455,8 @@ function staffCardHtml(p, c){
 }
 function printStaffCards(list){
   if(!list.length){ toast("Pick at least one card to print", true); return; }
+  if(list.length === 1) printAs("Staff ID card", list[0][0].full_name, staffNo(list[0][1].card_no));
+  else printAs("Staff ID cards", list.map(([p]) => p.full_name.split(" ")[0]).join(" "), today());
   doPrint(`<div class="scard-sheet">${list.map(([p, c]) => staffCardHtml(p, c)).join("")}</div>
     <p class="scard-note">Cut along the dashed lines. Cards are 85.6 × 54 mm, the size of a bank card, so they fit standard ID holders.</p>`);
 }

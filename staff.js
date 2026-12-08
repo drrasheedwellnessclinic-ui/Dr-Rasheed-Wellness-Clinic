@@ -134,7 +134,7 @@ function leaveForm(forStaff, after){
     <div class="grid g2" style="margin-top:.5rem"><div><label for="lvFrom">From</label><input type="date" id="lvFrom" value="${addDays(today(), 1)}"></div>
       <div><label for="lvTo">To</label><input type="date" id="lvTo" value="${addDays(today(), 1)}"></div></div>
     <label for="lvWhy" style="margin-top:.5rem">Reason</label><input id="lvWhy" placeholder="e.g. family wedding, unwell" autocomplete="off">
-    ${isDoc ? `<label style="margin-top:.6rem"><input type="checkbox" id="lvPaid" checked> Paid leave (no salary cut)</label>` : `<p class="muted" style="font-size:.88rem">The doctor will approve or decline it. You’ll see the answer here.</p>`}
+    ${isDoc ? `<label class="tick" style="margin-top:.6rem"><input type="checkbox" id="lvPaid" checked> Paid leave (no salary cut)</label>` : `<p class="muted" style="font-size:.88rem">The doctor will approve or decline it. You’ll see the answer here.</p>`}
     <div class="actions"><button class="btn" id="lvGo">${isDoc ? "Add leave" : "Send request"}</button><button class="btn ghost" id="lvNo">Cancel</button></div>`, "Leave");
   $("lvNo").onclick = close;
   $("lvFrom").onchange = () => { if($("lvTo").value < $("lvFrom").value) $("lvTo").value = $("lvFrom").value; };
@@ -238,10 +238,10 @@ function teamRoster(D){
 function shiftForm(p, w, D){
   const s = D.shifts.find(x => x.staff_id === p.id && x.weekday === w);
   const {close} = showModal(`<h2 style="margin-top:0">${esc(p.full_name)}: ${WEEKDAYS_LONG[w]}</h2>
-    <label><input type="checkbox" id="sfOn" ${s ? "checked" : ""}> Works on ${WEEKDAYS_LONG[w]}s</label>
+    <label class="tick"><input type="checkbox" id="sfOn" ${s ? "checked" : ""}> Works on ${WEEKDAYS_LONG[w]}s</label>
     <div class="grid g2" id="sfTimes" style="margin-top:.5rem"><div><label for="sfStart">Starts</label><input type="time" id="sfStart" value="${String(s?.start_time || "09:00").slice(0, 5)}"></div>
       <div><label for="sfEnd">Ends</label><input type="time" id="sfEnd" value="${String(s?.end_time || "17:00").slice(0, 5)}"></div></div>
-    <label style="margin-top:.6rem"><input type="checkbox" id="sfAll"> Same for Monday to Saturday</label>
+    <label class="tick" style="margin-top:.6rem"><input type="checkbox" id="sfAll"> Same for Monday to Saturday</label>
     <div class="actions"><button class="btn" id="sfGo">Save</button><button class="btn ghost" id="sfNo">Cancel</button></div>`, "Shift");
   $("sfNo").onclick = close;
   const sync = () => { $("sfTimes").hidden = !$("sfOn").checked; }; $("sfOn").onchange = sync; sync();
@@ -260,7 +260,7 @@ function changeForm(D){
   const {close} = showModal(`<h2 style="margin-top:0">Change for a date</h2>
     <label for="cfWho">Staff member</label><select id="cfWho"><option value="*">Everyone (e.g. public holiday)</option>${D.staff.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join("")}</select>
     <label for="cfDate" style="margin-top:.5rem">Date</label><input type="date" id="cfDate" value="${addDays(today(), 1)}">
-    <label style="margin-top:.6rem"><input type="checkbox" id="cfOff" checked> Day off</label>
+    <label class="tick" style="margin-top:.6rem"><input type="checkbox" id="cfOff" checked> Day off</label>
     <div class="grid g2" id="cfTimes" hidden><div><label for="cfStart">Starts</label><input type="time" id="cfStart" value="09:00"></div><div><label for="cfEnd">Ends</label><input type="time" id="cfEnd" value="13:00"></div></div>
     <label for="cfNote" style="margin-top:.5rem">Note</label><input id="cfNote" placeholder="e.g. Eid holiday, swapped with Amad" autocomplete="off">
     <div class="actions"><button class="btn" id="cfGo">Save</button><button class="btn ghost" id="cfNo">Cancel</button></div>`, "Roster change");
@@ -291,7 +291,7 @@ function teamLeave(D){
   const decide = (id, ok) => {
     const l = D.leave.find(x => x.id === id);
     const {close} = showModal(`<h2 style="margin-top:0">${ok ? "Approve" : "Decline"} leave</h2><p>${line(l)}</p>
-      ${ok ? `<label><input type="checkbox" id="ldPaid" checked> Paid leave (no salary cut)</label>` : ""}
+      ${ok ? `<label class="tick"><input type="checkbox" id="ldPaid" checked> Paid leave (no salary cut)</label>` : ""}
       <label for="ldNote" style="margin-top:.5rem">Note to ${name(l.staff_id)} <span class="muted" style="font-weight:400">(optional)</span></label><input id="ldNote" autocomplete="off">
       <div class="actions"><button class="btn ${ok ? "" : "danger"}" id="ldGo">${ok ? "Approve" : "Decline"}</button><button class="btn ghost" id="ldNo">Cancel</button></div>`, "Leave");
     $("ldNo").onclick = close;

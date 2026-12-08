@@ -25,6 +25,7 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <script src="analysis.js"></script>
 <script src="labs.js"></script>
 <script src="staff.js"></script>
+<script src="notify.js"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -177,6 +178,28 @@ button.qitem{cursor:pointer}
 .chip{font-size:.78rem;padding:.15rem .55rem;border-radius:999px;white-space:nowrap}
 .s-waiting{background:var(--amber-wash);color:var(--amber)}
 .lab-box{margin-top:.4rem}
+.bell-btn{position:relative}
+.bell-n{position:absolute;top:-.45rem;right:-.45rem;min-width:1.15rem;height:1.15rem;padding:0 .25rem;border-radius:999px;background:var(--red);color:#fff;font-size:.68rem;font-weight:700;line-height:1.15rem;text-align:center;box-shadow:0 0 0 2px var(--paper)}
+.notif-panel{position:fixed;z-index:30;width:min(380px,calc(100vw - 16px));max-height:min(560px,calc(100dvh - 90px));display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);overflow:hidden}
+.np-head{display:flex;justify-content:space-between;align-items:center;padding:.7rem .9rem;border-bottom:1px solid var(--line)}
+.np-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
+.np-list li button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:.1rem;width:100%;padding:.6rem .9rem .6rem 1.4rem;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
+.np-list li button:hover,.np-list li button:focus-visible{background:var(--surface)}
+.np-list li button span{font-size:.9rem}
+.np-list li button small{color:var(--ink-soft);font-size:.78rem}
+.np-list li.unread button{background:var(--teal-wash)}
+.np-list li.unread button::before{content:"";position:absolute;left:.6rem;top:1rem;width:.45rem;height:.45rem;border-radius:50%;background:var(--teal)}
+.np-list li:not(.unread) b{font-weight:600;color:var(--ink-soft)}
+.np-empty{padding:1rem .9rem;margin:0}
+.np-foot{display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:center;padding:.6rem .9rem;border-top:1px solid var(--line);font-size:.86rem}
+.np-foot label{display:flex;gap:.35rem;align-items:center;margin:0;font-weight:400}
+.notif-pop{position:fixed;z-index:40;right:16px;top:76px;max-width:min(360px,calc(100vw - 32px));display:flex;gap:.6rem;align-items:flex-start;text-align:left;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:10px;padding:.7rem .9rem;box-shadow:0 10px 28px rgba(0,0,0,.18);cursor:pointer;transform:translateY(-12px);opacity:0;transition:transform .25s,opacity .25s}
+.notif-pop.on{transform:none;opacity:1}
+.notif-pop>span:last-child{display:flex;flex-direction:column;gap:.1rem;font-size:.9rem}
+.np-ic svg{width:20px;height:20px;color:var(--teal)}
+.ns-t td,.ns-t th{text-align:center;vertical-align:top}.ns-t td:first-child,.ns-t th:first-child{text-align:left}
+.ns-t td.muted{text-align:left;font-size:.88rem}
+.ns-off td:first-child b{color:var(--ink-soft)}
 .team-grid{columns:3 320px;column-gap:1rem}
 .team-grid .panel{margin:0 0 1rem;break-inside:avoid}
 .team-today{font-size:1.05rem}
@@ -235,6 +258,8 @@ button.qitem{cursor:pointer}
 label{display:block;font-size:.85rem;color:var(--ink-soft);margin-bottom:.2rem}
 input,select,textarea{width:100%;padding:.55rem .6rem;border:1px solid var(--line);border-radius:7px;background:var(--paper)}
 input:disabled,textarea:disabled{opacity:.75}
+input[type=checkbox],input[type=radio]{width:auto;padding:0;accent-color:var(--teal);transform:scale(1.15)}
+label.tick,.np-foot label,.ns-check{display:flex;align-items:center;gap:.5rem;color:var(--ink);font-size:.95rem;margin:.35rem 0}
 textarea{min-height:4.5rem;resize:vertical}
 .grid{display:grid;gap:.75rem}
 .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
@@ -1003,7 +1028,7 @@ function renderShell(){
   app.innerHTML = `<header class="top"><div class="bar">
       <div class="brand" id="brand"><a href="#" id="homeLink" class="brand-link" title="Go to the dashboard" aria-label="Dashboard"><img class="brand-logo lt" src="logo-print.png" alt="${esc(S.clinic.clinic_name)}"><img class="brand-logo dk" src="logo-on-dark.png" alt="${esc(S.clinic.clinic_name)}"></a><small>${esc(S.me.full_name)}<br>${ROLE_NAME[S.me.role]}</small></div>
       ${tabs.length > 1 ? `<div class="tabs" role="group" aria-label="Screen"><button class="tab-home" data-view="home" aria-pressed="${S.view === "home"}" aria-label="Dashboard" title="Dashboard"><img class="d-lt" src="transition-d.png" alt=""><img class="d-dk" src="transition-d-dark.png" alt=""></button>${tabs.map(([k,l]) => `<button data-view="${k}" aria-pressed="${S.view===k}">${l}</button>`).join("")}</div>` : ""}
-      <div class="who"><button class="btn ghost small icon-btn" id="themeBtn"></button><button class="btn ghost small" id="pwBtn">Change password</button><button class="btn ghost small" id="outBtn">Sign out</button></div>
+      <div class="who"><button class="btn ghost small icon-btn bell-btn" id="bellBtn" aria-label="Notifications"></button><button class="btn ghost small icon-btn" id="themeBtn"></button><button class="btn ghost small" id="pwBtn">Change password</button><button class="btn ghost small" id="outBtn">Sign out</button></div>
     </div></header>
     <main><div class="layout"><section id="left"></section><section id="right"></section></div></main>`;
   app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { if(S.view === b.dataset.view) return; S.view = b.dataset.view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); playTransition(); });
@@ -1013,6 +1038,7 @@ function renderShell(){
   updateTaskBadge();
   $("pwBtn").onclick = showPasswordDialog;
   drawThemeBtn();
+  drawBell();
   renderView();
 }
 
@@ -1071,9 +1097,11 @@ function startLive(){
     .on("postgres_changes", {event:"*", schema:"public", table:"tasks"}, onTaskChange)
     .on("postgres_changes", {event:"*", schema:"public", table:"bills"}, scheduleRefresh)
     .on("postgres_changes", {event:"*", schema:"public", table:"stock_moves"}, scheduleRefresh)
+    .on("postgres_changes", {event:"INSERT", schema:"public", table:"notifications", filter:`user_id=eq.${S.me.id}`}, () => loadNotifs())
     .subscribe();
   poll = setInterval(() => { refreshList(); checkAccess(); }, 60000);
   document.addEventListener("visibilitychange", onVisible);
+  startNotifs();
 }
 // If the doctor turns someone's access off while they're signed in, sign them out with a clear message
 async function checkAccess(){
@@ -1092,6 +1120,7 @@ function stopLive(){
   if(channel){ sb.removeChannel(channel); channel = null; }
   clearInterval(poll); poll = null;
   document.removeEventListener("visibilitychange", onVisible);
+  stopNotifs();
 }
 function onVisible(){
   if(document.visibilityState === "visible") checkAccess(); if(document.visibilityState === "visible") refreshList(); }
@@ -3322,11 +3351,12 @@ let setTab = "staff";
 function renderSettings(){
   const tabs = [["staff", "Staff logins", "Add staff logins, change names and roles, turn access off or on"],
                 ["clinic", "Clinic details", "Printed on every prescription, plus fees, WhatsApp and signature"],
+                ["notif", "Notifications", "What the bell announces and who hears about it"],
                 ["look", "Appearance", "Light or dark, text size, animations and a compact layout"]];
   $("left").innerHTML = `<h2>Settings</h2><p class="muted" style="margin:.2rem 0 0;font-size:.92rem">Only you can see and change these.</p>
     <div class="setnav" role="group" aria-label="Settings sections">${tabs.map(([k, l, d]) => `<button class="setbtn" data-set="${k}" aria-pressed="${setTab === k}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>`;
   $("left").querySelectorAll("[data-set]").forEach(b => b.onclick = () => { setTab = b.dataset.set; renderSettings(); });
-  setTab === "staff" ? renderStaff() : setTab === "look" ? renderLookSettings() : renderClinicSettings();
+  setTab === "staff" ? renderStaff() : setTab === "look" ? renderLookSettings() : setTab === "notif" ? renderNotifSettings() : renderClinicSettings();
 }
 function renderLookSettings(){
   const groups = [

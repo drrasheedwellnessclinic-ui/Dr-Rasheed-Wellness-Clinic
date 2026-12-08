@@ -447,14 +447,11 @@ const initials = name => String(name || "").split(/\s+/).filter(Boolean).slice(0
 // One card, 85.6 × 54 mm (bank-card size); the same markup is shown on screen and printed
 function staffCardHtml(p, c){
   return `<div class="scard">
-    <div class="sc-top"><img class="sc-logo" src="logo-on-dark.png" alt="${esc(S.clinic.clinic_name)}"><span>STAFF ID</span></div>
-    <div class="sc-body">
-      <div class="sc-photo">${c.photo ? `<img src="${c.photo}" alt="">` : `<span>${esc(initials(p.full_name))}</span>`}</div>
-      <div class="sc-info"><div class="sc-name">${esc(p.full_name)}</div><div class="sc-role">${esc(ROLE_LABEL(p.role))}</div>
-        <div class="sc-id">${staffNo(c.card_no)}</div>
-        <div class="sc-meta">${c.blood_group ? `Blood group <b>${esc(c.blood_group)}</b><br>` : ""}Valid until ${fmtDate(c.valid_until)}</div></div>
-      ${qrImg(staffQRText(c.code), "sc-qr")}
-    </div></div>`;
+    <div class="sc-side"><img class="sc-logo" src="logo-on-dark.png" alt="${esc(S.clinic.clinic_name)}">
+      <div class="sc-photo">${c.photo ? `<img src="${c.photo}" alt="">` : `<span>${esc(initials(p.full_name))}</span>`}</div><div class="sc-tag">STAFF</div></div>
+    <div class="sc-main"><div class="sc-name">${esc(p.full_name)}</div><div class="sc-role">${esc(ROLE_LABEL(p.role))}</div><div class="sc-bar"></div>
+      <div class="sc-row"><div class="sc-meta">Staff ID<br><span class="sc-id">${staffNo(c.card_no)}</span>${c.blood_group ? `<br>Blood group ${esc(c.blood_group)}` : ""}<br>Valid until ${fmtDate(c.valid_until)}</div>
+        ${window.ClinicQR ? `<img class="sc-qr" alt="QR code" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(ClinicQR.svg(staffQRText(c.code), "L"))}">` : ""}</div></div></div>`;
 }
 function printStaffCards(list){
   if(!list.length){ toast("Pick at least one card to print", true); return; }

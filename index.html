@@ -20,13 +20,13 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612081226"></script>
-<script src="qr.js?v=202612081226"></script>
-<script src="analysis.js?v=202612081226"></script>
-<script src="labs.js?v=202612081226"></script>
-<script src="staff.js?v=202612081226"></script>
-<script src="notify.js?v=202612081226"></script>
-<script src="fb.js?v=202612081226"></script>
+<script src="clinical-lists.js?v=202612081251"></script>
+<script src="qr.js?v=202612081251"></script>
+<script src="analysis.js?v=202612081251"></script>
+<script src="labs.js?v=202612081251"></script>
+<script src="staff.js?v=202612081251"></script>
+<script src="notify.js?v=202612081251"></script>
+<script src="fb.js?v=202612081251"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -3066,24 +3066,71 @@ async function refreshHome(){
   box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => goView(b.dataset.go));
   wireTaskButtons(box, refreshHome);
 }
-async function loadNews(){
-  const box = $("hNews"); if(!box) return;
-  const isDoc = S.me.role === "doctor";
+// Health headlines: the clinic's own news function if it is set up in Supabase, otherwise read the
+// public feeds through a converter. The last good list is kept for an hour on this device.
+const NEWS_FEEDS = [
+  {source: "Pakistan health news", url: "https://news.google.com/rss/search?q=" + encodeURIComponent('(dengue OR malaria OR cholera OR typhoid OR measles OR polio OR influenza OR "heat stroke" OR heatwave OR smog OR outbreak OR "health advisory" OR NIH) Pakistan when:14d') + "&hl=en-PK&gl=PK&ceid=PK:en"},
+  {source: "WHO", url: "https://www.who.int/rss-feeds/news-english.xml"}
+];
+function newsTidy(items){
+  const seen = new Set(), cutoff = Date.now() - 30 * 864e5;
+  return items.filter(i => i.title && /^https?:\/\//.test(i.link || ""))
+    .filter(i => !i.date || Date.parse(i.date) > cutoff)
+    .filter(i => { const k = i.title.toLowerCase().slice(0, 60); if(seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => (b.date ? Date.parse(b.date) : 0) - (a.date ? Date.parse(a.date) : 0)).slice(0, 12);
+}
+const newsDate = d => { if(!d) return null; const t = String(d).trim(), x = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(t) ? new Date(t.replace(" ", "T") + "Z") : new Date(t); return isNaN(+x) ? null : x.toISOString(); };
+const newsTitle = (title, source) => { title = String(title || "").replace(/\s+/g, " ").trim(); return source && title.endsWith(" - " + source) ? title.slice(0, -(" - " + source).length) : title; };
+async function newsViaConverter(f){
+  // 1) rss2json turns the feed into JSON
+  try{
+    const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(f.url), {signal: AbortSignal.timeout(9000)});
+    const j = await r.json();
+    if(j.status === "ok" && Array.isArray(j.items)) return j.items.map(i => { const src = (i.author && f.source !== "WHO") ? i.author : f.source;
+      return {title: newsTitle(i.title, i.author), link: i.link, source: src, date: newsDate(i.pubDate)}; });
+  }catch(e){}
+  // 2) or fetch the feed as it is and read it here
+  try{
+    const r = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(f.url), {signal: AbortSignal.timeout(9000)});
+    const xml = new DOMParser().parseFromString(await r.text(), "text/xml");
+    return [...xml.querySelectorAll("item")].map(it => { const g = n => it.getElementsByTagName(n)[0]?.textContent || "", src = g("source") || f.source;
+      return {title: newsTitle(g("title"), g("source")), link: g("link").trim(), source: src, date: newsDate(g("pubDate"))}; });
+  }catch(e){}
+  return null;
+}
+async function fetchNews(force){
+  if(!force){ try{ const c = JSON.parse(localStorage.getItem("drw.news") || "null"); if(c && Date.now() - c.at < 36e5 && c.items.length) return {items: c.items, at: c.at}; }catch(e){} }
   let items = null;
   try{
     const {data, error} = await sb.functions.invoke("health-news");
-    if(!error && data && Array.isArray(data.items)) items = data.items;
-  }catch(e){ /* not set up yet */ }
-  if(!$("hNews")) return;
+    if(!error && data && Array.isArray(data.items) && data.items.length) items = data.items;
+  }catch(e){ /* the news function isn't set up: use the converter */ }
   if(!items){
-    box.innerHTML = `<h2>Health news</h2>${isDoc ? `<p class="muted" style="font-size:.9rem">Shows recent health news from Pakistan and WHO (dengue, outbreaks, smog, heat) so you can warn patients. It needs a one-time setup in Supabase: deploy the <b>health-news</b> function.</p>` : `<p class="muted">Not available yet.</p>`}`;
+    const lists = await Promise.all(NEWS_FEEDS.map(newsViaConverter));
+    if(lists.some(Boolean)) items = newsTidy(lists.filter(Boolean).flat());
+  }
+  if(items && items.length){ try{ localStorage.setItem("drw.news", JSON.stringify({at: Date.now(), items})); }catch(e){} return {items, at: Date.now()}; }
+  try{ const c = JSON.parse(localStorage.getItem("drw.news") || "null"); if(c && c.items.length) return {items: c.items, at: c.at, stale: true}; }catch(e){}
+  return items ? {items: [], at: Date.now()} : null;
+}
+async function loadNews(force){
+  const box = $("hNews"); if(!box) return;
+  const isDoc = S.me.role === "doctor";
+  if(force) box.innerHTML = `<h2>Health news</h2><p class="muted">Loading the latest headlines…</p>`;
+  const res = await fetchNews(force);
+  if(!$("hNews")) return;
+  if(!res){
+    box.innerHTML = `<h2>Health news</h2><p class="muted">Couldn’t reach the news right now. Check the internet connection.</p><div class="actions"><button class="btn ghost small" id="newsRetry">Try again</button></div>`;
+    $("newsRetry").onclick = () => loadNews(true);
     return;
   }
+  const items = res.items;
   const when = d => { if(!d) return ""; const days = Math.round((Date.now() - Date.parse(d)) / 86400000); return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`; };
-  box.innerHTML = `<h2>Health news</h2><p class="muted" style="margin-top:0;font-size:.9rem">Recent headlines from Pakistan and WHO. Read the full story before advising patients.</p>
+  box.innerHTML = `<div class="panel-head"><h2>Health news</h2><button class="btn ghost small" id="newsRefresh" title="Load the latest headlines">Refresh</button></div><p class="muted" style="margin-top:0;font-size:.9rem">Recent headlines from Pakistan and WHO. Read the full story before advising patients.${res.stale ? ` <b>Showing headlines from ${clockTime(res.at)}; couldn’t refresh just now.</b>` : ""}</p>
     ${items.length ? `<ul class="news">${items.map((it, i) => `<li><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.title)}</a>
       <span class="muted">${esc(it.source)}${it.date ? " · " + when(it.date) : ""}</span>
       ${isDoc ? `<button class="btn ghost small" data-news="${i}">Message patients about this</button>` : ""}</li>`).join("")}</ul>` : `<p class="muted">No health news in the last few weeks.</p>`}`;
+  if($("newsRefresh")) $("newsRefresh").onclick = () => loadNews(true);
   box.querySelectorAll("[data-news]").forEach(b => b.onclick = () => {
     const it = items[+b.dataset.news];
     W.body = `Assalam-o-Alaikum {name},\n\n[Your advice to patients about: ${it.title}]\n\n{clinic}`;

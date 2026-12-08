@@ -59,7 +59,7 @@ textarea{min-height:120px;resize:vertical}
 .thanks .tick{width:64px;height:64px;border-radius:50%;background:var(--lime);display:grid;place-items:center;margin:0 auto 12px;font-size:2rem}
 .thanks button{margin-top:12px;background:none;border:1.5px solid var(--ink);border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
 footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
-.hp{position:absolute;left:-9999px}
+.hp{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;clip-path:inset(50%);border:0;padding:0}
 [dir="rtl"] body,[dir="rtl"] input,[dir="rtl"] textarea,[dir="rtl"] button{font-family:"Noto Nastaliq Urdu","Atkinson Hyperlegible",serif}
 [dir="rtl"] body{line-height:2}
 [dir="rtl"] .kind{text-align:right}
@@ -67,6 +67,62 @@ footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
 [dir="rtl"] .hero::after{right:auto;left:-55px}
 .skel{color:var(--soft)}
 @media (max-width:380px){.kinds,.two{grid-template-columns:1fr}}
+
+/* ---- interactive form ---- */
+.prog{display:flex;gap:6px;margin:2px 0 14px}
+.prog i{flex:1;height:5px;border-radius:9px;background:var(--line);overflow:hidden;position:relative}
+.prog i::after{content:"";position:absolute;inset:0;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .35s ease}
+.prog i.on::after{transform:scaleX(1)}
+[dir="rtl"] .prog i::after{transform-origin:right}
+.step{animation:stepIn .32s ease both}
+@keyframes stepIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.q{font-size:1.25rem;font-weight:700;margin:0 0 4px}
+.sub{color:var(--soft);margin:0 0 14px}
+.faces{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.face{background:none;border:2px solid transparent;border-radius:16px;padding:8px 2px 6px;cursor:pointer;font:inherit;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .15s,background .2s,border-color .2s}
+.face .e{font-size:2.6rem;line-height:1;filter:grayscale(.35);transition:transform .2s,filter .2s}
+.face small{font-size:.76rem;color:var(--soft);text-align:center;line-height:1.2}
+.face:hover .e{transform:scale(1.12);filter:none}
+.face:active{transform:scale(.94)}
+.face[aria-pressed="true"]{background:var(--lime-wash);border-color:var(--ink)}
+.face[aria-pressed="true"] .e{filter:none;animation:pop .45s ease}
+.face[aria-pressed="true"] small{color:var(--ink);font-weight:700}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(-8deg)}70%{transform:scale(.95) rotate(4deg)}100%{transform:scale(1.1)}}
+.alt{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.alt button{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:.92rem;cursor:pointer;color:var(--ink)}
+.alt button:hover{border-color:var(--ink)}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:9px 14px;font:inherit;font-size:.95rem;cursor:pointer;color:var(--ink);transition:transform .12s,background .2s}
+.tag:active{transform:scale(.95)}
+.tag[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.tag[aria-pressed="true"]::before{content:"✓ "}
+.tag.bad[aria-pressed="true"]{background:var(--red);border-color:var(--red)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.seg button{flex:1 1 auto;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:.9rem;cursor:pointer;color:var(--ink)}
+.seg button[aria-pressed="true"]{border-color:var(--ink);background:var(--lime-wash);font-weight:700}
+.count{text-align:right;font-size:.8rem;color:var(--soft);margin-top:4px}
+[dir="rtl"] .count{text-align:left}
+.more{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:#fcfcfa}
+.more summary{cursor:pointer;padding:12px 0;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:"＋";font-weight:400}
+.more[open] summary::after{content:"－"}
+.more[open]{padding-bottom:12px}
+.nav{display:flex;gap:10px;margin-top:16px}
+.nav .back{flex:none;background:none;border:1.5px solid var(--line);border-radius:12px;padding:0 16px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink)}
+.nav .send{margin:0;flex:1}
+.chosen{display:inline-flex;align-items:center;gap:6px;background:var(--lime-wash);border-radius:999px;padding:3px 12px 3px 6px;font-size:.9rem;margin-bottom:10px}
+.chosen .e{font-size:1.3rem}
+.thanks .tick{animation:tickIn .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes tickIn{from{transform:scale(0)}to{transform:scale(1)}}
+.review{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:#fff;border:1.5px solid var(--ink);border-radius:12px;padding:11px 16px;font-weight:700;text-decoration:none}
+.review span{color:#e0a800;letter-spacing:.05em}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+.share{display:block;margin:18px auto 0;background:none;border:0;color:var(--soft);font:inherit;text-decoration:underline;cursor:pointer}
+.card{animation:stepIn .4s ease both}
+#info .card:nth-child(2){animation-delay:.05s}#info .card:nth-child(3){animation-delay:.1s}#info .card:nth-child(4){animation-delay:.15s}
+.copy{background:none;border:1px solid var(--line);border-radius:8px;padding:3px 10px;font:inherit;font-size:.82rem;cursor:pointer;margin-top:8px;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -85,42 +141,14 @@ footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
   <div id="info"></div>
 
   <section class="card fb" id="fbCard" aria-labelledby="fbH">
-    <div id="fbForm">
-      <h2 id="fbH" data-t="fbTitle">Tell us how we did</h2>
-      <p data-t="fbIntro">Your feedback goes straight to the doctor. Complaints are taken seriously and looked into.</p>
-      <div class="kinds" role="group" aria-label="What is this about?">
-        <button type="button" class="kind" data-k="feedback" aria-pressed="true"><b data-t="kFeedback">Feedback</b><span data-t="kFeedbackD">How was your visit?</span></button>
-        <button type="button" class="kind" data-k="complaint" aria-pressed="false"><b data-t="kComplaint">Complaint</b><span data-t="kComplaintD">Something went wrong</span></button>
-        <button type="button" class="kind" data-k="suggestion" aria-pressed="false"><b data-t="kSuggestion">Suggestion</b><span data-t="kSuggestionD">An idea to improve</span></button>
-        <button type="button" class="kind" data-k="compliment" aria-pressed="false"><b data-t="kCompliment">Compliment</b><span data-t="kComplimentD">Thank someone</span></button>
-      </div>
-      <label id="rateL" data-t="rate">Your rating</label>
-      <div class="stars" role="group" aria-labelledby="rateL">
-        <button type="button" class="star" data-s="1" aria-label="1 star" aria-pressed="false">★</button><button type="button" class="star" data-s="2" aria-label="2 stars" aria-pressed="false">★</button><button type="button" class="star" data-s="3" aria-label="3 stars" aria-pressed="false">★</button><button type="button" class="star" data-s="4" aria-label="4 stars" aria-pressed="false">★</button><button type="button" class="star" data-s="5" aria-label="5 stars" aria-pressed="false">★</button>
-      </div>
-      <label for="msg" data-t="msg">Your message</label>
-      <textarea id="msg" maxlength="2000" dir="auto"></textarea>
-      <label for="nm"><span data-t="name">Your name</span> <small data-t="opt">(optional)</small></label>
-      <input id="nm" maxlength="80" autocomplete="name" dir="auto">
-      <div class="two">
-        <div><label for="ph"><span data-t="phone">Phone</span> <small data-t="opt">(optional)</small></label><input id="ph" inputmode="tel" maxlength="30" autocomplete="tel" placeholder="03xx xxxxxxx"></div>
-        <div><label for="mrn"><span data-t="mr">MR number</span> <small data-t="opt">(optional)</small></label><input id="mrn" maxlength="20" placeholder="DRW-00012" autocomplete="off"></div>
-      </div>
-      <label for="vd"><span data-t="visit">Date of visit</span> <small data-t="opt">(optional)</small></label>
-      <input id="vd" type="date">
-      <input class="hp" id="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <p class="err" id="err" role="alert"></p>
-      <button class="send" id="send" type="button" data-t="send">Send to the doctor</button>
-      <p class="note" data-t="privacy">Leave your phone number if you'd like us to get back to you. It is seen only by the doctor.</p>
-    </div>
-    <div class="thanks" id="thanks" hidden>
-      <div class="tick" aria-hidden="true">✓</div>
-      <h2 style="justify-content:center" data-t="thanks">Thank you!</h2>
-      <p id="thanksMsg" data-t="thanksMsg">Your message has reached the doctor.</p>
-      <button type="button" id="again" data-t="again">Send another</button>
-    </div>
+    <h2 id="fbH" data-t="fbTitle">Tell us how we did</h2>
+    <div class="prog" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div id="fbStep"></div>
   </section>
+  <button class="share" id="share" type="button" data-t="share">Share this page</button>
   <footer id="foot"></footer>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <input class="hp" id="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
@@ -129,34 +157,58 @@ const SUPABASE_KEY = "sb_publishable_A6yG_seBWEqHxyd-xRQbYw_JF5cFE-s";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const T = {
-  en: {call:"Call", dir:"Directions", fbTitle:"Tell us how we did", fbIntro:"Your feedback goes straight to the doctor. Complaints are taken seriously and looked into.",
-    kFeedback:"Feedback", kFeedbackD:"How was your visit?", kComplaint:"Complaint", kComplaintD:"Something went wrong", kSuggestion:"Suggestion", kSuggestionD:"An idea to improve",
-    kCompliment:"Compliment", kComplimentD:"Thank someone", rate:"Your rating", msg:"Your message", name:"Your name", opt:"(optional)", phone:"Phone", mr:"MR number",
-    visit:"Date of visit", send:"Send to the doctor", privacy:"Leave your phone number if you'd like us to get back to you. It is seen only by the doctor.",
-    thanks:"Thank you!", thanksMsg:"Your message has reached the doctor.", thanksComplaint:"Your complaint has reached the doctor. We'll look into it.", again:"Send another",
-    hours:"Timings", address:"Address", about:"About the clinic", services:"Services", needMsg:"Please write a few words.", sending:"Sending…",
-    failed:"It couldn't be sent. Check your internet and try again.", ph_fb:"What went well, and what could be better?", ph_co:"What happened? When, and who was involved?",
-    ph_su:"What would you like us to do?", ph_cm:"Who would you like to thank, and why?", lang:"اردو"},
-  ur: {call:"کال کریں", dir:"راستہ", fbTitle:"ہمیں اپنی رائے دیں", fbIntro:"آپ کی رائے براہِ راست ڈاکٹر تک پہنچتی ہے۔ شکایات کو سنجیدگی سے دیکھا جاتا ہے۔",
-    kFeedback:"رائے", kFeedbackD:"آپ کا وزٹ کیسا رہا؟", kComplaint:"شکایت", kComplaintD:"کچھ غلط ہوا", kSuggestion:"تجویز", kSuggestionD:"بہتری کا مشورہ",
-    kCompliment:"تعریف", kComplimentD:"کسی کا شکریہ", rate:"آپ کی ریٹنگ", msg:"آپ کا پیغام", name:"آپ کا نام", opt:"(اختیاری)", phone:"فون", mr:"ایم آر نمبر",
-    visit:"وزٹ کی تاریخ", send:"ڈاکٹر کو بھیجیں", privacy:"اگر آپ جواب چاہتے ہیں تو اپنا فون نمبر لکھیں۔ یہ صرف ڈاکٹر دیکھتے ہیں۔",
-    thanks:"شکریہ!", thanksMsg:"آپ کا پیغام ڈاکٹر تک پہنچ گیا ہے۔", thanksComplaint:"آپ کی شکایت ڈاکٹر تک پہنچ گئی ہے۔ ہم اسے دیکھیں گے۔", again:"ایک اور بھیجیں",
-    hours:"اوقات", address:"پتہ", about:"کلینک کے بارے میں", services:"سہولیات", needMsg:"براہِ کرم چند الفاظ لکھیں۔", sending:"بھیجا جا رہا ہے…",
-    failed:"پیغام نہیں بھیجا جا سکا۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔", ph_fb:"کیا اچھا لگا اور کیا بہتر ہو سکتا ہے؟", ph_co:"کیا ہوا؟ کب اور کس کے ساتھ؟",
-    ph_su:"آپ کیا چاہیں گے کہ ہم کریں؟", ph_cm:"آپ کس کا شکریہ ادا کرنا چاہتے ہیں اور کیوں؟", lang:"English"}
+  en: {call:"Call", dir:"Directions", fbTitle:"Tell us how we did", share:"Share this page", copied:"Copied", copy:"Copy address",
+    q1:"How was your visit today?", s1:"Tap a face. It takes less than a minute.", f1:"Very bad", f2:"Bad", f3:"Okay", f4:"Good", f5:"Excellent",
+    altComplaint:"I want to make a complaint", altSuggestion:"I have a suggestion",
+    q2good:"What went well?", q2bad:"What could be better?", q2c:"What is the complaint about?", q2s:"What is the suggestion about?", s2:"Tap all that apply.",
+    kind:"This is a", kFeedback:"Feedback", kComplaint:"Complaint", kSuggestion:"Suggestion", kCompliment:"Compliment",
+    q3:"Anything you'd like to add?", s3opt:"Optional, but it helps us understand.", s3req:"Please tell us what happened.",
+    ph_fb:"What went well, and what could be better?", ph_co:"What happened? When, and who was involved?", ph_su:"What would you like us to do?", ph_cm:"Who would you like to thank, and why?",
+    reply:"Want a reply? Add your details", name:"Your name", phone:"Phone", mr:"MR number", visit:"Date of visit", opt:"(optional)",
+    next:"Next", back:"Back", send:"Send to the doctor", sending:"Sending…", needMsg:"Please write a few words, or go back and tap a topic.",
+    failed:"It couldn't be sent. Check your internet and try again.", privacy:"Your phone number is seen only by the doctor.",
+    thanks:"Thank you!", thanksMsg:"Your message has reached the doctor.", thanksComplaint:"Your complaint has reached the doctor. We'll look into it.",
+    thanksHappy:"We're so glad your visit went well.", review:"Leave us a Google review", again:"Send another",
+    hours:"Timings", address:"Address", about:"About the clinic", services:"Services", lang:"اردو"},
+  ur: {call:"کال کریں", dir:"راستہ", fbTitle:"ہمیں اپنی رائے دیں", share:"یہ صفحہ شیئر کریں", copied:"کاپی ہو گیا", copy:"پتہ کاپی کریں",
+    q1:"آج آپ کا وزٹ کیسا رہا؟", s1:"کسی چہرے پر ٹیپ کریں۔ ایک منٹ سے کم لگے گا۔", f1:"بہت برا", f2:"برا", f3:"ٹھیک", f4:"اچھا", f5:"بہترین",
+    altComplaint:"میں شکایت کرنا چاہتا/چاہتی ہوں", altSuggestion:"میری ایک تجویز ہے",
+    q2good:"کیا اچھا لگا؟", q2bad:"کیا بہتر ہو سکتا ہے؟", q2c:"شکایت کس بارے میں ہے؟", q2s:"تجویز کس بارے میں ہے؟", s2:"جو لاگو ہوں سب پر ٹیپ کریں۔",
+    kind:"یہ ہے", kFeedback:"رائے", kComplaint:"شکایت", kSuggestion:"تجویز", kCompliment:"تعریف",
+    q3:"کچھ اور بتانا چاہیں گے؟", s3opt:"اختیاری، لیکن اس سے ہمیں سمجھنے میں مدد ملتی ہے۔", s3req:"براہِ کرم بتائیں کیا ہوا۔",
+    ph_fb:"کیا اچھا لگا اور کیا بہتر ہو سکتا ہے؟", ph_co:"کیا ہوا؟ کب اور کس کے ساتھ؟", ph_su:"آپ کیا چاہیں گے کہ ہم کریں؟", ph_cm:"آپ کس کا شکریہ ادا کرنا چاہتے ہیں اور کیوں؟",
+    reply:"جواب چاہیے؟ اپنی تفصیل لکھیں", name:"آپ کا نام", phone:"فون", mr:"ایم آر نمبر", visit:"وزٹ کی تاریخ", opt:"(اختیاری)",
+    next:"آگے", back:"واپس", send:"ڈاکٹر کو بھیجیں", sending:"بھیجا جا رہا ہے…", needMsg:"براہِ کرم چند الفاظ لکھیں، یا واپس جا کر کوئی موضوع چنیں۔",
+    failed:"پیغام نہیں بھیجا جا سکا۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔", privacy:"آپ کا فون نمبر صرف ڈاکٹر دیکھتے ہیں۔",
+    thanks:"شکریہ!", thanksMsg:"آپ کا پیغام ڈاکٹر تک پہنچ گیا ہے۔", thanksComplaint:"آپ کی شکایت ڈاکٹر تک پہنچ گئی ہے۔ ہم اسے دیکھیں گے۔",
+    thanksHappy:"ہمیں خوشی ہے کہ آپ کا وزٹ اچھا رہا۔", review:"گوگل پر ریویو دیں", again:"ایک اور بھیجیں",
+    hours:"اوقات", address:"پتہ", about:"کلینک کے بارے میں", services:"سہولیات", lang:"English"}
 };
+// topics: [stored in English, Urdu]
+const TAGS = {
+  good: [["Doctor", "ڈاکٹر"], ["Short wait", "کم انتظار"], ["Reception staff", "ریسیپشن"], ["Clear explanation", "واضح سمجھایا"], ["Pharmacy", "فارمیسی"],
+         ["Daycare / nurse", "ڈے کیئر / نرس"], ["Clean clinic", "صاف ستھرا کلینک"], ["Fair fees", "مناسب فیس"]],
+  bad:  [["Long wait", "زیادہ انتظار"], ["Doctor", "ڈاکٹر"], ["Reception staff", "ریسیپشن"], ["Explanation", "سمجھانا"], ["Pharmacy", "فارمیسی"],
+         ["Daycare / nurse", "ڈے کیئر / نرس"], ["Cleanliness", "صفائی"], ["Fees", "فیس"], ["Lab / reports", "لیب / رپورٹس"], ["Medicine", "دوائی"]],
+  idea: [["Timings", "اوقات"], ["Waiting area", "انتظار گاہ"], ["Appointments", "اپائنٹمنٹ"], ["Pharmacy", "فارمیسی"], ["Lab tests", "لیب ٹیسٹ"],
+         ["Parking", "پارکنگ"], ["Online reports", "آن لائن رپورٹس"], ["Other", "دیگر"]]
+};
+const FACES = ["😠", "🙁", "😐", "🙂", "😍"];
 let lang = (() => { try{ return localStorage.getItem("drw.fb.lang") || "en"; }catch(e){ return "en"; } })();
-let kind = "feedback", rating = null, info = null;
+const F = {step: 1, rating: null, kind: "feedback", tags: new Set(), msg: "", name: "", phone: "", mr: "", visit: ""};
+let info = null;
 const t = k => T[lang][k] || T.en[k] || k;
 const waNum = p => { let d = String(p || "").replace(/\D/g, ""); if(!d) return null; if(d.startsWith("00")) d = d.slice(2); else if(d.startsWith("0")) d = "92" + d.slice(1); else if(d.length === 10 && d.startsWith("3")) d = "92" + d; return d.length >= 11 ? d : null; };
+const noMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const vibe = () => { try{ navigator.vibrate?.(12); }catch(e){} };
+const tagSet = () => F.kind === "suggestion" ? "idea" : (F.kind === "complaint" || (F.rating != null && F.rating <= 3)) ? "bad" : "good";
+
 function applyLang(){
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
   document.querySelectorAll("[data-t]").forEach(e => { e.textContent = t(e.dataset.t); });
   $("lang").textContent = t("lang");
-  setPlaceholder(); drawInfo();
+  drawInfo(); drawStep(false);
 }
-function setPlaceholder(){ $("msg").placeholder = t({feedback: "ph_fb", complaint: "ph_co", suggestion: "ph_su", compliment: "ph_cm"}[kind]); }
 function drawInfo(){
   if(!info) return;
   const c = info, sec = (title, body) => body ? `<section class="card"><h2><i></i>${esc(t(title))}</h2>${body}</section>` : "";
@@ -165,15 +217,115 @@ function drawInfo(){
   document.title = `${c.clinic_name || "Clinic"} · Feedback`;
   const services = String(c.services || "").split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
   $("info").innerHTML = sec("hours", c.hours ? `<p dir="auto">${esc(c.hours)}</p>` : "")
-    + sec("address", c.address ? `<p dir="auto">${esc(c.address)}</p>` : "")
+    + sec("address", c.address ? `<p dir="auto">${esc(c.address)}</p><button type="button" class="copy" id="copyAddr">${esc(t("copy"))}</button>` : "")
     + sec("about", c.about ? `<p dir="auto">${esc(c.about)}</p>` : "")
     + sec("services", services.length ? `<ul class="svc">${services.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>` : "");
+  if($("copyAddr")) $("copyAddr").onclick = e => { navigator.clipboard?.writeText(c.address).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1500); }); };
   const tel = String(c.phone || "").replace(/[^\d+]/g, ""), wa = waNum(c.whatsapp || c.phone);
   const map = c.map || (c.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}` : "");
   const set = (id, href) => { const a = $(id); if(href){ a.href = href; a.removeAttribute("aria-disabled"); } else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } };
   set("aCall", tel ? "tel:" + tel : ""); set("aWa", wa ? `https://wa.me/${wa}` : ""); set("aMap", map);
   $("foot").textContent = `© ${new Date().getFullYear()} ${c.clinic_name || ""}`;
 }
+
+function progress(){ document.querySelectorAll(".prog i").forEach((e, i) => e.classList.toggle("on", F.step === 4 || i < F.step)); }
+function drawStep(animate = true){
+  const box = $("fbStep"); if(!box) return;
+  progress();
+  const wrap = html => `<div class="step"${animate ? "" : ' style="animation:none"'}>${html}</div>`;
+  if(F.step === 1){
+    box.innerHTML = wrap(`<p class="q">${esc(t("q1"))}</p><p class="sub">${esc(t("s1"))}</p>
+      <div class="faces" role="group" aria-label="${esc(t("q1"))}">${FACES.map((e, i) => `<button type="button" class="face" data-r="${i + 1}" aria-pressed="${F.rating === i + 1}"><span class="e" aria-hidden="true">${e}</span><small>${esc(t("f" + (i + 1)))}</small></button>`).join("")}</div>
+      <div class="alt"><button type="button" data-alt="complaint">⚠️ ${esc(t("altComplaint"))}</button><button type="button" data-alt="suggestion">💡 ${esc(t("altSuggestion"))}</button></div>`);
+    box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => {
+      vibe(); F.rating = +b.dataset.r; F.kind = F.rating <= 2 ? "complaint" : "feedback"; F.tags.clear();
+      box.querySelectorAll("[data-r]").forEach(x => x.setAttribute("aria-pressed", x === b));
+      setTimeout(() => { F.step = 2; drawStep(); }, noMotion() ? 0 : 420);
+    });
+    box.querySelectorAll("[data-alt]").forEach(b => b.onclick = () => { vibe(); F.kind = b.dataset.alt; F.rating = null; F.tags.clear(); F.step = 2; drawStep(); });
+    return;
+  }
+  const chosen = F.rating ? `<span class="chosen"><span class="e">${FACES[F.rating - 1]}</span>${esc(t("f" + F.rating))}</span>` : "";
+  if(F.step === 2){
+    const set = tagSet(), q = F.kind === "complaint" && !F.rating ? "q2c" : F.kind === "suggestion" ? "q2s" : set === "good" ? "q2good" : "q2bad";
+    box.innerHTML = wrap(`${chosen}<p class="q">${esc(t(q))}</p><p class="sub">${esc(t("s2"))}</p>
+      <div class="tags">${TAGS[set].map(([en, ur]) => `<button type="button" class="tag ${set === "bad" ? "bad" : ""}" data-tag="${esc(en)}" aria-pressed="${F.tags.has(en)}">${esc(lang === "ur" ? ur : en)}</button>`).join("")}</div>
+      <div class="seg" role="group" aria-label="${esc(t("kind"))}">${["feedback", "complaint", "suggestion", "compliment"].map(k => `<button type="button" data-kind="${k}" aria-pressed="${F.kind === k}">${esc(t("k" + k[0].toUpperCase() + k.slice(1)))}</button>`).join("")}</div>
+      <div class="nav"><button type="button" class="back" id="bk">${esc(t("back"))}</button><button type="button" class="send" id="nx">${esc(t("next"))}</button></div>`);
+    box.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => { vibe(); const k = b.dataset.tag; F.tags.has(k) ? F.tags.delete(k) : F.tags.add(k); b.setAttribute("aria-pressed", F.tags.has(k)); });
+    box.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { const before = tagSet(); F.kind = b.dataset.kind; if(tagSet() !== before) F.tags.clear(); drawStep(false); });
+    $("bk").onclick = () => { F.step = 1; drawStep(); };
+    $("nx").onclick = () => { F.step = 3; drawStep(); };
+    return;
+  }
+  if(F.step === 3){
+    const need = (F.kind === "complaint" || F.kind === "suggestion") && !F.tags.size;
+    const ph = {feedback: "ph_fb", complaint: "ph_co", suggestion: "ph_su", compliment: "ph_cm"}[F.kind];
+    const tagLine = [...F.tags].map(en => { const x = TAGS[tagSet()].find(([e]) => e === en); return lang === "ur" && x ? x[1] : en; }).join(" · ");
+    box.innerHTML = wrap(`${chosen}${tagLine ? `<p class="sub" style="margin:0 0 8px">${esc(tagLine)}</p>` : ""}
+      <p class="q">${esc(t("q3"))}</p><p class="sub">${esc(t(need ? "s3req" : "s3opt"))}</p>
+      <textarea id="msg" maxlength="2000" dir="auto" placeholder="${esc(t(ph))}">${esc(F.msg)}</textarea><div class="count" id="cnt"></div>
+      <details class="more" ${F.phone || F.name || F.kind === "complaint" ? "open" : ""}><summary>${esc(t("reply"))}</summary>
+        <label for="nm"><span>${esc(t("name"))}</span> <small>${esc(t("opt"))}</small></label><input id="nm" maxlength="80" autocomplete="name" dir="auto" value="${esc(F.name)}">
+        <div class="two">
+          <div><label for="ph"><span>${esc(t("phone"))}</span> <small>${esc(t("opt"))}</small></label><input id="ph" inputmode="tel" maxlength="30" autocomplete="tel" placeholder="03xx xxxxxxx" value="${esc(F.phone)}"></div>
+          <div><label for="mrn"><span>${esc(t("mr"))}</span> <small>${esc(t("opt"))}</small></label><input id="mrn" maxlength="20" placeholder="DRW-00012" autocomplete="off" value="${esc(F.mr)}"></div>
+        </div>
+        <label for="vd"><span>${esc(t("visit"))}</span> <small>${esc(t("opt"))}</small></label><input id="vd" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${esc(F.visit)}">
+        <p class="note">${esc(t("privacy"))}</p></details>
+      <p class="err" id="err" role="alert"></p>
+      <div class="nav"><button type="button" class="back" id="bk">${esc(t("back"))}</button><button type="button" class="send" id="go">${esc(t("send"))}</button></div>`);
+    const keep = () => { F.msg = $("msg").value; F.name = $("nm").value; F.phone = $("ph").value; F.mr = $("mrn").value; F.visit = $("vd").value; };
+    const cnt = () => { const n = $("msg").value.length; $("cnt").textContent = n > 1500 ? `${n} / 2000` : ""; };
+    $("msg").oninput = () => { keep(); cnt(); }; cnt();
+    ["nm", "ph", "mrn", "vd"].forEach(id => $(id).oninput = keep);
+    $("bk").onclick = () => { keep(); F.step = 2; drawStep(); };
+    $("go").onclick = () => { keep(); send(); };
+    return;
+  }
+  // thank-you
+  const happy = F.rating >= 4 && F.kind !== "complaint";
+  box.innerHTML = wrap(`<div class="thanks"><div class="tick" aria-hidden="true">${happy ? "💚" : "✓"}</div>
+    <h2 style="justify-content:center">${esc(t("thanks"))}</h2>
+    <p>${esc(t(F.kind === "complaint" ? "thanksComplaint" : happy ? "thanksHappy" : "thanksMsg"))}</p>
+    ${happy && info?.review ? `<a class="review" href="${esc(info.review)}" target="_blank" rel="noopener"><span>★★★★★</span>${esc(t("review"))}</a><br>` : ""}
+    <button type="button" id="again">${esc(t("again"))}</button></div>`);
+  $("again").onclick = () => { Object.assign(F, {step: 1, rating: null, kind: "feedback", msg: "", name: "", phone: "", mr: "", visit: ""}); F.tags.clear(); drawStep(); };
+}
+async function send(){
+  $("err").textContent = "";
+  if($("hp").value) return;   // filled only by robots
+  const msg = F.msg.trim();
+  if(msg.length < 2 && !F.tags.size){ $("err").textContent = t("needMsg"); $("msg").focus(); return; }
+  const btn = $("go"); btn.disabled = true; btn.textContent = t("sending");
+  try{
+    const {error} = await sb.rpc("submit_feedback", {p_kind: F.kind, p_rating: F.rating, p_message: msg, p_name: F.name.trim() || null,
+      p_phone: F.phone.trim() || null, p_mr: F.mr.trim() || null, p_visit: F.visit || null, p_tags: [...F.tags]});
+    if(error) throw error;
+    F.step = 4; drawStep(); $("fbCard").scrollIntoView({behavior: noMotion() ? "auto" : "smooth", block: "start"});
+    if(F.rating >= 4 && F.kind !== "complaint") confetti();
+  }catch(e){
+    $("err").textContent = /Too many|Please/.test(e?.message || "") ? e.message : t("failed");
+    btn.disabled = false; btn.textContent = t("send");
+  }
+}
+// a short burst of lime and charcoal confetti for happy patients
+function confetti(){
+  if(noMotion()) return;
+  const c = $("confetti"), g = c.getContext("2d"), dpr = devicePixelRatio || 1;
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr; g.scale(dpr, dpr);
+  const cols = ["#dee933", "#231f20", "#2e7d4f", "#e0a800", "#ffffff"];
+  const P = Array.from({length: 90}, () => ({x: innerWidth / 2, y: innerHeight * .45, vx: (Math.random() - .5) * 11, vy: -Math.random() * 11 - 4,
+    s: 5 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[Math.floor(Math.random() * cols.length)]}));
+  const end = performance.now() + 1800;
+  (function frame(now){
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    P.forEach(p => { p.vy += .32; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.globalAlpha = Math.max(0, (end - now) / 900); g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); });
+    if(now < end) requestAnimationFrame(frame); else g.clearRect(0, 0, innerWidth, innerHeight);
+  })(performance.now());
+}
+
 let sb = null;
 try{ sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth: {persistSession: false}}); }catch(e){}
 async function load(){
@@ -181,37 +333,14 @@ async function load(){
   const {data, error} = await sb.rpc("public_clinic_info");
   if(!error && data && data[0]){ info = data[0]; drawInfo(); }
 }
-document.querySelectorAll(".kind").forEach(b => b.onclick = () => {
-  kind = b.dataset.k; document.querySelectorAll(".kind").forEach(x => x.setAttribute("aria-pressed", x === b)); setPlaceholder();
-});
-document.querySelectorAll(".star").forEach(b => b.onclick = () => {
-  const s = +b.dataset.s; rating = rating === s ? null : s;
-  document.querySelectorAll(".star").forEach(x => x.setAttribute("aria-pressed", rating != null && +x.dataset.s <= rating));
-});
-$("vd").max = new Date().toISOString().slice(0, 10);
 $("lang").onclick = () => { lang = lang === "en" ? "ur" : "en"; try{ localStorage.setItem("drw.fb.lang", lang); }catch(e){} applyLang(); };
-$("send").onclick = async () => {
-  const msg = $("msg").value.trim(); $("err").textContent = "";
-  if($("hp").value) return;   // filled only by robots
-  if(msg.length < 2){ $("err").textContent = t("needMsg"); $("msg").focus(); return; }
-  const btn = $("send"); btn.disabled = true; btn.textContent = t("sending");
-  try{
-    const {error} = await sb.rpc("submit_feedback", {p_kind: kind, p_rating: rating, p_message: msg, p_name: $("nm").value.trim() || null,
-      p_phone: $("ph").value.trim() || null, p_mr: $("mrn").value.trim() || null, p_visit: $("vd").value || null});
-    if(error) throw error;
-    $("thanksMsg").textContent = t(kind === "complaint" ? "thanksComplaint" : "thanksMsg");
-    $("fbForm").hidden = true; $("thanks").hidden = false; $("fbCard").scrollIntoView({behavior: "smooth", block: "start"});
-  }catch(e){
-    $("err").textContent = /Too many|Please/.test(e?.message || "") ? e.message : t("failed");
-  }finally{ btn.disabled = false; btn.textContent = t("send"); }
+$("share").onclick = async () => {
+  const data = {title: info?.clinic_name || document.title, url: location.href.split("#")[0]};
+  try{ if(navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(data.url); $("share").textContent = t("copied"); setTimeout(() => $("share").textContent = t("share"), 1500); } }catch(e){}
 };
-$("again").onclick = () => {
-  ["msg", "nm", "ph", "mrn", "vd"].forEach(id => $(id).value = ""); rating = null;
-  document.querySelectorAll(".star").forEach(x => x.setAttribute("aria-pressed", "false"));
-  $("thanks").hidden = true; $("fbForm").hidden = false;
-};
-// a link like feedback.html#complaint opens on that choice
-const pre = location.hash.slice(1); if(T.en["k" + pre.charAt(0).toUpperCase() + pre.slice(1)]) document.querySelector(`.kind[data-k="${pre}"]`)?.click();
+// a link like feedback.html#complaint opens straight on that choice
+const pre = location.hash.slice(1);
+if(["complaint", "suggestion"].includes(pre)){ F.kind = pre; F.step = 2; }
 applyLang(); load();
 </script>
 </body>

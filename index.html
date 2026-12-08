@@ -20,13 +20,13 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612081211"></script>
-<script src="qr.js?v=202612081211"></script>
-<script src="analysis.js?v=202612081211"></script>
-<script src="labs.js?v=202612081211"></script>
-<script src="staff.js?v=202612081211"></script>
-<script src="notify.js?v=202612081211"></script>
-<script src="fb.js?v=202612081211"></script>
+<script src="clinical-lists.js?v=202612081226"></script>
+<script src="qr.js?v=202612081226"></script>
+<script src="analysis.js?v=202612081226"></script>
+<script src="labs.js?v=202612081226"></script>
+<script src="staff.js?v=202612081226"></script>
+<script src="notify.js?v=202612081226"></script>
+<script src="fb.js?v=202612081226"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -261,6 +261,10 @@ button.qitem{cursor:pointer}
 .fb-line{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;font-size:.9rem}
 .fb-list p{margin:.5rem 0 .3rem;white-space:pre-line}
 .fb-who{font-size:.86rem}
+.fb-tagrow{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0 .1rem}
+.fb-tag{display:inline-block;font-size:.8rem;border-radius:999px;padding:.1rem .55rem;background:var(--green-wash);color:var(--green);font-weight:700}
+.fb-tag.bad{background:var(--red-wash);color:var(--red)}
+.fb-tops{margin:.35rem 0;font-size:.9rem;display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
 .fb-note{background:var(--teal-wash);border-radius:8px;padding:.4rem .6rem;margin-top:.4rem;font-size:.9rem}
 .fb-poster{text-align:center;font-family:"Atkinson Hyperlegible",Arial,sans-serif;color:#111;padding-top:12mm}
 .fbp-logo{height:24mm}

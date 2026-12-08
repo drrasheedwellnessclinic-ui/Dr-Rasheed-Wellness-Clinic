@@ -14,6 +14,17 @@ async function loadFeedback(limit = 500){
   if(error) return {error};
   return {list: data};
 }
+// The topics people tap most, split into what went well and what didn't (last 30 days)
+function fbTopics(list){
+  const since = Date.now() - 30 * 864e5, good = new Map(), bad = new Map();
+  list.filter(f => new Date(f.created_at) >= since).forEach(f => (f.tags || []).forEach(t => {
+    const m = f.kind === "complaint" || (f.rating && f.rating <= 3) ? bad : f.kind === "suggestion" ? null : good;
+    if(m) m.set(t, (m.get(t) || 0) + 1);
+  }));
+  const top = m => [...m].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  return {good: top(good), bad: top(bad)};
+}
+const fbTopicLine = tp => `${tp.bad.length ? `<p class="fb-tops"><b class="fee-due">Needs work:</b> ${tp.bad.map(([t, n]) => `<span class="fb-tag bad">${esc(t)} ×${n}</span>`).join(" ")}</p>` : ""}${tp.good.length ? `<p class="fb-tops"><b style="color:var(--green)">Going well:</b> ${tp.good.map(([t, n]) => `<span class="fb-tag">${esc(t)} ×${n}</span>`).join(" ")}</p>` : ""}`;
 function fbSummary(list){
   const since = Date.now() - 30 * 864e5, recent = list.filter(f => new Date(f.created_at) >= since), rated = recent.filter(f => f.rating);
   return {avg: rated.length ? rated.reduce((s, f) => s + f.rating, 0) / rated.length : null, rated: rated.length, recent: recent.length,
@@ -33,6 +44,7 @@ async function drawHomeFeedback(){
       <div><b>${s.fresh}</b><span class="muted">new to read</span></div>
       <div><b class="${s.openComplaints ? "fee-due" : ""}">${s.openComplaints}</b><span class="muted">open complaint${s.openComplaints === 1 ? "" : "s"}</span></div>
     </div>
+    ${fbTopicLine(fbTopics(r.list))}
     ${latest.length ? `<ul class="lab-list">${latest.map(f => `<li><span><span class="chip ${FB_KIND[f.kind][1]}">${FB_KIND[f.kind][0]}</span> ${fbStars(f.rating)}
       <span class="muted">${esc(f.message.slice(0, 110))}${f.message.length > 110 ? "…" : ""} · ${fbWhen(f.created_at)}</span></span>${f.status === "new" ? `<span class="chip s-waiting">New</span>` : ""}</li>`).join("")}</ul>`
       : `<p class="muted">Nothing yet. Put the QR poster up at reception so patients can scan it.</p>`}
@@ -70,10 +82,12 @@ async function fbList(){
       </div>
       ${r.list.some(f => f.rating) ? `<div class="fb-dist" aria-label="Ratings">${dist.map(([n, c]) => `<div><span>${n}★</span><i><em style="width:${Math.round(c / maxD * 100)}%"></em></i><span>${c}</span></div>`).join("")}</div>` : ""}
     </div>
+    ${fbTopicLine(fbTopics(r.list))}
     <div class="picks" style="margin:.8rem 0">${Object.entries(filters).map(([k, [l, f]]) => `<button type="button" class="pick" data-fbf="${k}" aria-pressed="${FB.filter === k}">${l} (${r.list.filter(f).length})</button>`).join("")}</div>
     ${shown.length ? `<ul class="fb-list">${shown.map(f => `<li class="${f.status === "new" ? "fresh" : ""}">
       <div class="fb-line"><span class="chip ${FB_KIND[f.kind][1]}">${FB_KIND[f.kind][0]}</span>${fbStars(f.rating)}<span class="chip ${FB_STATUS[f.status][1]}">${FB_STATUS[f.status][0]}</span><span class="muted">${fbWhen(f.created_at)}</span></div>
-      <p dir="auto">${esc(f.message)}</p>
+      ${(f.tags || []).length ? `<div class="fb-tagrow">${f.tags.map(t => `<span class="fb-tag ${f.kind === "complaint" || (f.rating && f.rating <= 3) ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
+      ${f.message && f.message !== (f.tags || []).join(", ") ? `<p dir="auto">${esc(f.message)}</p>` : ""}
       <div class="muted fb-who">${[f.name ? esc(f.name) : "No name given", f.phone ? esc(f.phone) : "", f.mr ? `MR ${esc(f.mr)}` : "", f.visit_date ? `visit ${fmtDate(f.visit_date)}` : ""].filter(Boolean).join(" · ")}</div>
       ${f.doctor_note ? `<div class="fb-note"><b>Your note:</b> ${esc(f.doctor_note)}</div>` : ""}
       <div class="actions" style="margin:.5rem 0 0">
@@ -141,13 +155,14 @@ async function fbPublicPage(){
     <label for="fpHours">Timings</label><textarea id="fpHours" style="min-height:4rem" dir="auto" placeholder="e.g. Monday to Saturday, 9 am – 9 pm&#10;Sunday closed">${esc(data.public_hours || "")}</textarea>
     <label for="fpAbout" style="margin-top:.6rem">About the clinic</label><textarea id="fpAbout" style="min-height:4rem" dir="auto" placeholder="A few lines for patients">${esc(data.public_about || "")}</textarea>
     <label for="fpSvc" style="margin-top:.6rem">Services <span class="muted" style="font-weight:400">(one per line or comma-separated)</span></label><textarea id="fpSvc" style="min-height:4rem" dir="auto" placeholder="General consultation, Daycare & drips, Wound dressing, Lab tests, Pharmacy">${esc(data.public_services || "")}</textarea>
+    <label for="fpReview" style="margin-top:.6rem">Google review link <span class="muted" style="font-weight:400">(optional; shown to patients who tap a happy face)</span></label><input id="fpReview" value="${esc(data.public_review || "")}" placeholder="https://g.page/r/…/review" autocomplete="off">
     <label for="fpMap" style="margin-top:.6rem">Google Maps link <span class="muted" style="font-weight:400">(optional; otherwise the address is used)</span></label><input id="fpMap" value="${esc(data.public_map || "")}" placeholder="https://maps.app.goo.gl/…" autocomplete="off">
     <div class="actions"><button class="btn" id="fpSave">Save</button></div>`;
   $("fpPoster").onclick = printFeedbackPoster;
   $("fpSave").onclick = e => busy(e.currentTarget, async () => {
-    const map = val("fpMap");
-    if(map && !/^https?:\/\//i.test(map)){ toast("The map link should start with https://", true); return; }
-    const {error} = await sb.from("clinic_settings").update({public_hours: val("fpHours") || null, public_about: val("fpAbout") || null, public_services: val("fpSvc") || null, public_map: map || null}).eq("id", data.id);
+    const map = val("fpMap"), review = val("fpReview");
+    if([map, review].some(x => x && !/^https?:\/\//i.test(x))){ toast("Links should start with https://", true); return; }
+    const {error} = await sb.from("clinic_settings").update({public_hours: val("fpHours") || null, public_about: val("fpAbout") || null, public_services: val("fpSvc") || null, public_map: map || null, ...("public_review" in data ? {public_review: review || null} : {})}).eq("id", data.id);
     if(error){ fail(error, "Couldn’t save"); return; }
     toast("Saved. The public page shows it now.");
   });

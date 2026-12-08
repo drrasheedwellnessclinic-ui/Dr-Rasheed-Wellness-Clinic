@@ -11,6 +11,7 @@ alter table public.clinic_settings add column if not exists public_hours text;
 alter table public.clinic_settings add column if not exists public_about text;
 alter table public.clinic_settings add column if not exists public_services text;
 alter table public.clinic_settings add column if not exists public_map text;
+alter table public.clinic_settings add column if not exists public_review text;   -- Google review link, offered to happy patients
 
 create table if not exists public.feedback (
   id uuid primary key default gen_random_uuid(),
@@ -26,6 +27,7 @@ create table if not exists public.feedback (
   created_at timestamptz not null default now(),
   resolved_at timestamptz
 );
+alter table public.feedback add column if not exists tags text[] not null default '{}';   -- topics tapped on the form, e.g. Long wait
 create index if not exists feedback_created_idx on public.feedback (created_at desc);
 alter table public.feedback enable row level security;
 drop policy if exists "doctor reads feedback" on public.feedback;
@@ -40,30 +42,36 @@ returns trigger language plpgsql as $$
 begin
   if new.status = 'resolved' and old.status <> 'resolved' then new.resolved_at := now(); end if;
   if new.status <> 'resolved' then new.resolved_at := null; end if;
-  new.created_at := old.created_at; new.message := old.message; new.kind := old.kind; new.rating := old.rating;
+  new.created_at := old.created_at; new.message := old.message; new.kind := old.kind; new.rating := old.rating; new.tags := old.tags;
   return new;
 end $$;
 drop trigger if exists feedback_stamp on public.feedback;
 create trigger feedback_stamp before update on public.feedback for each row execute function public.stamp_feedback();
 
 -- What the public page may show
+drop function if exists public.public_clinic_info();
 create or replace function public.public_clinic_info()
 returns table (clinic_name text, doctor_name text, qualifications text, address text, phone text, whatsapp text,
-               hours text, about text, services text, map text)
+               hours text, about text, services text, map text, review text)
 language sql stable security definer set search_path = public as $$
   select c.clinic_name, c.doctor_name, c.qualifications, c.address, c.phone, c.whatsapp,
-         c.public_hours, c.public_about, c.public_services, c.public_map
+         c.public_hours, c.public_about, c.public_services, c.public_map, c.public_review
   from public.clinic_settings c order by c.id limit 1
 $$;
 revoke all on function public.public_clinic_info() from public;
 grant execute on function public.public_clinic_info() to anon, authenticated;
 
 -- Sending feedback from the public page (with simple limits against spam)
+drop function if exists public.submit_feedback(text, int, text, text, text, text, date);
 create or replace function public.submit_feedback(p_kind text, p_rating int, p_message text, p_name text default null,
-                                                  p_phone text default null, p_mr text default null, p_visit date default null)
+                                                  p_phone text default null, p_mr text default null, p_visit date default null,
+                                                  p_tags text[] default '{}')
 returns text language plpgsql security definer set search_path = public as $$
 declare msg text := left(trim(coalesce(p_message, '')), 2000);
+        tg text[] := coalesce((select array_agg(distinct left(trim(x), 40)) from unnest(coalesce(p_tags, '{}')) x where length(trim(x)) > 0), '{}');
 begin
+  if array_length(tg, 1) > 12 then tg := tg[1:12]; end if;
+  if length(msg) < 2 and array_length(tg, 1) > 0 then msg := array_to_string(tg, ', '); end if;   -- only topics tapped
   if p_kind not in ('feedback', 'complaint', 'suggestion', 'compliment') then raise exception 'Please choose what this is about'; end if;
   if length(msg) < 2 then raise exception 'Please write a few words'; end if;
   if p_rating is not null and p_rating not between 1 and 5 then raise exception 'Rating must be 1 to 5 stars'; end if;
@@ -73,13 +81,13 @@ begin
   if exists (select 1 from public.feedback where message = msg and created_at > now() - interval '1 hour') then
     return 'duplicate';   -- same text sent twice (double tap): keep one
   end if;
-  insert into public.feedback (kind, rating, message, name, phone, mr, visit_date)
+  insert into public.feedback (kind, rating, message, name, phone, mr, visit_date, tags)
   values (p_kind, p_rating, msg, nullif(left(trim(p_name), 80), ''), nullif(left(trim(p_phone), 30), ''),
-          nullif(left(trim(p_mr), 20), ''), case when p_visit between current_date - 365 and current_date + 1 then p_visit end);
+          nullif(left(trim(p_mr), 20), ''), case when p_visit between current_date - 365 and current_date + 1 then p_visit end, tg);
   return 'ok';
 end $$;
-revoke all on function public.submit_feedback(text, int, text, text, text, text, date) from public;
-grant execute on function public.submit_feedback(text, int, text, text, text, text, date) to anon, authenticated;
+revoke all on function public.submit_feedback(text, int, text, text, text, text, date, text[]) from public;
+grant execute on function public.submit_feedback(text, int, text, text, text, text, date, text[]) to anon, authenticated;
 
 -- Tell the doctor (bell) when feedback arrives, if notifications.sql has been run
 do $$ begin

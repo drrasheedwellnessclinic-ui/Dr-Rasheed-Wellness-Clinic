@@ -6,7 +6,7 @@
 --   printing a new one (Staff → Attendance QR) makes old prints stop working.
 --   Every record keeps its source ('qr', 'manual' or 'device') so a biometric machine can be added later.
 -- • Staff request leave; the doctor approves or declines.
--- • Salary and deductions are visible to the doctor only.
+-- • Salary, deductions and staff phone numbers are visible to the doctor only.
 -- Clinic dates follow Pakistan time.
 
 create or replace function public.clinic_today() returns date
@@ -209,3 +209,14 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.staff_on_duty() from public, anon;
 grant execute on function public.staff_on_duty() to authenticated;
+
+-- Staff WhatsApp numbers (doctor only), for messaging staff from Staff → Today
+create table if not exists public.staff_contacts (
+  staff_id uuid primary key references public.profiles(id) on delete cascade,
+  phone text check (phone is null or length(phone) <= 30),
+  updated_at timestamptz not null default now()
+);
+alter table public.staff_contacts enable row level security;
+drop policy if exists "doctor keeps staff numbers" on public.staff_contacts;
+create policy "doctor keeps staff numbers" on public.staff_contacts for all
+  using (public.my_role() = 'doctor') with check (public.my_role() = 'doctor');

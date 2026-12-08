@@ -70,13 +70,14 @@ async function loadTeam(from, to){
     sb.from("attendance").select("*").gte("work_date", from).lte("work_date", to),
     sb.from("leave_requests").select("*").order("from_date", {ascending: false}).limit(300),
     sb.from("attendance_rules").select("*").maybeSingle(),
-    isDoc ? sb.from("staff_pay").select("*") : Promise.resolve({data: null})
+    isDoc ? sb.from("staff_pay").select("*") : Promise.resolve({data: null}),
+    isDoc ? sb.from("staff_contacts").select("*") : Promise.resolve({data: null})
   ];
-  const [p, sh, ch, at, lv, ru, pay] = await Promise.all(q);
+  const [p, sh, ch, at, lv, ru, pay, ct] = await Promise.all(q);
   const err = [sh, ch, at, lv, ru, pay].find(x => x.error)?.error || p.error;
   if(err) throw err;
   return {staff: (p.data || []).filter(x => x.active !== false), shifts: sh.data || [], changes: ch.data || [], att: at.data || [], leave: lv.data || [],
-    rules: ru.data || {late_grace_min: 15, lates_per_cut: 3, track_from: null}, pay: pay.data};
+    rules: ru.data || {late_grace_min: 15, lates_per_cut: 3, track_from: null}, pay: pay.data, contacts: ct.error ? null : ct.data};
 }
 
 async function renderTeam(){
@@ -179,7 +180,7 @@ async function renderTeamDoctor(){
 function teamToday(D){
   const t = today(), rows = D.staff.map(p => ({p, d: dayStatus(p.id, t, D)}));
   const n = k => rows.filter(r => r.d.s === k).length;
-  $("teamBody").innerHTML = `<p class="muted" style="margin-top:0">${WEEKDAYS_LONG[teamDow(t)]}, ${fmtDate(t)}</p>
+  $("teamBody").innerHTML = `<div class="panel-head"><p class="muted" style="margin:0">${WEEKDAYS_LONG[teamDow(t)]}, ${fmtDate(t)}</p><button class="btn wa small" id="waAll">Message staff on WhatsApp</button></div>
     <div class="stats team-stats">${[["In", n("present") + n("late") + n("extra")], ["Late", n("late")], ["Not in yet", n("notyet")], ["Absent", n("absent")], ["On leave", n("leave") + n("unpaid")]].map(([k, v]) => `<div class="stat"><span class="muted">${k}</span><b>${v}</b></div>`).join("")}</div>
     <div class="scroll"><table class="meds team-t"><thead><tr><th>Staff</th><th>Shift</th><th>Checked in</th><th>Checked out</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(({p, d}) => `<tr>
       <td><b>${esc(p.full_name)}</b><br><span class="muted">${esc(ROLE_LABEL(p.role))}</span></td>
@@ -187,9 +188,11 @@ function teamToday(D){
       <td>${d.a?.check_in ? clockTime(d.a.check_in) + (d.late ? ` <span class="fee-due">+${d.late} min</span>` : "") + (d.a.source === "manual" ? ` <span class="muted">(by doctor)</span>` : "") : "–"}</td>
       <td>${d.a?.check_out ? `${clockTime(d.a.check_out)} <span class="muted">${durText(d.worked)}</span>` : "–"}</td>
       <td>${dayChip(d.s)}</td>
-      <td><button class="btn ghost small" data-mark="${p.id}">${d.a ? "Correct" : "Mark present"}</button></td></tr>`).join("")}</tbody></table></div>
+      <td><span class="actions" style="margin:0;flex-wrap:nowrap"><button class="btn ${staffPhone(p.id, D) ? "wa" : "ghost"} small" data-wa1="${p.id}">${staffPhone(p.id, D) ? "WhatsApp" : "Add WhatsApp"}</button><button class="btn ghost small" data-mark="${p.id}">${d.a ? "Correct" : "Mark present"}</button></span></td></tr>`).join("")}</tbody></table></div>
     <p class="muted" style="font-size:.86rem">Times come from the attendance QR. Use “Mark present” or “Correct” if someone forgot to scan.</p>`;
   $("teamBody").querySelectorAll("[data-mark]").forEach(b => b.onclick = () => markAttendance(D.staff.find(p => p.id === b.dataset.mark), t, D));
+  $("teamBody").querySelectorAll("[data-wa1]").forEach(b => b.onclick = () => staffMessage(D.staff.find(p => p.id === b.dataset.wa1), D));
+  $("waAll").onclick = () => staffMessageAll(D);
 }
 // The doctor records or corrects a day by hand
 function markAttendance(p, iso, D){
@@ -557,4 +560,100 @@ async function staffCardScan(code){
       else markAttendance(p, t, D);
     }catch(e){ fail(e, "Couldn’t open attendance"); }
   };
+}
+
+
+/* ======== WhatsApp messages to staff (doctor) ======== */
+const staffPhone = (id, D) => (D.contacts || []).find(c => c.staff_id === id)?.phone || "";
+const firstName = n => String(n || "").trim().split(/\s+/)[0] || "";
+async function saveStaffPhone(id, phone, D){
+  if(!D.contacts){ toast("Staff numbers need the updated staff.sql in Supabase (run it again).", true); return false; }
+  if(phone && !waNumber(phone)){ toast("That doesn’t look like a mobile number", true); return false; }
+  if((staffPhone(id, D) || "") === (phone || "")) return true;
+  const {error} = await sb.from("staff_contacts").upsert({staff_id: id, phone: phone || null, updated_at: new Date().toISOString()}, {onConflict: "staff_id"});
+  if(error){ fail(error, "Couldn’t save the number"); return false; }
+  const c = D.contacts.find(x => x.staff_id === id); c ? c.phone = phone : D.contacts.push({staff_id: id, phone});
+  return true;
+}
+// Ready-made messages that fit the person's day
+function staffTemplates(p, d){
+  const n = firstName(p.full_name), me = S.me.full_name, sign = `\n\n${me}`;
+  const list = [];
+  if(d.s === "notyet" || d.s === "absent") list.push(["Not checked in", `Assalam-o-Alaikum ${n}, your shift started at ${hm(d.sh.start)} and you haven’t checked in yet. Please let me know when you’ll be here.${sign}`]);
+  if(d.s === "late") list.push(["Came late", `Assalam-o-Alaikum ${n}, you checked in at ${clockTime(d.a.check_in)} today, ${d.late} minutes after your shift started. Please try to be on time.${sign}`]);
+  if(d.a?.check_in && !d.a.check_out) list.push(["Forgot to check out?", `Assalam-o-Alaikum ${n}, please remember to scan the attendance QR when you leave, so your hours are recorded.${sign}`]);
+  list.push(["See me", `Assalam-o-Alaikum ${n}, please come and see me when you’re free.${sign}`]);
+  const tm = shiftOn(p.id, addDays(today(), 1), TEAM.D || {shifts: [], changes: []});
+  if(tm) list.push(["Tomorrow’s shift", `Assalam-o-Alaikum ${n}, a reminder that your shift tomorrow is ${hm(tm.start)} – ${hm(tm.end)}.${sign}`]);
+  return list;
+}
+function staffMessage(p, D){
+  const d = dayStatus(p.id, today(), D), tpl = staffTemplates(p, d);
+  const {close} = showModal(`<h2 style="margin-top:0">WhatsApp ${esc(p.full_name)}</h2>
+    <p class="muted" style="margin-top:0">${esc(ROLE_LABEL(p.role))} · today: ${DAY_CHIP[d.s][1].toLowerCase()}${d.sh ? `, shift ${hm(d.sh.start)} – ${hm(d.sh.end)}` : ""}</p>
+    <label for="smPhone">WhatsApp number</label><input id="smPhone" inputmode="tel" value="${esc(staffPhone(p.id, D))}" placeholder="e.g. 0300 1234567" autocomplete="off">
+    <label style="margin-top:.6rem">Message</label><div class="picks">${tpl.map(([k], i) => `<button type="button" class="pick" data-tpl="${i}">${esc(k)}</button>`).join("")}</div>
+    <textarea id="smText" style="min-height:7rem;margin-top:.4rem" dir="auto">${esc(tpl[0][1])}</textarea>
+    <div class="actions"><button class="btn wa" id="smGo">Open WhatsApp</button><button class="btn ghost" id="smNo">Cancel</button></div>`, "WhatsApp staff");
+  $("smNo").onclick = close;
+  document.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => { $("smText").value = tpl[+b.dataset.tpl][1]; });
+  $("smGo").onclick = async () => {
+    const ph = val("smPhone"), text = $("smText").value.trim();
+    if(!waNumber(ph)){ toast("Enter their WhatsApp number first", true); $("smPhone").focus(); return; }
+    if(!text){ toast("Write a message", true); return; }
+    const win = window.open(waLink(ph, text), "_blank", "noopener");   // open first, so the phone doesn't block it
+    if(!win) location.href = waLink(ph, text);
+    await saveStaffPhone(p.id, ph, D);
+    close(); if(TEAM.tab === "today" && S.view === "team") teamToday(D);
+  };
+}
+function staffMessageAll(D){
+  const t = today(), rows = D.staff.map(p => ({p, d: dayStatus(p.id, t, D)}));
+  const groups = {
+    all: ["Everyone", () => true],
+    duty: ["On duty today", r => !!r.d.sh && !r.d.lv],
+    in: ["In now", r => !!r.d.a?.check_in && !r.d.a.check_out],
+    notin: ["Not in yet", r => r.d.s === "notyet" || r.d.s === "absent"]
+  };
+  const tpls = [
+    ["Staff meeting", `Assalam-o-Alaikum {name}, there will be a short staff meeting today at ___. Please be there.\n\n${S.me.full_name}`],
+    ["Clinic closed", `Assalam-o-Alaikum {name}, the clinic will be closed on ___. You don’t need to come in that day.\n\n${S.me.full_name}`],
+    ["Check in", `Assalam-o-Alaikum {name}, please remember to scan the attendance QR when you arrive and when you leave.\n\n${S.me.full_name}`],
+    ["Thank you", `Assalam-o-Alaikum {name}, thank you for your hard work today.\n\n${S.me.full_name}`]
+  ];
+  let grp = rows.some(groups.notin[1]) ? "notin" : "duty";
+  const sent = new Set();
+  const {el, close} = showModal(`<h2 style="margin-top:0">Message staff on WhatsApp</h2>
+    <label>Send to</label><div class="picks" id="maGrp"></div>
+    <label style="margin-top:.6rem">Message <span class="muted" style="font-weight:400">· {name} becomes each person’s first name</span></label>
+    <div class="picks">${tpls.map(([k], i) => `<button type="button" class="pick" data-mtpl="${i}">${esc(k)}</button>`).join("")}</div>
+    <textarea id="maText" style="min-height:6.5rem;margin-top:.4rem" dir="auto"></textarea>
+    <p class="muted" style="font-size:.86rem">WhatsApp sends one chat at a time. Tap <b>Send</b> beside each person: WhatsApp opens with the message ready, send it, then come back for the next.</p>
+    <ul class="lab-list" id="maList"></ul>
+    <div class="actions"><button class="btn ghost" id="maClose">Done</button></div>`, "Message staff");
+  el.querySelector(".panel").classList.add("lab-modal");
+  $("maClose").onclick = close;
+  $("maText").value = grp === "notin" ? `Assalam-o-Alaikum {name}, your shift has started and you haven’t checked in yet. Please let me know when you’ll be here.\n\n${S.me.full_name}` : tpls[0][1];
+  document.querySelectorAll("[data-mtpl]").forEach(b => b.onclick = () => { $("maText").value = tpls[+b.dataset.mtpl][1]; });
+  const drawList = () => {
+    $("maGrp").innerHTML = Object.entries(groups).map(([k, [l, f]]) => `<button type="button" class="pick" data-grp="${k}" aria-pressed="${grp === k}">${l} (${rows.filter(f).length})</button>`).join("");
+    $("maGrp").querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { grp = b.dataset.grp; drawList(); });
+    const list = rows.filter(groups[grp][1]);
+    $("maList").innerHTML = list.length ? list.map(({p, d}) => { const ph = staffPhone(p.id, D);
+      return `<li><span><b>${esc(p.full_name)}</b> ${dayChip(d.s)}<span class="muted">${ph ? esc(ph) : "No WhatsApp number yet"}</span></span>
+        <span class="actions" style="margin:0;flex-wrap:nowrap">${ph ? "" : `<input class="ma-ph" data-maph="${p.id}" inputmode="tel" placeholder="0300 1234567" aria-label="WhatsApp number for ${esc(p.full_name)}">`}
+          <button class="btn ${sent.has(p.id) ? "ghost" : "wa"} small" data-masend="${p.id}">${sent.has(p.id) ? "Sent ✓" : "Send"}</button></span></li>`; }).join("")
+      : `<li class="muted">No one in this group right now.</li>`;
+    $("maList").querySelectorAll("[data-masend]").forEach(b => b.onclick = async () => {
+      const p = D.staff.find(x => x.id === b.dataset.masend), inp = $("maList").querySelector(`[data-maph="${p.id}"]`);
+      const ph = inp ? inp.value.trim() : staffPhone(p.id, D), text = $("maText").value.trim().replaceAll("{name}", firstName(p.full_name));
+      if(!waNumber(ph)){ toast(`Enter ${firstName(p.full_name)}’s WhatsApp number first`, true); inp?.focus(); return; }
+      if(!text){ toast("Write a message", true); return; }
+      const win = window.open(waLink(ph, text), "_blank", "noopener"); if(!win) location.href = waLink(ph, text);
+      sent.add(p.id);
+      if(inp) await saveStaffPhone(p.id, ph, D);
+      drawList();
+    });
+  };
+  drawList();
 }

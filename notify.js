@@ -98,14 +98,25 @@ function openNotifs(){
   const el = document.createElement("div");
   el.id = "notifPanel"; el.className = "notif-panel"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Notifications");
   document.body.appendChild(el);
-  const r = b.getBoundingClientRect();
-  el.style.top = r.bottom + 8 + "px";
-  el.style.right = Math.max(8, innerWidth - r.right) + "px";
   drawNotifList();
+  placeNotifs();
   setTimeout(() => document.addEventListener("click", outside), 0);
   document.addEventListener("keydown", escClose);
 }
 // the path is fixed when the click starts, so buttons that redraw the list don't count as "outside"
+// Keep the panel on screen: under the bell on a computer, full width on a phone
+function placeNotifs(){
+  const el = $("notifPanel"), b = $("bellBtn"); if(!el || !b) return;
+  const r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = innerHeight;
+  const top = Math.max(8, Math.min(r.bottom + 8, vh - 200));
+  el.style.top = top + "px"; el.style.right = "auto";
+  el.style.maxHeight = Math.max(200, vh - top - 12) + "px";
+  if(vw < 560){ el.style.left = "8px"; el.style.width = (vw - 16) + "px"; return; }
+  el.style.width = "";
+  const w = el.offsetWidth;
+  el.style.left = Math.min(Math.max(8, r.right - w), vw - w - 8) + "px";
+}
+addEventListener("resize", () => placeNotifs());
 const outside = e => { const p = $("notifPanel"), path = e.composedPath(); if(p && !path.includes(p) && !path.includes($("bellBtn"))) closeNotifs(); };
 const escClose = e => { if(e.key === "Escape") closeNotifs(); };
 function closeNotifs(){ $("notifPanel")?.remove(); document.removeEventListener("click", outside); document.removeEventListener("keydown", escClose); }

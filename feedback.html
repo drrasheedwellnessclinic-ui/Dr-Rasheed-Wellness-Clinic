@@ -204,7 +204,7 @@ const T = {
     failed:"It couldn't be sent. Check your internet and try again.", privacy:"Your phone number is seen only by the doctor.",
     thanks:"Thank you!", thanksMsg:"Your message has reached the doctor.", thanksComplaint:"Your complaint has reached the doctor. We'll look into it.",
     thanksHappy:"We're so glad your visit went well.", review:"Leave us a Google review", again:"Send another",
-    hours:"Timings", address:"Address", about:"About the clinic", services:"Services", lang:"اردو"},
+    hours:"Timings", address:"Address", about:"About the clinic", services:"Services", lang:"اردو", linked:"Linked to your record:"},
   ur: {call:"کال کریں", dir:"راستہ", fbTitle:"ہمیں اپنی رائے دیں", share:"یہ صفحہ شیئر کریں", copied:"کاپی ہو گیا", copy:"پتہ کاپی کریں",
     q1:"آج آپ کا وزٹ کیسا رہا؟", s1:"کسی چہرے پر ٹیپ کریں۔ ایک منٹ سے کم لگے گا۔", f1:"بہت برا", f2:"برا", f3:"ٹھیک", f4:"اچھا", f5:"بہترین",
     altComplaint:"میں شکایت کرنا چاہتا/چاہتی ہوں", altSuggestion:"میری ایک تجویز ہے",
@@ -217,7 +217,7 @@ const T = {
     failed:"پیغام نہیں بھیجا جا سکا۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔", privacy:"آپ کا فون نمبر صرف ڈاکٹر دیکھتے ہیں۔",
     thanks:"شکریہ!", thanksMsg:"آپ کا پیغام ڈاکٹر تک پہنچ گیا ہے۔", thanksComplaint:"آپ کی شکایت ڈاکٹر تک پہنچ گئی ہے۔ ہم اسے دیکھیں گے۔",
     thanksHappy:"ہمیں خوشی ہے کہ آپ کا وزٹ اچھا رہا۔", review:"گوگل پر ریویو دیں", again:"ایک اور بھیجیں",
-    hours:"اوقات", address:"پتہ", about:"کلینک کے بارے میں", services:"سہولیات", lang:"English"}
+    hours:"اوقات", address:"پتہ", about:"کلینک کے بارے میں", services:"سہولیات", lang:"English", linked:"آپ کے ریکارڈ سے منسلک:"}
 };
 // topics: [stored in English, Urdu]
 const TAGS = {
@@ -232,6 +232,9 @@ const FACES = ["😠", "🙁", "😐", "🙂", "😍"];
 let lang = (() => { try{ return localStorage.getItem("drw.fb.lang") || "en"; }catch(e){ return "en"; } })();
 const F = {step: 1, rating: null, kind: "feedback", tags: new Set(), msg: "", name: "", phone: "", mr: "", visit: ""};
 let info = null;
+// Scanned from a patient card or prescription: the link carries their MR number
+const LINK_MR = (() => { const v = (new URLSearchParams(location.search).get("mr") || "").trim(); return /^[A-Za-z]{1,6}-?\d{1,7}$/.test(v) ? v.toUpperCase() : ""; })();
+F.mr = LINK_MR;
 const t = k => T[lang][k] || T.en[k] || k;
 const waNum = p => { let d = String(p || "").replace(/\D/g, ""); if(!d) return null; if(d.startsWith("00")) d = d.slice(2); else if(d.startsWith("0")) d = "92" + d.slice(1); else if(d.length === 10 && d.startsWith("3")) d = "92" + d; return d.length >= 11 ? d : null; };
 const noMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -300,6 +303,7 @@ function drawStep(animate = true){
     box.innerHTML = wrap(`${chosen}${tagLine ? `<p class="sub" style="margin:0 0 8px">${esc(tagLine)}</p>` : ""}
       <p class="q">${esc(t("q3"))}</p><p class="sub">${esc(t(need ? "s3req" : "s3opt"))}</p>
       <textarea id="msg" maxlength="2000" dir="auto" placeholder="${esc(t(ph))}">${esc(F.msg)}</textarea><div class="count" id="cnt"></div>
+      ${F.mr ? `<p class="sub" style="margin:10px 0 0">🔗 ${esc(t("linked"))} <b>${esc(F.mr)}</b></p>` : ""}
       <details class="more" ${F.phone || F.name || F.kind === "complaint" ? "open" : ""}><summary>${esc(t("reply"))}</summary>
         <label for="nm"><span>${esc(t("name"))}</span> <small>${esc(t("opt"))}</small></label><input id="nm" maxlength="80" autocomplete="name" dir="auto" value="${esc(F.name)}">
         <div class="two">
@@ -325,7 +329,7 @@ function drawStep(animate = true){
     <p>${esc(t(F.kind === "complaint" ? "thanksComplaint" : happy ? "thanksHappy" : "thanksMsg"))}</p>
     ${happy && info?.review ? `<a class="review" href="${esc(info.review)}" target="_blank" rel="noopener"><span>★★★★★</span>${esc(t("review"))}</a><br>` : ""}
     <button type="button" id="again">${esc(t("again"))}</button></div>`);
-  $("again").onclick = () => { Object.assign(F, {step: 1, rating: null, kind: "feedback", msg: "", name: "", phone: "", mr: "", visit: ""}); F.tags.clear(); drawStep(); };
+  $("again").onclick = () => { Object.assign(F, {step: 1, rating: null, kind: "feedback", msg: "", name: "", phone: "", mr: LINK_MR, visit: ""}); F.tags.clear(); drawStep(); };
 }
 async function send(){
   $("err").textContent = "";

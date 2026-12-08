@@ -20,13 +20,13 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612081251"></script>
-<script src="qr.js?v=202612081251"></script>
-<script src="analysis.js?v=202612081251"></script>
-<script src="labs.js?v=202612081251"></script>
-<script src="staff.js?v=202612081251"></script>
-<script src="notify.js?v=202612081251"></script>
-<script src="fb.js?v=202612081251"></script>
+<script src="clinical-lists.js?v=202612081305"></script>
+<script src="qr.js?v=202612081305"></script>
+<script src="analysis.js?v=202612081305"></script>
+<script src="labs.js?v=202612081305"></script>
+<script src="staff.js?v=202612081305"></script>
+<script src="notify.js?v=202612081305"></script>
+<script src="fb.js?v=202612081305"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -660,7 +660,7 @@ details.paid summary{cursor:pointer;margin-top:.8rem;color:var(--ink-soft)}
 .sheet .slip-foot{margin-top:2mm;font-size:8pt;color:#444}
 .sheet .hd-right{display:flex;align-items:center;gap:4mm}
 .sheet .hd-qr{text-align:center;font-size:6.5pt;color:#555;line-height:1.1}
-.sheet .rx-qr{width:19mm;height:19mm;display:block;margin:0 auto .5mm}
+.sheet .rx-qr{width:21mm;height:21mm;display:block;margin:0 auto .5mm}
 .pcard{width:85.6mm;height:54mm;border:.3mm dashed #999;border-radius:3mm;padding:4mm;display:flex;align-items:center;gap:3mm;box-sizing:border-box;color:#1a1a1a;font-family:"Atkinson Hyperlegible",Arial,sans-serif}
 .pc-left{flex:1;min-width:0}
 .pc-logo{height:10mm;width:auto;display:block}
@@ -1409,11 +1409,12 @@ function fillMedDefaults(){
 
 /* ---------- patient QR codes and scanning ---------- */
 const clinicWaNumber = () => waNumber(S.clinic.whatsapp || S.clinic.phone);
-// What the patient's QR holds: a WhatsApp link to the clinic with their MR number, or just the MR number
-function patientQRText(p){
-  const n = clinicWaNumber(), m = mr(p.mr_number);
-  return n ? `https://wa.me/${n}?text=${encodeURIComponent(`Assalam-o-Alaikum. MR ${m}`)}` : m;   // kept short so the code stays easy to scan
-}
+// What the patient's QR (card and prescription) holds: the clinic's public page with their MR number.
+// Patients land on clinic info, WhatsApp and feedback; staff scanning it in the app still find the patient by MR.
+const clinicPageUrl = () => location.origin + location.pathname.replace(/[^/]*$/, "") + "feedback.html";
+const patientQRText = p => `${clinicPageUrl()}?mr=${mr(p.mr_number)}`;
+// low error correction keeps the squares big enough for a small printed code
+const patientQR = (p, cls) => window.ClinicQR ? `<img class="${cls}" alt="QR code" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(ClinicQR.svg(patientQRText(p), "L"))}">` : "";
 function qrImg(text, cls){
   if(!window.ClinicQR) return "";
   return `<img class="${cls}" alt="QR code" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(window.ClinicQR.svg(text))}">`;
@@ -1563,8 +1564,8 @@ function printCard(p){
   doPrint(`<div class="pcard">
     <div class="pc-left"><img class="pc-logo" src="logo-print.png" alt="${esc(c.clinic_name)}">
       <div class="pc-name">${esc(p.full_name)}</div><div class="pc-mr">${mr(p.mr_number)}</div>
-      <div class="pc-note">${n ? "Scan to message the clinic on WhatsApp" : "Show this card at reception"}${c.whatsapp || c.phone ? "<br>" + esc(c.whatsapp || c.phone) : ""}</div></div>
-    ${qrImg(patientQRText(p), "pc-qr")}</div>`);
+      <div class="pc-note">Scan for clinic timings, WhatsApp and feedback. Show this card at reception.${c.whatsapp || c.phone ? "<br>" + esc(c.whatsapp || c.phone) : ""}</div></div>
+    ${patientQR(p, "pc-qr")}</div>`);
 }
 
 /* ---------- vitals (reception and consultation) ---------- */
@@ -3761,7 +3762,7 @@ const medsTable = items => items.length
 const field = (label, value) => value ? `<div><span class="lbl">${label}</span>${value}</div>` : "";
 function printHeader(p){
   const c = S.clinic;
-  const qr = p && window.ClinicQR ? `<div class="hd-qr">${qrImg(patientQRText(p), "rx-qr")}<span>${clinicWaNumber() ? "WhatsApp us" : mr(p.mr_number)}</span></div>` : "";
+  const qr = p && window.ClinicQR ? `<div class="hd-qr">${patientQR(p, "rx-qr")}<span>Clinic info &amp; feedback</span></div>` : "";
   return `<div class="hd"><img class="print-logo" src="logo-print.png" alt="${esc(c.clinic_name)}">
     <div class="hd-right"><div class="dr"><b>${esc(c.doctor_name)}</b>${c.qualifications ? `<span class="q">${esc(c.qualifications)}</span>` : ""}${esc(c.address)}${c.phone ? "<br>Phone: " + esc(c.phone) : ""}</div>${qr}</div></div>`;
 }

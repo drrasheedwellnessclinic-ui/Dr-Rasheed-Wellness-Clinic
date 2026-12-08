@@ -23,6 +23,7 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <script src="clinical-lists.js"></script>
 <script src="qr.js"></script>
 <script src="analysis.js"></script>
+<script src="labs.js"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -174,6 +175,42 @@ button.qitem{cursor:pointer}
 .qname span{display:block;font-weight:400;font-size:.85rem;color:var(--ink-soft)}
 .chip{font-size:.78rem;padding:.15rem .55rem;border-radius:999px;white-space:nowrap}
 .s-waiting{background:var(--amber-wash);color:var(--amber)}
+.lab-box{margin-top:.4rem}
+.lab-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.lab-head h3{margin-bottom:.4rem}
+.lab-wait,.lab-new{border:1px solid var(--line);border-radius:10px;padding:.55rem .75rem;margin:.3rem 0 .6rem;font-size:.93rem}
+.lab-new{background:var(--amber-wash);border-color:transparent;display:flex;flex-wrap:wrap;gap:.4rem .7rem;align-items:center}
+.lab-wait ul,.lab-list{list-style:none;margin:.3rem 0 0;padding:0}
+.lab-wait li,.lab-list li{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.35rem 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.lab-wait li:first-child,.lab-list li:first-child{border-top:0}
+.lab-list li>span:first-child{flex:1 1 16rem}
+.lab-list .muted{display:block;font-size:.86rem}
+.lab-flag{display:inline-block;font-size:.72rem;font-weight:600;padding:.05rem .45rem;border-radius:999px;vertical-align:middle;white-space:nowrap}
+.lab-h{background:var(--red-wash);color:var(--red)}
+.lab-l{background:var(--amber-wash);color:var(--amber)}
+.lab-t td{vertical-align:top}
+.lab-reps summary{cursor:pointer;font-weight:600;margin:.5rem 0 .2rem}
+.linkish{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;cursor:pointer;text-align:left}
+.modal .panel.lab-modal{max-width:760px}
+.lab-edit input{min-width:5rem;padding:.35rem .45rem}
+.lab-edit td:first-child input{min-width:9rem}
+.lab-edit .lab-val{width:6rem}.lab-edit .lab-unit{width:7rem}
+.lab-edit td:last-child{white-space:nowrap}
+@media (max-width:620px){
+  .lab-edit thead{display:none}
+  .lab-edit tr{display:grid;grid-template-columns:1fr 1fr;gap:.35rem;padding:.5rem .3rem;border-bottom:1px solid var(--line)}
+  .lab-edit td{padding:0;border:0}
+  .lab-edit td:first-child{grid-column:1/-1}
+  .lab-edit input,.lab-edit .lab-val,.lab-edit .lab-unit{width:100%;min-width:0}
+  .lab-edit td:last-child{display:flex;align-items:center;justify-content:flex-end;gap:.4rem}
+  .lab-edit td[colspan]{grid-column:1/-1}
+}
+.lab-scanned td{background:var(--amber-wash)}
+.lab-pick{cursor:pointer}
+.lab-files{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}
+.lab-file{display:inline-flex;align-items:center;gap:.3rem;border:1px solid var(--line);border-radius:999px;padding:.1rem .2rem .1rem .65rem;font-size:.86rem}
+.lab-img{display:block;max-width:100%;border-radius:8px;margin:.4rem 0;border:1px solid var(--line)}
+.lab-spark{width:100%;max-width:420px;height:auto;display:block;margin:.2rem 0 .6rem}
 .s-pharmacy{background:var(--teal-wash);color:var(--teal)}
 .s-done{background:var(--green-wash);color:var(--green)}
 .s-out{background:var(--red-wash);color:var(--red)}
@@ -396,7 +433,7 @@ table.dcv-t td,table.dcv-t th{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.play .script,.play .words,.play .steth,.play + .hello,.shake,.login-card{animation:none!important;transition:none!important}}
 
 .modal{position:fixed;inset:0;background:rgba(10,25,28,.55);z-index:20;display:grid;place-items:center;padding:1rem}
-.modal .panel{width:100%;max-width:380px}
+.modal .panel{width:100%;max-width:380px;max-height:calc(100dvh - 2rem);overflow:auto;overscroll-behavior:contain}
 
 .toast{position:fixed;left:50%;bottom:calc(1rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:.6rem 1rem;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
 .toast.show{opacity:1}
@@ -1663,13 +1700,14 @@ function drawDaycareView(){
             ${done ? `<span class="muted"><b style="color:var(--green)">Done ${clockTime(done.at)}</b>${done.by ? " by " + esc(done.by) : ""}</span>` : ""}</span>
           ${care && live ? (done ? `<button class="btn ghost small" data-undone="${v.id}" data-key="${esc(key)}">Undo</button>` : `<button class="btn small" data-done="${v.id}" data-key="${esc(key)}">${i.type === "procedure" ? "Mark done" : "Mark given"}</button>`) : done ? `<span class="chip s-done">Done</span>` : ""}</li>`; }).join("") || `<li class="muted">No treatments listed.</li>`}</ul>
       ${care ? `<div><b style="font-size:.95rem">Vitals during the stay</b>${vit.length ? `<ul class="dcv-tx" style="margin-top:.3rem">${vit.map(r => `<li><span>${esc([r.bp && "BP " + r.bp, r.pulse && "Pulse " + r.pulse, r.spo2 && "SpO₂ " + r.spo2 + "%", r.temperature && "Temp " + r.temperature + "°F"].filter(Boolean).join(" · "))}<span class="muted">${clockTime(r.at)}${r.by ? " · " + esc(r.by) : ""}</span></span></li>`).join("")}</ul>` : ` <span class="muted" style="font-size:.9rem">none yet</span>`}</div>` : ""}
-      <div class="actions" style="margin:0">${x.state === "notyet" ? `<button class="btn small" data-dcstart="${v.id}">Start now</button>` : ""}${(x.state === "now" || x.state === "due") && "daycare_completed_at" in v ? `<button class="btn ${x.state === "due" ? "" : "ghost"} small" data-dcfin="${v.id}">Complete daycare</button>` : ""}${x.state === "done" && !isNurse ? `<button class="btn ghost small" data-dcreopen="${v.id}">Reopen</button>` : ""}${care && live && x.state !== "done" ? `<button class="btn ghost small" data-dcvit="${v.id}">Record vitals</button>` : ""}${!isNurse && x.state !== "gone" ? `<button class="btn ghost small" data-dcedit="${v.id}">${x.start ? "Change start time" : "Set start time"}</button>` : ""}${isNurse ? "" : `<button class="btn ghost small" data-dcopen="${v.id}">Open consultation</button><button class="btn ghost small" data-dcrec="${v.patient_id}">Full record</button>`}</div>
+      <div class="actions" style="margin:0">${x.state === "notyet" ? `<button class="btn small" data-dcstart="${v.id}">Start now</button>` : ""}${(x.state === "now" || x.state === "due") && "daycare_completed_at" in v ? `<button class="btn ${x.state === "due" ? "" : "ghost"} small" data-dcfin="${v.id}">Complete daycare</button>` : ""}${x.state === "done" && !isNurse ? `<button class="btn ghost small" data-dcreopen="${v.id}">Reopen</button>` : ""}${care && live && x.state !== "done" ? `<button class="btn ghost small" data-dcvit="${v.id}">Record vitals</button>` : ""}${isNurse && x.state !== "gone" ? `<button class="btn ghost small" data-dclab="${v.id}">Add lab report</button>` : ""}${!isNurse && x.state !== "gone" ? `<button class="btn ghost small" data-dcedit="${v.id}">${x.start ? "Change start time" : "Set start time"}</button>` : ""}${isNurse ? "" : `<button class="btn ghost small" data-dcopen="${v.id}">Open consultation</button><button class="btn ghost small" data-dcrec="${v.patient_id}">Full record</button>`}</div>
     </article>`; }).join("")}</div>`;
   wire();
   const visitOf = id => L.find(x => x.v.id === id).v;
   box.querySelectorAll("[data-done]").forEach(b => b.onclick = () => busy(b, () => markDaycareDone(visitOf(b.dataset.done), b.dataset.key, true)));
   box.querySelectorAll("[data-undone]").forEach(b => b.onclick = () => busy(b, () => markDaycareDone(visitOf(b.dataset.undone), b.dataset.key, false)));
   box.querySelectorAll("[data-dcvit]").forEach(b => b.onclick = () => recordDaycareVitals(visitOf(b.dataset.dcvit)));
+  box.querySelectorAll("[data-dclab]").forEach(b => b.onclick = () => { const v = visitOf(b.dataset.dclab); openLabForm({...v.patients, id: v.patient_id}, {visitId: v.id}); });
   box.querySelectorAll("[data-dcopen]").forEach(b => b.onclick = () => { S.view = "doctor"; S.selected = b.dataset.dcopen; S.visit = null; renderShell(); window.scrollTo(0, 0); });
   box.querySelectorAll("[data-dcrec]").forEach(b => b.onclick = () => goRecord(b.dataset.dcrec));
 }
@@ -1835,6 +1873,7 @@ function drawConsult(){
   $("right").innerHTML = `<div class="panel">
     <div class="patient-head"><div><h2>${esc(p.full_name)}</h2><span class="mr">${mr(p.mr_number)}</span></div><span class="muted">${esc(p.age ?? "")} ${esc(p.sex ?? "")}${showPhone(p) ? ", " + showPhone(p) : ""} · token ${v.token}</span><span class="actions" style="margin:0"><button class="btn ghost small" id="cSlip">Reprint slip</button><button class="btn ghost small" id="fullRec">Full record</button></span></div>
     ${S.history.length ? `<h3>Past visits</h3><ul class="history">${S.history.map(h => `<li><b>${fmtDate(h.visit_date)}</b>: ${esc(h.diagnosis)}<br><span class="muted">${(h.prescription_items||[]).map(m => esc(m.medicine) + " " + esc(m.frequency) + (m.days ? " × " + esc(m.days) + "d" : "")).join(", ") || "No medicines"}</span></li>`).join("")}</ul>` : `<p class="muted">First visit to the clinic.</p>`}
+    <div id="labBox" class="lab-box"></div>
     <h3>Vitals ${hasVitals(v) && !locked ? `<span class="muted" style="font-weight:400;font-size:.85rem">recorded at reception; correct them if needed</span>` : ""}</h3>
     ${vitalsForm(v, dis)}
     <h3>Condition</h3>
@@ -1882,6 +1921,7 @@ function drawConsult(){
   S.vitalsDirty = false;
   wireVitals(() => { S.vitalsDirty = true; });
   $("fullRec").onclick = () => goRecord(v.patient_id);
+  drawLabs($("labBox"), {...p, id: v.patient_id}, {compact: true});
   $("cSlip").onclick = e => busy(e.currentTarget, () => reprintSlip(v.id));
   if(!locked){
     $("medRows").onclick = e => { const i = e.target.dataset.rm; if(i !== undefined){ S.draft.splice(+i, 1); drawMeds(false); } };
@@ -2691,6 +2731,7 @@ function drawRecord(editing){
     </article>`
   : `<li><b>${fmtDate(v.visit_date)}</b> <span class="chip s-${v.status}">${STATUS[v.status]}</span></li>`;
   $("right").innerHTML = `<div class="panel">${head}
+    ${editing ? "" : `<div id="labBox" class="lab-box"></div>`}
     <h3>Visits (${visits.length})</h3>
     ${visits.length ? (isDoc ? visits.map(visitHtml).join("") : `<ul class="history">${visits.map(visitHtml).join("")}</ul>`) : `<p class="muted">No visits yet.</p>`}
   </div>`;
@@ -2714,6 +2755,7 @@ function drawRecord(editing){
     return;
   }
   $("editP").onclick = () => drawRecord(true);
+  drawLabs($("labBox"), p);
   if($("cardP")) $("cardP").onclick = () => printCard(p);
   if($("delP")) $("delP").onclick = () => confirmDeletePatients([p], visits.length);
   if($("queueP")) $("queueP").onclick = e => busy(e.currentTarget, async () => {
@@ -2817,6 +2859,7 @@ async function renderHome(){
         <section class="panel" id="hTasks"><h2>${isDoc ? "Staff tasks" : "My tasks"}</h2><p class="muted">Loading…</p></section>
       </div>
       <div class="home-col">
+        ${role === "doctor" ? `<section class="panel" id="hLabs" hidden></section>` : ""}
         ${role === "doctor" ? `<section class="panel" id="hHow"><h2>How we’re doing</h2><p class="muted">Working it out…</p></section>` : ""}
         ${role !== "receptionist" ? `<section class="panel" id="hStock"><h2>Pharmacy stock</h2><p class="muted">Loading…</p></section>` : ""}
         ${role === "pharmacist" ? "" : `<section class="panel" id="hNews"><h2>Health news</h2><p class="muted">Loading…</p></section>`}
@@ -2876,6 +2919,7 @@ async function refreshHome(){
   }
 
   if($("hHow")) drawHomeAnalysis();
+  if($("hLabs")) drawHomeLabs();
   if($("hStock")){
     await loadMeds();
     const sb2 = $("hStock");

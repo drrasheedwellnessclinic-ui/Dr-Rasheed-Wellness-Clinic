@@ -7,7 +7,7 @@ const PAY_LABEL = {cash: "Cash", jazzcash: "JazzCash", easypaisa: "Easypaisa", b
 // what can be chosen when taking money (the older "online" only shows on old receipts)
 const payMethods = () => PM.ok ? {cash: "Cash", jazzcash: "JazzCash", easypaisa: "Easypaisa", bank: "Bank transfer", card: "Card"} : {cash: "Cash", card: "Card", online: "Online transfer"};
 const OTHER_KINDS = {dressing: "Dressing", injection: "Injection", nebulisation: "Nebulisation", procedure: "Minor procedure", ecg: "ECG", bp_sugar: "BP / sugar check",
-  lab_sample: "Lab sample collection", certificate: "Medical certificate", daycare: "Daycare stay", walk_in_medicine: "Medicine (walk-in)", other: "Other"};
+  lab_sample: "Lab sample collection", certificate: "Medical certificate", daycare: "Daycare stay", walk_in_medicine: "Medicine (walk-in)", service: "Service", other: "Other"};
 const EXP_CATS = {rent: "Rent", electricity: "Electricity", gas: "Gas", water: "Water", internet: "Internet / phone", medicine_purchase: "Medicine purchase",
   medical_supplies: "Medical supplies (gloves, syringes …)", lab_outsourcing: "Lab outsourcing", equipment: "Equipment", repairs: "Repairs", cleaning: "Cleaning",
   printing: "Printing / stationery", salaries: "Salaries", staff_food: "Staff tea / food", marketing: "Marketing", other: "Other"};
@@ -375,7 +375,7 @@ async function pmOther(body){
   let patient = null, kind = "dressing";
   body.innerHTML = `<div class="pm-form">
       <h3 style="margin-top:0">Take a payment for something else</h3>
-      <div class="picks" id="ocKinds">${Object.entries(OTHER_KINDS).map(([k, l]) => `<button type="button" class="pick" data-ock="${k}" aria-pressed="${k === kind}">${l}</button>`).join("")}</div>
+      <div class="picks" id="ocKinds">${Object.entries(OTHER_KINDS).filter(([k]) => k !== "service").map(([k, l]) => `<button type="button" class="pick" data-ock="${k}" aria-pressed="${k === kind}">${l}</button>`).join("")}</div>
       <div class="grid g2" style="margin-top:.6rem">
         <div><label for="ocAmt">Amount (Rs)</label><input id="ocAmt" type="number" min="1" step="1" inputmode="numeric"></div>
         <div><label for="ocMeth">Paid by</label><select id="ocMeth">${Object.entries(methods).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>

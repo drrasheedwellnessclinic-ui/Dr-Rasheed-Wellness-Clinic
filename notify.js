@@ -18,6 +18,7 @@ const NOTIF_KINDS = {
   staff_not_in:       ["Not checked in yet", "Someone rostered hasn’t checked in 30 minutes after their shift started"],
   leave_request:      ["Leave request", "A staff member asks for leave"],
   followups_due:      ["Follow-ups due today", "Once a day, from 8 am, if any patients are due back"],
+  service_sold:       ["Service booked", "Reception books a service for a patient, such as a diet plan or training plan"],
   refund_request:     ["Refund waiting for you", "Reception or pharmacy asks to return money to a patient"],
   drawer_short:       ["Cash drawer short or extra", "Someone closes their drawer and the counted cash doesn’t match"],
   feedback:           ["Feedback or complaint", "Someone sends feedback, a complaint or a compliment from the clinic’s QR page"],

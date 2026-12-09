@@ -20,14 +20,15 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612090906"></script>
-<script src="qr.js?v=202612090906"></script>
-<script src="analysis.js?v=202612090906"></script>
-<script src="labs.js?v=202612090906"></script>
-<script src="staff.js?v=202612090906"></script>
-<script src="notify.js?v=202612090906"></script>
-<script src="fb.js?v=202612090906"></script>
-<script src="payments.js?v=202612090906"></script>
+<script src="clinical-lists.js?v=202612090920"></script>
+<script src="qr.js?v=202612090920"></script>
+<script src="analysis.js?v=202612090920"></script>
+<script src="labs.js?v=202612090920"></script>
+<script src="staff.js?v=202612090920"></script>
+<script src="notify.js?v=202612090920"></script>
+<script src="fb.js?v=202612090920"></script>
+<script src="payments.js?v=202612090920"></script>
+<script src="services.js?v=202612090920"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -245,6 +246,25 @@ button.qitem{cursor:pointer}
 .att-qr{width:200px;height:200px;background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line)}
 .att-qr-box>div{flex:1 1 260px}
 .att-msg{font-size:1.08rem}
+.svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.6rem}
+.svc-card{display:flex;gap:.7rem;align-items:center;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.7rem .8rem;cursor:pointer;transition:transform .12s,border-color .15s,box-shadow .15s}
+.svc-card:hover{border-color:var(--ink);box-shadow:0 4px 12px rgba(0,0,0,.08);transform:translateY(-1px)}
+.svc-ic{font-size:1.6rem;line-height:1;flex:none}
+.svc-txt{display:flex;flex-direction:column;gap:.1rem;min-width:0}
+.svc-txt b{font-size:.95rem;line-height:1.25}
+.svc-txt .muted{font-size:.85rem}
+.svc-chosen{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;background:var(--teal-wash);border-radius:10px;padding:.5rem .7rem}
+.sv-t{table-layout:fixed;width:100%}.sv-t td{vertical-align:top}.sv-t .num{text-align:right;white-space:nowrap}
+.sv-t th:nth-child(2){width:9rem}.sv-t th:nth-child(3){width:6.5rem}.sv-t th:nth-child(4){width:4rem}.sv-t th:nth-child(5){width:5rem}
+@media (max-width:620px){.sv-t th:nth-child(3),.sv-t td:nth-child(3){display:none}.sv-t th:nth-child(2){width:6rem}}
+.sv-off td:first-child b{color:var(--ink-soft)}
+.svsw{position:relative;display:inline-block;width:2.9rem;height:1.6rem;cursor:pointer}
+.svsw input{position:absolute;inset:0;z-index:1;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;transform:none}
+.svsw span{position:absolute;inset:0;border-radius:999px;background:var(--line);transition:background .2s}
+.svsw span::after{content:"";position:absolute;top:3px;left:3px;width:calc(1.6rem - 6px);height:calc(1.6rem - 6px);border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}
+.svsw input:checked+span{background:var(--lime)}
+.svsw input:checked+span::after{left:calc(100% - 1.6rem + 3px)}
+.svsw input:focus-visible+span{outline:2px solid var(--focus,#3a8fd6);outline-offset:2px}
 .pm-n{display:inline-block;min-width:1.1rem;margin-left:.3rem;padding:0 .3rem;border-radius:999px;background:var(--red);color:#fff;font-size:.72rem;line-height:1.1rem}
 .pm-n:empty{display:none}
 .pm-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
@@ -1308,6 +1328,7 @@ async function renderReception(){
     <div class="panel"><div class="panel-head"><h2>Find a returning patient</h2><button class="btn ghost small" id="scanBtn">Scan patient QR</button></div>
       <input id="search" placeholder="Search by name, phone or MR number" aria-label="Search patients" autocomplete="off">
       <ul class="history results" id="results" style="margin-top:.6rem"></ul></div>
+    <div class="panel" id="svcPanel" hidden></div>
     <div class="panel"><h2>Register a new patient</h2>
       <div class="grid g2">
         <div><label for="n-name">Full name</label><input id="n-name" autocomplete="off"></div>
@@ -1323,6 +1344,7 @@ async function renderReception(){
   $("scanBtn").onclick = openScanner;
   drawQueue();
   await Promise.all([loadQueue(), loadDesk()]); drawQueue(); drawDesk();
+  drawServicesPanel();
 }
 
 async function loadDesk(){
@@ -2929,7 +2951,7 @@ function drawRecord(editing){
     </article>`
   : `<li><b>${fmtDate(v.visit_date)}</b> <span class="chip s-${v.status}">${STATUS[v.status]}</span></li>`;
   $("right").innerHTML = `<div class="panel">${head}
-    ${editing ? "" : `<div id="labBox" class="lab-box"></div>`}
+    ${editing ? "" : `<div id="svcBox" class="lab-box"></div><div id="labBox" class="lab-box"></div>`}
     <h3>Visits (${visits.length})</h3>
     ${visits.length ? (isDoc ? visits.map(visitHtml).join("") : `<ul class="history">${visits.map(visitHtml).join("")}</ul>`) : `<p class="muted">No visits yet.</p>`}
   </div>`;
@@ -2954,6 +2976,7 @@ function drawRecord(editing){
   }
   $("editP").onclick = () => drawRecord(true);
   drawLabs($("labBox"), p);
+  drawPatientServices($("svcBox"), p);
   if($("cardP")) $("cardP").onclick = () => printCard(p);
   if($("pQR")) $("pQR").onclick = () => patientQRMenu(p);
   if($("delP")) $("delP").onclick = () => confirmDeletePatients([p], visits.length);
@@ -3549,12 +3572,13 @@ let setTab = "staff";
 function renderSettings(){
   const tabs = [["staff", "Staff logins", "Add staff logins, change names and roles, turn access off or on"],
                 ["clinic", "Clinic details", "Printed on every prescription, plus fees, WhatsApp and signature"],
+                ["services", "Services", "Nutrition, training plans and other services reception can offer, with prices"],
                 ["notif", "Notifications", "What the bell announces and who hears about it"],
                 ["look", "Appearance", "Light or dark, text size, animations and a compact layout"]];
   $("left").innerHTML = `<h2>Settings</h2><p class="muted" style="margin:.2rem 0 0;font-size:.92rem">Only you can see and change these.</p>
     <div class="setnav" role="group" aria-label="Settings sections">${tabs.map(([k, l, d]) => `<button class="setbtn" data-set="${k}" aria-pressed="${setTab === k}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>`;
   $("left").querySelectorAll("[data-set]").forEach(b => b.onclick = () => { setTab = b.dataset.set; renderSettings(); });
-  setTab === "staff" ? renderStaff() : setTab === "look" ? renderLookSettings() : setTab === "notif" ? renderNotifSettings() : renderClinicSettings();
+  setTab === "staff" ? renderStaff() : setTab === "look" ? renderLookSettings() : setTab === "notif" ? renderNotifSettings() : setTab === "services" ? renderServiceSettings() : renderClinicSettings();
 }
 function renderLookSettings(){
   const groups = [

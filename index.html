@@ -20,13 +20,14 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612081313"></script>
-<script src="qr.js?v=202612081313"></script>
-<script src="analysis.js?v=202612081313"></script>
-<script src="labs.js?v=202612081313"></script>
-<script src="staff.js?v=202612081313"></script>
-<script src="notify.js?v=202612081313"></script>
-<script src="fb.js?v=202612081313"></script>
+<script src="clinical-lists.js?v=202612090906"></script>
+<script src="qr.js?v=202612090906"></script>
+<script src="analysis.js?v=202612090906"></script>
+<script src="labs.js?v=202612090906"></script>
+<script src="staff.js?v=202612090906"></script>
+<script src="notify.js?v=202612090906"></script>
+<script src="fb.js?v=202612090906"></script>
+<script src="payments.js?v=202612090906"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -244,6 +245,43 @@ button.qitem{cursor:pointer}
 .att-qr{width:200px;height:200px;background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line)}
 .att-qr-box>div{flex:1 1 260px}
 .att-msg{font-size:1.08rem}
+.pm-n{display:inline-block;min-width:1.1rem;margin-left:.3rem;padding:0 .3rem;border-radius:999px;background:var(--red);color:#fff;font-size:.72rem;line-height:1.1rem}
+.pm-n:empty{display:none}
+.pm-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.pm-stats .stat{display:flex;flex-direction:column;gap:.1rem}
+.pm-stats .stat b{font-size:1.4rem}
+.pm-stats .tone-red b{color:var(--red)}
+.pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem;margin-top:1rem;align-items:start}
+.pm-box{border:1px solid var(--line);border-radius:12px;padding:.9rem 1rem;background:var(--surface)}
+.pm-box h3{margin:.2rem 0 .5rem;font-size:1rem}
+.pbars{display:flex;flex-direction:column;gap:.35rem;margin-bottom:.6rem}
+.pbars div{display:grid;grid-template-columns:minmax(6rem,9rem) 1fr auto;gap:.6rem;align-items:center;font-size:.9rem}
+.pbars i{height:.6rem;background:var(--grid);border-radius:99px;overflow:hidden;display:block}
+.pbars em{display:block;height:100%;background:var(--s1);border-radius:99px}
+.cb{border:1px solid var(--line);border-radius:10px;padding:.3rem .8rem;background:var(--paper)}
+.cb-row{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.35rem 0;border-bottom:1px dashed var(--line);font-size:.93rem;margin:0}
+.cb-row:last-child{border-bottom:0}
+.cb-row input{width:7.5rem;text-align:right}
+.cb-total{font-size:1.02rem;border-bottom:1px solid var(--line)}
+.cb-diff{font-weight:700;margin:.5rem 0}
+.cb-ok{color:var(--green)}.cb-extra{color:var(--amber)}
+.pm-filters{display:grid;grid-template-columns:2fr repeat(3,minmax(0,1fr));gap:.5rem;margin:.7rem 0}
+@media (max-width:700px){.pm-filters{grid-template-columns:1fr 1fr}.pm-filters input{grid-column:1/-1}}
+.pm-sum{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.pm-t tbody tr{cursor:pointer}
+.pm-t tbody tr:hover td{background:var(--surface)}
+.pm-t .num{text-align:right;white-space:nowrap}
+.pm-refunded td{color:var(--ink-soft)}
+.pm-form{border:1px solid var(--line);border-radius:12px;padding:.9rem 1rem;background:var(--surface);margin-bottom:1rem}
+.pm-patlist{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}
+.pm-ref{margin-top:.4rem}
+#rxRef{width:9rem;margin-left:.4rem}
+.pm-print{font-family:"Atkinson Hyperlegible",Arial,sans-serif;color:#111;margin-top:6mm}
+.pm-print h2{font-size:15pt;margin:0 0 4mm}.pm-print h3{font-size:12pt;margin:5mm 0 2mm}
+.pm-print table{width:100%;border-collapse:collapse;font-size:10.5pt}
+.pm-print td,.pm-print th{border-bottom:.2mm solid #ccc;padding:1.6mm 1mm}
+.pm-print td:last-child{text-align:right}
+.pm-print-foot{font-size:9pt;color:#555;margin-top:5mm}
 .fb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.7rem;margin:.2rem 0 .6rem}
 .fb-kpis>div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.7rem .85rem;display:flex;flex-direction:column}
 .fb-kpis b{font-size:1.6rem;line-height:1.1}
@@ -740,9 +778,9 @@ const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed","Onc
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy", nurse:"Daycare nurse"};
 const VIEWS = {
-  doctor:       [["doctor","Consultation"],["daycare","Daycare"],["patients","Patients"],["followups","Follow-ups"],["analysis","Analysis"],["whatsapp","WhatsApp"],["tasks","Tasks"],["team","Staff"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
-  receptionist: [["reception","Reception"],["daycare","Daycare"],["patients","Patients"],["tasks","Tasks"],["team","Staff"]],
-  pharmacist:   [["pharmacy","Pharmacy"],["daycare","Daycare"],["stock","Stock register"],["tasks","Tasks"],["team","Staff"]],
+  doctor:       [["doctor","Consultation"],["daycare","Daycare"],["patients","Patients"],["followups","Follow-ups"],["analysis","Analysis"],["whatsapp","WhatsApp"],["tasks","Tasks"],["team","Staff"],["payments","Payments"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
+  receptionist: [["reception","Reception"],["daycare","Daycare"],["patients","Patients"],["payments","Payments"],["tasks","Tasks"],["team","Staff"]],
+  pharmacist:   [["pharmacy","Pharmacy"],["daycare","Daycare"],["stock","Stock register"],["payments","Payments"],["tasks","Tasks"],["team","Staff"]],
   nurse:        [["daycare","Daycare"],["tasks","Tasks"],["team","Staff"]]
 };
 
@@ -990,7 +1028,7 @@ async function afterLogin(user, fromRect, fromSplash){
   S.me = prof;
   look = loadLook(prof.id); applyLook(); saveLook();
   S.view = "home";   // everyone starts on the dashboard
-  await Promise.all([loadClinic(), loadMeds(), checkBilling(), checkInClinic(), fromSplash ? waitSplash() : null]);
+  await Promise.all([loadClinic(), loadMeds(), checkBilling(), checkPayments(), checkInClinic(), fromSplash ? waitSplash() : null]);
   if(fromSplash && $("splash")) fromRect = $("splashLogo").getBoundingClientRect();
   renderShell();
   hideSplash(false);
@@ -1016,7 +1054,7 @@ async function loadMeds(){
 /* ---------- billing ---------- */
 const money = n => { const x = Number(n || 0); return "Rs " + x.toLocaleString("en-US", Number.isInteger(x) ? {} : {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
 const num = x => { const t = String(x ?? "").replace(/,/g, "").trim(); return t === "" ? NaN : Number(t); };
-const PAY = {cash: "Cash", card: "Card", online: "Online transfer"};
+const PAY = PAY_LABEL;   // payment method names (payments.js)
 const KIND = {consultation: "Consultation fee", medicines: "Medicines"};
 const receiptNo = n => "R-" + String(n ?? "").padStart(6, "0");
 // Midnight at the clinic (Pakistan time has no daylight saving)
@@ -1044,9 +1082,10 @@ async function checkIn(patientId){
       <p style="margin:0"><b>${esc(p.full_name)}</b> <span class="muted">${mr(p.mr_number)}</span></p>
       ${isDoc ? `<div><label for="ckAmt">Amount (Rs)</label><input id="ckAmt" inputmode="decimal" autocomplete="off" value="${fee}"></div>`
         : `<p class="fee-big">${fee ? money(fee) : "No fee set"}</p>${fee ? "" : `<p class="muted" style="margin:0">The doctor sets the fee in Settings.</p>`}`}
-      ${charge ? `<fieldset class="paidby"><legend>Paid by</legend>${Object.entries(PAY).map(([k, l], i) => `<label><input type="radio" name="ckm" value="${k}" ${i ? "" : "checked"}> ${l}</label>`).join("")}</fieldset>` : ""}
+      ${charge ? methodPicker("ckm") : ""}
       <div class="actions" style="margin:0"><button class="btn" type="submit" id="ckOk">${charge ? "Payment received, add to queue" : "Add to queue"}</button><button class="btn ghost" type="button" id="ckCancel">Cancel</button></div></form>`, "Consultation fee");
     el.addEventListener("closing", () => resolve(result));
+    wireMethodPicker(el, "ckm");
     $("ckCancel").onclick = close;
     $("ckOk").focus();
     $("ckForm").onsubmit = e => { e.preventDefault(); busy($("ckOk"), async () => {
@@ -1056,6 +1095,8 @@ async function checkIn(patientId){
       const {data, error} = await sb.rpc("check_in_patient", {p_patient: p.id, p_method: method, p_amount: amount});
       if(error){ fail(error, "Couldn’t add to queue"); return; }
       result = Array.isArray(data) ? data[0] : data;
+      const ref = $("ckmRef")?.value.trim();
+      if(ref && method !== "cash" && result?.visit_id) await attachTxnRef(sb.from("bills").select("id").eq("visit_id", result.visit_id).eq("kind", "consultation").maybeSingle(), ref);
       close();
       showSlip(p, result);
     }); };
@@ -1146,13 +1187,14 @@ function playTransition(){
 
 function renderView(){
   if($("left")) $("left").hidden = false;
-  app.querySelector(".layout")?.classList.toggle("full", S.view === "home" || S.view === "stock" || S.view === "analysis" || S.view === "daycare" || S.view === "team" || S.view === "feedback");
+  app.querySelector(".layout")?.classList.toggle("full", S.view === "home" || S.view === "stock" || S.view === "analysis" || S.view === "daycare" || S.view === "team" || S.view === "feedback" || S.view === "payments");
   if(S.view === "home") return renderHome();
   if(S.view === "analysis") return renderAnalysis();
   if(S.view === "stock") return renderStock();
   if(S.view === "daycare") return renderDaycareView();
   if(S.view === "tasks") return renderTasks();
   if(S.view === "team") return renderTeam();
+  if(S.view === "payments") return renderPayments();
   if(S.view === "feedback") return S.me.role === "doctor" ? renderFeedback() : renderHome();
   if(S.view === "reception") renderReception();
   else if(S.view === "doctor") renderDoctor();
@@ -2260,7 +2302,7 @@ async function openPharmacy(id, silent){
         : `<span class="chip ${label[m.dispense_status][1]}">${label[m.dispense_status][0]}</span>`}
     </td>${billCells(m)}</tr>`).join("")}</tbody></table></div>
     ${billing && S.draft.length ? `<div class="rx-total">${paid ? `<span class="chip s-done">Paid ${money(bill.amount)} (${PAY[bill.method]?.toLowerCase() || "cash"})</span>`
-        : priceEdit ? `<span class="rx-pay"><label for="rxPay">Paid by</label><select id="rxPay">${Object.entries(PAY).map(([k, l]) => `<option value="${k}" ${(S.rxPay[id] || "cash") === k ? "selected" : ""}>${l}</option>`).join("")}</select></span>` : ""}
+        : priceEdit ? `<span class="rx-pay"><label for="rxPay">Paid by</label><select id="rxPay">${Object.entries(payMethods()).map(([k, l]) => `<option value="${k}" ${(S.rxPay[id] || "cash") === k ? "selected" : ""}>${l}</option>`).join("")}</select>${PM.ok ? `<input id="rxRef" placeholder="Transaction ID" maxlength="60" autocomplete="off" aria-label="Transaction ID" ${(S.rxPay[id] || "cash") === "cash" ? "hidden" : ""} value="${esc((S.rxRef || {})[id] || "")}">` : ""}</span>` : ""}
       <span>Total</span><b id="rxTotal">${money(totalNow())}</b></div>` : ""}
     <div class="actions">
       ${done ? `<span class="chip s-done">Dispensed</span>${v.discharged_at ? `<span class="chip s-done">Discharged</span>` : billing ? `<span class="chip s-ready">Reception can now print the prescription</span>` : ""}${priceEdit ? `<button class="btn" id="sendBill">Collect payment</button>` : ""}`
@@ -2282,7 +2324,8 @@ async function openPharmacy(id, silent){
     if(billing && $("complete")) $("complete").textContent = due > 0 ? `Collect ${money(due)} and mark dispensed` : "Mark as dispensed";
   };
   recalc();
-  if($("rxPay")) $("rxPay").onchange = () => { S.rxPay[id] = $("rxPay").value; };
+  if($("rxPay")) $("rxPay").onchange = () => { S.rxPay[id] = $("rxPay").value; if($("rxRef")) $("rxRef").hidden = $("rxPay").value === "cash"; };
+  if($("rxRef")) $("rxRef").oninput = () => { (S.rxRef = S.rxRef || {})[id] = $("rxRef").value; };
   $("right").querySelectorAll("[data-qty]").forEach(i => i.oninput = () => { d[i.dataset.qty].qty = i.value; recalc();
     const m = S.draft.find(x => x.id === i.dataset.qty), old = $("stk-" + m.id); if(old) old.outerHTML = stockHint(m, i.value); });
   $("right").querySelectorAll("[data-price]").forEach(i => i.oninput = () => { d[i.dataset.price].price = i.value; recalc(); });
@@ -2328,6 +2371,8 @@ async function saveMedicineBill(v, hasBill){
   if(!items.length && !hasBill) return 0;
   const {error} = await sb.from("bills").upsert({visit_id: v.id, patient_id: v.patient_id, kind: "medicines", items, status: "paid", method: S.rxPay[v.id] || "cash"}, {onConflict: "visit_id,kind"});
   if(error){ fail(error, "Couldn’t record the medicine payment"); return false; }
+  const ref = (S.rxRef || {})[v.id];
+  if(ref && (S.rxPay[v.id] || "cash") !== "cash") await attachTxnRef(sb.from("bills").select("id").eq("visit_id", v.id).eq("kind", "medicines").maybeSingle(), ref.trim());
   return items.reduce((a, i) => a + Math.round(i.qty * i.price * 100) / 100, 0);
 }
 

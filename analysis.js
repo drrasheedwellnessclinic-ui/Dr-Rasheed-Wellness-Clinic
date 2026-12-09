@@ -116,7 +116,7 @@ function anaCompute(r, d){
     weeks.unshift({from: ds[0], to: ds[ds.length - 1], part: ds.length < 7 ? ds.length : 0,
       fees: bs.filter(b => b.kind === "consultation").reduce((t, b) => t + +b.amount, 0), meds: bs.filter(b => b.kind === "medicines").reduce((t, b) => t + +b.amount, 0)});
   }
-  const methods = ["cash", "online", "card"].map(k => [k, cur.bills.filter(b => b.method === k).reduce((t, b) => t + +b.amount, 0)]).filter(x => x[1] > 0);
+  const methods = ["cash", "jazzcash", "easypaisa", "bank", "card", "online"].map(k => [k, cur.bills.filter(b => b.method === k).reduce((t, b) => t + +b.amount, 0)]).filter(x => x[1] > 0);
   const medSales = new Map(); cur.bills.filter(b => b.kind === "medicines").forEach(b => (b.items || []).forEach(i => medSales.set(i.name, (medSales.get(i.name) || 0) + (+i.qty) * (+i.price))));
   const topMeds = [...medSales].sort((a, b) => b[1] - a[1]).slice(0, 5);
   // waiting by the hour the fee was paid, and the steps of a typical visit
@@ -274,7 +274,7 @@ function drawAnalysis(a){
           <div class="legend"><span><i style="background:var(--s1)"></i>Consultation fees</span><span><i style="background:var(--s2)"></i>Medicines</span></div>
           <div id="tab-inc" hidden>${anaTable(["Week", "Fees", "Medicines", "Total"], a.weeks.map(w => [anaWeekLabel(w), money(w.fees), money(w.meds), money(w.fees + w.meds)]))}</div></div>
         <div class="panel"><h3>How patients pay</h3><p class="sub muted">Share of all payments</p>
-          ${a.methods.length ? anaSplit(a.methods.map(([k, n], i) => [PAY[k], n, ["--s1", "--s2", "--s3"][i]]), x => Math.round(x / cur.income * 100) + "%") : `<p class="muted">No payments yet.</p>`}
+          ${a.methods.length ? anaSplit(a.methods.map(([k, n], i) => [PAY[k], n, ["--s1", "--s2", "--s3", "--q2", "--q4", "--q5"][i]]), x => Math.round(x / cur.income * 100) + "%") : `<p class="muted">No payments yet.</p>`}
           <h3 style="margin-top:1.1rem">Top medicines by sales</h3>${anaHbars(a.topMeds.map(([n, x]) => [n, x, money(x)]), "--s2", "No medicine sales yet.")}</div>
       </div>` : `<div class="panel"><p class="muted" style="margin:0">Money figures appear once billing is set up (billing.sql in Supabase).</p></div>`}
     </section>

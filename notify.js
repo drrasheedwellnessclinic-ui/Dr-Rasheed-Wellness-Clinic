@@ -18,6 +18,7 @@ const NOTIF_KINDS = {
   staff_not_in:       ["Not checked in yet", "Someone rostered hasn’t checked in 30 minutes after their shift started"],
   leave_request:      ["Leave request", "A staff member asks for leave"],
   followups_due:      ["Follow-ups due today", "Once a day, from 8 am, if any patients are due back"],
+  fee_waiver:         ["Leave out the consultation fee?", "Reception asks to check a patient in without the consultation fee; you approve or decline", "The doctor"],
   service_sold:       ["Service booked", "Reception books a service for a patient, such as a diet plan or training plan"],
   refund_request:     ["Refund waiting for you", "Reception or pharmacy asks to return money to a patient"],
   drawer_short:       ["Cash drawer short or extra", "Someone closes their drawer and the counted cash doesn’t match"],
@@ -175,6 +176,7 @@ function openNotif(n){
   if(where === "patient" && id && mine.includes("patients")) return goRecord(id);
   if(where === "home" || !where) return goView("home");
   if(where === "feedback" && S.me.role === "doctor") return goView("feedback");
+  if(where === "waiver" && S.me.role === "doctor") return answerFeeWaiver(id);
   if(mine.includes(where)) goView(where);
 }
 

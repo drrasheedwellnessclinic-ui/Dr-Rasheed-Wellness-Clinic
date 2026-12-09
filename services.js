@@ -172,3 +172,97 @@ function serviceForm(s, turnOn = false){
     close(); toast("Service deleted (past receipts are kept)"); renderServiceSettings();
   });
 }
+
+/* ======== check-in with services: one payment, one receipt, then the queue ======== */
+const combinedNo = n => "RC-" + String(n).padStart(6, "0");
+async function checkInServices(p){
+  await loadServices();
+  const isDoc = S.me.role === "doctor", fee = +S.clinic.consultation_fee || 0;
+  const on = SVC.list.filter(s => s.active && +s.price > 0);
+  const st = {fee: true, waiver: null, waiverState: null, picked: new Map()};
+  return new Promise(resolve => {
+    let result = null, poll = null;
+    const {el, close} = showModal(`<form id="ciForm" class="grid" style="gap:.7rem">
+      <h2 style="margin:0">Check-in and payment</h2>
+      <p style="margin:0"><b>${esc(p.full_name)}</b> <span class="muted">${mr(p.mr_number)}</span></p>
+      <div class="ci-list">
+        <label class="ci-item ci-fee"><input type="checkbox" id="ciFee" checked><span class="ci-name">🩺 Consultation fee</span>
+          ${isDoc ? `<input id="ciFeeAmt" class="ci-amt" inputmode="decimal" value="${fee}" aria-label="Consultation fee amount">` : `<b class="ci-price">${money(fee)}</b>`}</label>
+        <div id="ciWaive" hidden></div>
+        ${on.length ? `<div class="ci-sub">Services <span class="muted">(tick what the patient wants)</span></div>${on.map(s => `<label class="ci-item"><input type="checkbox" data-cis="${s.id}">
+          <span class="ci-name">${SVC_ICON[s.category] || "✨"} ${esc(s.name)}${s.duration_days ? ` <span class="muted">· ${durText2(s.duration_days)}</span>` : ""}</span>
+          ${isDoc || s.price_flexible ? `<input class="ci-amt" data-cia="${s.id}" inputmode="decimal" value="${+s.price}" aria-label="${esc(s.name)} amount">` : `<b class="ci-price">${money(s.price)}</b>`}</label>`).join("")}` : ""}
+      </div>
+      <div class="ci-total"><span>Total</span><b id="ciTotal"></b></div>
+      <div id="ciPay">${methodPicker("cim")}</div>
+      <div class="actions" style="margin:0"><button class="btn" type="submit" id="ciOk"></button><button class="btn ghost" type="button" id="ciCancel">Cancel</button></div></form>`, "Check-in");
+    el.addEventListener("closing", () => { clearInterval(poll); resolve(result); });
+    wireMethodPicker(el, "cim");
+    $("ciCancel").onclick = close;
+    const amtOf = id => { const i = el.querySelector(`[data-cia="${id}"]`); const s = on.find(x => x.id === id); return i ? num(i.value) : +s.price; };
+    const feeAmt = () => isDoc ? num($("ciFeeAmt").value) : fee;
+    const total = () => (st.fee ? (feeAmt() || 0) : 0) + [...el.querySelectorAll("[data-cis]:checked")].reduce((t, c) => t + (amtOf(c.dataset.cis) || 0), 0);
+    const waiverOk = () => st.fee || isDoc || st.waiverState === "approved";
+    const upd = () => {
+      const t = total();
+      $("ciTotal").textContent = money(t);
+      $("ciPay").hidden = t <= 0;
+      $("ciOk").textContent = !waiverOk() ? "Waiting for the doctor’s approval" : t > 0 ? `Paid ${money(t)} · add to queue` : "Add to queue";
+      $("ciOk").disabled = !waiverOk();
+    };
+    const drawWaive = () => {
+      const box = $("ciWaive");
+      box.hidden = st.fee || isDoc;
+      if(box.hidden) return;
+      box.innerHTML = st.waiverState === "approved" ? `<p class="ci-note ok">✓ The doctor approved leaving out the consultation fee.</p>`
+        : st.waiverState === "requested" ? `<p class="ci-note">⏳ Asked the doctor. Waiting for the answer…</p>`
+        : `<div class="ci-note"><label for="ciWhy" style="margin:0">Leaving out the consultation fee needs the doctor’s approval. Why?</label>
+            ${st.waiverState === "declined" ? `<p class="fee-due" style="margin:.2rem 0">The doctor declined. Tick the fee again, or ask again with a reason.</p>` : ""}
+            <div style="display:flex;gap:.4rem;margin-top:.3rem"><input id="ciWhy" maxlength="200" placeholder="e.g. only here for the diet plan" autocomplete="off"><button class="btn small" type="button" id="ciAsk">Ask the doctor</button></div></div>`;
+      if($("ciAsk")) $("ciAsk").onclick = e => busy(e.currentTarget, async () => {
+        const why = val("ciWhy"); if(why.length < 3){ toast("Write the reason", true); return; }
+        const {data, error} = await sb.rpc("request_fee_waiver", {p_patient: p.id, p_reason: why});
+        if(error){ fail(error, "Couldn’t ask the doctor"); return; }
+        st.waiver = data; st.waiverState = "requested"; drawWaive(); upd();
+        clearInterval(poll);
+        poll = setInterval(async () => {
+          const {data: w} = await sb.from("fee_waivers").select("status").eq("id", st.waiver).maybeSingle();
+          if(w && w.status !== "requested"){ clearInterval(poll); st.waiverState = w.status; if(el.isConnected){ drawWaive(); upd(); toast(w.status === "approved" ? "The doctor approved ✓" : "The doctor declined", w.status !== "approved"); } }
+        }, 3000);
+      });
+    };
+    $("ciFee").onchange = () => { st.fee = $("ciFee").checked; if(st.fee){ clearInterval(poll); } drawWaive(); upd(); };
+    el.querySelectorAll("[data-cis], .ci-amt").forEach(x => x.addEventListener("input", upd));
+    el.querySelectorAll("[data-cis]").forEach(x => x.addEventListener("change", upd));
+    upd(); $("ciOk").focus();
+    $("ciForm").onsubmit = e => { e.preventDefault(); if(!waiverOk()) return; busy($("ciOk"), async () => {
+      if(isDoc && st.fee && !(feeAmt() >= 0)){ toast("Enter the fee as a number, for example 1000", true); return; }
+      const svcs = [...el.querySelectorAll("[data-cis]:checked")].map(c => ({service_id: c.dataset.cis, amount: amtOf(c.dataset.cis)}));
+      if(svcs.some(x => !(x.amount > 0))){ toast("Check the service amounts", true); return; }
+      const t = total(), method = t > 0 ? (el.querySelector("[name=cim]:checked")?.value || "cash") : "cash";
+      const {data, error} = await sb.rpc("check_in_with_services", {p_patient: p.id, p_method: method, p_services: svcs, p_fee: st.fee,
+        p_amount: isDoc && st.fee ? feeAmt() : null, p_waiver: st.waiver, p_ref: method !== "cash" ? ($("cimRef")?.value.trim() || null) : null});
+      if(error){ fail(error, "Couldn’t check in"); return; }
+      const r = Array.isArray(data) ? data[0] : data;
+      result = {visit_id: r.visit_id, token: r.token, receipt_no: r.receipt_no, combined: true, amount: +r.total, method: r.method, items: r.items || [], paid_at: new Date().toISOString()};
+      close();
+      showSlip(p, result);
+    }); };
+  });
+}
+// The doctor answers a fee-waiver question (from the bell)
+async function answerFeeWaiver(id){
+  const {data: w, error} = await sb.from("fee_waivers").select("*, patients(full_name, mr_number)").eq("id", id).maybeSingle();
+  if(error || !w){ toast("Couldn’t open the request", true); return; }
+  if(w.status !== "requested"){ toast(w.status === "approved" || w.status === "used" ? "Already approved" : "Already declined"); return; }
+  const {close} = showModal(`<h2 style="margin-top:0">Leave out the consultation fee?</h2>
+    <p><b>${esc(w.patients?.full_name || "Patient")}</b> <span class="muted">${w.patients ? mr(w.patients.mr_number) : ""}</span><br>Reason: ${esc(w.reason)}<br><span class="muted">Asked ${clockTime(w.requested_at)}</span></p>
+    <div class="actions"><button class="btn" id="fwYes">Approve</button><button class="btn danger" id="fwNo">Decline</button><button class="btn ghost" id="fwLater">Later</button></div>`, "Fee approval");
+  $("fwLater").onclick = close;
+  const go = ok => e => busy(e.currentTarget, async () => {
+    const {error} = await sb.rpc("decide_fee_waiver", {p_id: id, p_approve: ok});
+    if(error){ fail(error, "Couldn’t save"); return; }
+    close(); toast(ok ? "Approved. Reception can check the patient in now." : "Declined");
+  });
+  $("fwYes").onclick = go(true); $("fwNo").onclick = go(false);
+}

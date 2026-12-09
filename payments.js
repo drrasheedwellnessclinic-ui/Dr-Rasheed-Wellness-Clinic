@@ -21,8 +21,8 @@ const dayEndISO = d => new Date(`${addDays(d, 1)}T00:00:00+05:00`).toISOString()
 const isDocP = () => S.me.role === "doctor";
 
 async function checkPayments(){
-  const {error} = await sb.from("other_income").select("id").limit(1);
-  PM.ok = !error;
+  const [a, b] = await Promise.all([sb.from("other_income").select("id").limit(1), sb.from("receipts").select("id").limit(1)]);
+  PM.ok = !a.error; PM.one = PM.ok && !b.error;   // one receipt per check-in (single-receipt.sql)
 }
 async function payNames(){
   if(Object.keys(PM.names).length) return;
@@ -35,16 +35,16 @@ const nameOf = id => PM.names[id] || (id === S.me.id ? S.me.full_name : "Staff")
 // All money taken between two times, as one list
 async function payLoad(fromISO, toISO){
   const [b, o] = await Promise.all([
-    sb.from("bills").select("id, receipt_no, kind, amount, method, status, paid_at, paid_by, visit_id, patient_id, txn_ref, proof_path, verified_at, refund_reason, patients(full_name, mr_number)")
+    sb.from("bills").select(`id, receipt_no, kind, amount, method, status, paid_at, paid_by, visit_id, patient_id, txn_ref, proof_path, verified_at, refund_reason, patients(full_name, mr_number)${PM.one ? ", receipts(receipt_no)" : ""}`)
       .in("status", ["paid", "refunded"]).gt("amount", 0).gte("paid_at", fromISO).lt("paid_at", toISO).order("paid_at", {ascending: false}).limit(2000),
-    PM.ok ? sb.from("other_income").select("*, patients(full_name, mr_number)").gte("received_at", fromISO).lt("received_at", toISO).order("received_at", {ascending: false}).limit(2000) : {data: []}
+    PM.ok ? sb.from("other_income").select(`*, patients(full_name, mr_number)${PM.one ? ", receipts(receipt_no)" : ""}`).gte("received_at", fromISO).lt("received_at", toISO).order("received_at", {ascending: false}).limit(2000) : {data: []}
   ]);
   if(b.error) throw b.error;
   const rows = [
-    ...(b.data || []).map(x => ({t: "bill", id: x.id, no: String(x.receipt_no), at: x.paid_at, amount: +x.amount, method: x.method, by: x.paid_by, src: x.kind,
+    ...(b.data || []).map(x => ({t: "bill", id: x.id, no: x.receipts?.receipt_no ? combinedNo(x.receipts.receipt_no) : String(x.receipt_no), at: x.paid_at, amount: +x.amount, method: x.method, by: x.paid_by, src: x.kind,
       what: SRC_LABEL[x.kind], who: x.patients?.full_name || "Patient", mrn: x.patients?.mr_number, patient_id: x.patient_id, visit_id: x.visit_id,
       ref: x.txn_ref, proof: x.proof_path, verified: x.verified_at, refunded: x.status === "refunded", refundWhy: x.refund_reason, raw: x})),
-    ...((o.data || []).map(x => ({t: "other", id: x.id, no: "C" + x.receipt_no, at: x.received_at, amount: +x.amount, method: x.method, by: x.received_by, src: "other",
+    ...((o.data || []).map(x => ({t: "other", id: x.id, no: x.receipts?.receipt_no ? combinedNo(x.receipts.receipt_no) : "C" + x.receipt_no, at: x.received_at, amount: +x.amount, method: x.method, by: x.received_by, src: "other",
       what: x.description || OTHER_KINDS[x.kind], kind: x.kind, who: x.patients?.full_name || "Walk-in", mrn: x.patients?.mr_number, patient_id: x.patient_id,
       ref: x.txn_ref, proof: x.proof_path, verified: x.verified_at, refunded: x.status === "refunded", refundWhy: x.refund_reason, raw: x})))
   ].sort((a, c) => c.at.localeCompare(a.at));
@@ -213,15 +213,33 @@ async function pmReceipts(body){
     ...list.map(r => [r.no, tsShort(r.at), r.who, r.mrn ? mr(r.mrn) : "", r.what, r.amount, PAY_LABEL[r.method] || r.method, r.ref || "", r.verified ? "yes" : "", nameOf(r.by), r.refunded ? "yes" : ""])]);
   wireReceipts(body, list);
 }
+// Items paid together at check-in share one receipt number: show them as one row
+function groupReceipts(list){
+  const out = [], seen = new Map();
+  list.forEach(r => {
+    if(!String(r.no).startsWith("RC-")){ out.push(r); return; }
+    let g = seen.get(r.no);
+    if(!g){ g = {...r, group: true, lines: [], amount: 0, what: ""}; seen.set(r.no, g); out.push(g); }
+    g.lines.push(r);
+    if(!r.refunded) g.amount += r.amount;
+    g.what = g.lines.map(x => x.what).join(" + ");
+    g.refunded = g.lines.every(x => x.refunded); g.partRefund = g.lines.some(x => x.refunded) && !g.refunded;
+    g.verified = g.lines.every(x => x.verified); g.ref = g.ref || r.ref;
+  });
+  return out;
+}
 function receiptTable(list){
+  list = groupReceipts(list);
+  receiptTable.last = list;
   return `<div class="scroll"><table class="meds pm-t"><thead><tr><th>No.</th><th>Time</th><th>Patient</th><th>For</th><th>Method</th><th class="num">Amount</th>${isDocP() ? "<th>By</th>" : ""}</tr></thead><tbody>${list.map(r => `<tr class="${r.refunded ? "pm-refunded" : ""}" data-rc="${r.t}|${r.id}" tabindex="0">
     <td>${esc(r.no)}</td><td>${tsShort(r.at)}</td><td><b>${esc(r.who)}</b>${r.mrn ? `<br><span class="muted">${mr(r.mrn)}</span>` : ""}</td><td>${esc(r.what)}</td>
     <td>${esc(PAY_LABEL[r.method] || r.method || "")}${isOnlineM(r.method) ? (r.verified ? ` <span class="chip s-done">✓ checked</span>` : r.ref ? ` <span class="chip s-waiting">to check</span>` : ` <span class="chip s-out">no ID</span>`) : ""}</td>
-    <td class="num">${r.refunded ? `<s>${money(r.amount)}</s> <span class="chip s-out">Refunded</span>` : money(r.amount)}</td>${isDocP() ? `<td>${esc(nameOf(r.by))}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+    <td class="num">${r.refunded ? `<s>${money(r.group ? r.lines.reduce((s, x) => s + x.amount, 0) : r.amount)}</s> <span class="chip s-out">Refunded</span>` : money(r.amount)}${r.partRefund ? ` <span class="chip s-out">part refunded</span>` : ""}</td>${isDocP() ? `<td>${esc(nameOf(r.by))}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
 }
 function wireReceipts(box, rows){
+  const shown = receiptTable.last || rows;
   box.querySelectorAll("[data-rc]").forEach(tr => {
-    const open = () => { const [t, id] = tr.dataset.rc.split("|"); openReceiptPM(rows.find(r => r.t === t && r.id === id)); };
+    const open = () => { const [t, id] = tr.dataset.rc.split("|"); const r = shown.find(x => x.t === t && x.id === id) || rows.find(x => x.t === t && x.id === id); r?.group ? openCombined(r) : openReceiptPM(r); };
     tr.onclick = open; tr.onkeydown = e => { if(e.key === "Enter") open(); };
   });
 }
@@ -268,6 +286,18 @@ async function openReceiptPM(r){
   $("rpPrint").onclick = () => printPayReceipt(r);
   if($("rpRefund")) $("rpRefund").onclick = () => { close(); refundForm(r); };
 }
+// One check-in receipt with several items: open an item to check, add proof or refund it
+function openCombined(g){
+  const {close} = showModal(`<h2 style="margin-top:0">Receipt ${esc(g.no)}</h2>
+    <p style="margin-top:0">${esc(g.who)}${g.mrn ? ` · ${mr(g.mrn)}` : ""} · ${tsShort(g.at)} · ${esc(PAY_LABEL[g.method] || g.method)}${g.ref ? ` · ${esc(g.ref)}` : ""}</p>
+    <ul class="lab-list">${g.lines.map((x, i) => `<li><span><b>${esc(x.what)}</b>${x.refunded ? ` <span class="chip s-out">Refunded</span>` : ""}</span><span class="actions" style="margin:0"><b>${money(x.amount)}</b><button class="btn ghost small" data-cbl="${i}">Open</button></span></li>`).join("")}
+      <li><span><b>Total</b></span><b>${money(g.amount)}</b></li></ul>
+    <p class="muted" style="font-size:.88rem">To refund or check one item, open it.</p>
+    <div class="actions"><button class="btn" id="cbPrint">Print receipt</button><button class="btn ghost" id="cbClose">Close</button></div>`, "Receipt");
+  $("cbClose").onclick = close;
+  document.querySelectorAll("[data-cbl]").forEach(b => b.onclick = () => { close(); openReceiptPM(g.lines[+b.dataset.cbl]); });
+  $("cbPrint").onclick = () => printPayReceipt(g);
+}
 function refundForm(r){
   const doc = isDocP();
   const {close} = showModal(`<h2 style="margin-top:0">${doc ? "Refund" : "Ask for a refund"}: receipt ${esc(r.no)}</h2>
@@ -287,8 +317,9 @@ function printPayReceipt(r){
   printAs("Receipt", r.who, r.mrn ? mr(r.mrn) : "", r.no, new Date(r.at).toLocaleDateString("en-CA", {timeZone: CLINIC_TIME_ZONE}));
   doPrint(`${printHeader(null)}<div class="pm-print"><h2>Payment receipt</h2>
     <table><tr><td>Receipt no.</td><td><b>${esc(r.no)}</b></td></tr><tr><td>Date</td><td>${tsShort(r.at)}</td></tr>
-    <tr><td>Patient</td><td>${esc(r.who)}${r.mrn ? ` (${mr(r.mrn)})` : ""}</td></tr><tr><td>For</td><td>${esc(r.what)}</td></tr>
-    <tr><td>Amount</td><td><b>${money(r.amount)}</b></td></tr><tr><td>Paid by</td><td>${esc(PAY_LABEL[r.method] || r.method)}${r.ref ? ` · ${esc(r.ref)}` : ""}</td></tr>
+    <tr><td>Patient</td><td>${esc(r.who)}${r.mrn ? ` (${mr(r.mrn)})` : ""}</td></tr>
+    ${r.group ? r.lines.map(x => `<tr><td>${esc(x.what)}</td><td>${x.refunded ? "<s>" + money(x.amount) + "</s> refunded" : money(x.amount)}</td></tr>`).join("") + `<tr><td><b>Total</b></td><td><b>${money(r.amount)}</b></td></tr>`
+      : `<tr><td>For</td><td>${esc(r.what)}</td></tr><tr><td>Amount</td><td><b>${money(r.amount)}</b></td></tr>`}<tr><td>Paid by</td><td>${esc(PAY_LABEL[r.method] || r.method)}${r.ref ? ` · ${esc(r.ref)}` : ""}</td></tr>
     ${r.refunded ? `<tr><td>Status</td><td><b>REFUNDED</b></td></tr>` : ""}</table>
     <p class="pm-print-foot">Received by ${esc(nameOf(r.by))} · ${esc(S.clinic.clinic_name)}</p></div>`);
 }
@@ -316,7 +347,7 @@ function downloadCSV(name, rows){
 /* ======== Online check ======== */
 async function pmOnline(body){
   const doc = isDocP(), from = new Date(Date.now() - 45 * 864e5);
-  const rows = (await payLoad(from.toISOString(), new Date(Date.now() + 864e5).toISOString())).filter(r => isOnlineM(r.method) && !r.refunded);
+  const rows = groupReceipts((await payLoad(from.toISOString(), new Date(Date.now() + 864e5).toISOString())).filter(r => isOnlineM(r.method) && !r.refunded));
   PM.onlineShow = PM.onlineShow || "todo";
   const list = PM.onlineShow === "todo" ? rows.filter(r => !r.verified) : rows;
   body.innerHTML = `<p class="muted" style="margin-top:0">${doc ? "Payments by JazzCash, Easypaisa, bank or card in the last 45 days. Check each against the account statement and tick it." : "Your payments by JazzCash, Easypaisa, bank or card. Add the transaction ID and a screenshot so the doctor can check them."}</p>
@@ -330,11 +361,13 @@ async function pmOnline(body){
   const find = k => { const [t, id] = k.split("|"); return list.find(r => r.t === t && r.id === id); };
   body.querySelectorAll("[data-os]").forEach(b => b.onclick = () => { PM.onlineShow = b.dataset.os; pmOnline(body); });
   body.querySelectorAll("[data-ovw]").forEach(b => b.onclick = () => viewProof(find(b.dataset.ovw).proof));
-  body.querySelectorAll("[data-ood]").forEach(b => b.onclick = () => openReceiptPM(find(b.dataset.ood)));
+  body.querySelectorAll("[data-ood]").forEach(b => b.onclick = () => { const r = find(b.dataset.ood); r.group ? openCombined(r) : openReceiptPM(r); });
   body.querySelectorAll("[data-ovf]").forEach(b => b.onclick = () => busy(b, async () => {
     const r = find(b.dataset.ovf);
-    const {error} = await sb.rpc("verify_payment", {p_source: r.t === "bill" ? "bill" : "other", p_id: r.id, p_ok: !r.verified});
-    if(error){ fail(error, "Couldn’t save"); return; }
+    for(const x of r.group ? r.lines : [r]){   // one payment at check-in: tick all its items together
+      const {error} = await sb.rpc("verify_payment", {p_source: x.t === "bill" ? "bill" : "other", p_id: x.id, p_ok: !r.verified});
+      if(error){ fail(error, "Couldn’t save"); return; }
+    }
     pmOnline(body); payBadges();
   }));
 }

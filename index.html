@@ -20,15 +20,15 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612090920"></script>
-<script src="qr.js?v=202612090920"></script>
-<script src="analysis.js?v=202612090920"></script>
-<script src="labs.js?v=202612090920"></script>
-<script src="staff.js?v=202612090920"></script>
-<script src="notify.js?v=202612090920"></script>
-<script src="fb.js?v=202612090920"></script>
-<script src="payments.js?v=202612090920"></script>
-<script src="services.js?v=202612090920"></script>
+<script src="clinical-lists.js?v=202612090958"></script>
+<script src="qr.js?v=202612090958"></script>
+<script src="analysis.js?v=202612090958"></script>
+<script src="labs.js?v=202612090958"></script>
+<script src="staff.js?v=202612090958"></script>
+<script src="notify.js?v=202612090958"></script>
+<script src="fb.js?v=202612090958"></script>
+<script src="payments.js?v=202612090958"></script>
+<script src="services.js?v=202612090958"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -246,6 +246,25 @@ button.qitem{cursor:pointer}
 .att-qr{width:200px;height:200px;background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line)}
 .att-qr-box>div{flex:1 1 260px}
 .att-msg{font-size:1.08rem}
+.ci-list{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ci-item{display:flex;align-items:center;gap:.6rem;padding:.55rem .8rem;border-bottom:1px solid var(--line);margin:0;cursor:pointer;color:var(--ink);font-size:.95rem}
+.ci-item:last-child{border-bottom:0}
+.ci-item:has(input:checked){background:var(--teal-wash)}
+.ci-name{flex:1;min-width:0}
+.ci-price{white-space:nowrap}
+.ci-amt{width:6.5rem;text-align:right;padding:.3rem .5rem}
+.ci-sub{padding:.45rem .8rem .3rem;font-size:.82rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);background:var(--surface);border-bottom:1px solid var(--line)}
+.ci-note{margin:0;padding:.55rem .8rem;background:var(--amber-wash);font-size:.9rem;border-bottom:1px solid var(--line)}
+.ci-note.ok{background:var(--green-wash);color:var(--green)}
+.ci-total{display:flex;justify-content:space-between;align-items:baseline;font-size:1.05rem;padding:0 .2rem}
+.ci-total b{font-size:1.6rem}
+.slip-items{margin:.4rem 0 0;border-top:1px dashed var(--line);padding-top:.4rem;text-align:left}
+.slip-items div{display:flex;justify-content:space-between;gap:.6rem;font-size:.92rem;padding:.12rem 0}
+.slip-items .slip-tot{border-top:1px solid var(--line);margin-top:.25rem;padding-top:.3rem}
+.slip-lines{text-align:left}
+.slip-lines div{display:flex;justify-content:space-between;gap:2mm}
+.slip-lines small{display:block;font-size:7pt}
+.slip-tline{border-top:.3mm solid #000;margin-top:1mm;padding-top:1mm}
 .svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.6rem}
 .svc-card{display:flex;gap:.7rem;align-items:center;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.7rem .8rem;cursor:pointer;transition:transform .12s,border-color .15s,box-shadow .15s}
 .svc-card:hover{border-color:var(--ink);box-shadow:0 4px 12px rgba(0,0,0,.08);transform:translateY(-1px)}
@@ -1094,6 +1113,7 @@ async function checkIn(patientId){
   }
   const {data: p, error} = await sb.from("patients").select("id, full_name, mr_number, age, sex").eq("id", patientId).single();
   if(error){ fail(error, "Couldn’t load the patient"); return null; }
+  if(PM.one && SVC.ok !== false){ await loadServices(); if(SVC.ok) return checkInServices(p); }
   const fee = Number(S.clinic.consultation_fee) || 0, isDoc = S.me.role === "doctor", charge = fee > 0 || isDoc;
   return new Promise(resolve => {
     let result = null;
@@ -1125,7 +1145,9 @@ async function checkIn(patientId){
 function showSlip(p, ck){
   const {close} = showModal(`<div class="slip-view"><span class="muted">Token</span><b class="slip-token">${ck.token}</b>
       <p style="margin:.3rem 0"><b>${esc(p.full_name)}</b> · ${mr(p.mr_number)}</p>
-      <p class="muted" style="margin:0">${Number(ck.amount) > 0 ? `Consultation fee ${money(ck.amount)} paid (${PAY[ck.method].toLowerCase()})` : "No fee charged"}</p></div>
+      ${ck.items ? `<div class="slip-items">${ck.items.map(i => `<div><span>${esc(i.what)}</span><b>${money(i.amount)}</b></div>`).join("") || `<div class="muted">Nothing charged</div>`}
+        ${ck.items.length ? `<div class="slip-tot"><span>Total paid (${esc(PAY[ck.method] || "Cash")})</span><b>${money(ck.amount)}</b></div>` : ""}</div><p class="muted" style="margin:.3rem 0 0">Receipt ${combinedNo(ck.receipt_no)}</p>`
+      : `<p class="muted" style="margin:0">${Number(ck.amount) > 0 ? `Consultation fee ${money(ck.amount)} paid (${PAY[ck.method].toLowerCase()})` : "No fee charged"}</p>`}</div>
     <div class="actions"><button class="btn" id="slipPrint">Print slip</button><button class="btn ghost" id="slipClose">Done</button></div>`, "Queue slip");
   $("slipClose").onclick = close;
   $("slipPrint").onclick = () => printSlip(p, ck);
@@ -1135,6 +1157,10 @@ function showSlip(p, ck){
 async function reprintSlip(visitId){
   const {data: v, error} = await sb.from("visits").select("id, token, visit_date, created_at, patients(full_name, mr_number)").eq("id", visitId).single();
   if(error){ fail(error, "Couldn’t load the slip"); return; }
+  if(PM.one){
+    const {data: rc} = await sb.from("receipts").select("*").eq("visit_id", visitId).maybeSingle();
+    if(rc){ printSlip(v.patients, {token: v.token, visit_id: v.id, duplicate: true, combined: true, items: rc.items || [], amount: +rc.total, method: rc.method, txn_ref: rc.txn_ref, receipt_no: rc.receipt_no, paid_at: rc.created_at}); return; }
+  }
   let b = null;
   if(S.billsOk){ ({data: b} = await sb.from("bills").select("amount, method, receipt_no, paid_at, status").eq("visit_id", visitId).eq("kind", "consultation").maybeSingle()); }
   const paid = b && b.status === "paid";
@@ -1150,8 +1176,11 @@ function printSlip(p, ck){
     <div class="slip-tl">Token</div><div class="slip-tok">${esc(ck.token)}</div>
     <div class="slip-row"><b>${esc(p.full_name)}</b><span>${mr(p.mr_number)}</span></div>
     <div class="slip-row small">${when}</div>
-    <div class="slip-paid">${Number(ck.amount) > 0 ? `Consultation fee paid<br><b>${money(ck.amount)}</b> · ${PAY[ck.method] || "Cash"}` : "No consultation fee"}</div>
-    ${ck.receipt_no ? `<div class="slip-row small">Receipt no. ${receiptNo(ck.receipt_no)}</div>` : ""}
+    ${ck.items ? `<div class="slip-paid slip-lines">${ck.items.map(i => `<div><span>${esc(i.what)}${i.until ? `<small> until ${esc(fmtDate(i.until))}</small>` : ""}</span><span>${money(i.amount)}</span></div>`).join("") || "Nothing charged"}
+        ${ck.items.length ? `<div class="slip-tline"><span>Total paid</span><b>${money(ck.amount)}</b></div><div class="slip-row small">${esc(PAY[ck.method] || "Cash")}${ck.txn_ref ? " · " + esc(ck.txn_ref) : ""}</div>` : ""}</div>
+      ${ck.receipt_no ? `<div class="slip-row small">Receipt no. ${combinedNo(ck.receipt_no)}</div>` : ""}`
+    : `<div class="slip-paid">${Number(ck.amount) > 0 ? `Consultation fee paid<br><b>${money(ck.amount)}</b> · ${PAY[ck.method] || "Cash"}` : "No consultation fee"}</div>
+    ${ck.receipt_no ? `<div class="slip-row small">Receipt no. ${receiptNo(ck.receipt_no)}</div>` : ""}`}
     ${ck.visit_id && window.ClinicQR ? `<div class="slip-qr">${qrImg(visitQRText(ck.visit_id), "")}</div>` : ""}
     <div class="slip-foot">Please wait for your token number to be called.</div>
     ${ck.duplicate ? `<div class="slip-dup-note">Duplicate printed ${esc(dupAt)} by ${esc(S.me.full_name)}</div>` : ""}</div>`);

@@ -1,5 +1,7 @@
 -- Notifications: the bell beside the light/dark button
--- Safe to run more than once. Run it in Supabase → SQL Editor, after the other setup files.
+-- Safe to run more than once. Run it in Supabase → SQL Editor LAST, after the other setup files
+-- (labs, staff, payments, services, feedback, single receipt). It connects the alerts of every
+-- feature that is set up; if you set up a new feature later, run this file again.
 --
 -- • Things that happen in the clinic (a patient joins the queue, a prescription reaches the
 --   pharmacy, daycare time is up, a lab report arrives, stock runs low, leave is requested …)
@@ -29,7 +31,14 @@ insert into public.notification_settings (kind, enabled, roles) values
   ('staff_late',         true,  '{doctor}'),
   ('staff_not_in',       true,  '{doctor}'),
   ('followups_due',      true,  '{receptionist,doctor}'),
-  ('feedback',           true,  '{doctor}')
+  ('feedback',           true,  '{doctor}'),
+  ('payment_to_verify',  true,  '{doctor}'),
+  ('task_due',           true,  '{}'),     -- goes to the person the task is for (and, once overdue, who set it)
+  ('refund_request',     true,  '{doctor}'),
+  ('drawer_short',       true,  '{doctor}'),
+  ('service_sold',       true,  '{doctor}'),
+  ('fee_waiver',         true,  '{doctor}'),
+  ('test',               true,  '{}')
 on conflict (kind) do nothing;
 
 create table if not exists public.notifications (
@@ -219,6 +228,95 @@ do $$ begin
   end if;
 end $$;
 
+/* ---- connect the alerts of features that are set up (run this file last, or again any time) ---- */
+do $$ begin
+  -- online payments the doctor should tick against the account
+  if to_regclass('public.bills') is not null and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'bills' and column_name = 'txn_ref') then
+    create or replace function public.notify_payment_check() returns trigger language plpgsql security definer set search_path = public as $f$
+    declare j jsonb := to_jsonb(new); nm text; lbl text;
+    begin
+      if tg_table_name = 'receipts' then
+        if coalesce(new.total, 0) <= 0 or coalesce(new.method, 'cash') = 'cash' then return new; end if;
+      elsif tg_table_name = 'bills' then
+        if new.status <> 'paid' or coalesce(new.method, 'cash') = 'cash' or (tg_op = 'UPDATE' and old.status = 'paid') or (j->>'receipt_id') is not null then return new; end if;
+      else
+        if coalesce(new.method, 'cash') = 'cash' or (j->>'receipt_id') is not null then return new; end if;
+      end if;
+      select full_name into nm from public.patients where id = (j->>'patient_id')::uuid;
+      lbl := case new.method when 'jazzcash' then 'JazzCash' when 'easypaisa' then 'Easypaisa' when 'bank' then 'Bank transfer' when 'card' then 'Card' else 'Online' end;
+      perform public.notify('payment_to_verify', 'Payment to check',
+        format('%s Rs %s · %s%s', lbl, trim(to_char(coalesce((j->>'total')::numeric, (j->>'amount')::numeric), 'FM999,999,990')), coalesce(nm, 'Walk-in'),
+               coalesce(' · ID ' || nullif(j->>'txn_ref', ''), ' · no transaction ID yet')),
+        'payments', 'verify:' || new.id, null, true);
+      return new;
+    end $f$;
+    drop trigger if exists bills_notify_check on public.bills;
+    create trigger bills_notify_check after insert or update of status on public.bills for each row execute function public.notify_payment_check();
+    if to_regclass('public.other_income') is not null then
+      drop trigger if exists other_income_notify_check on public.other_income;
+      create trigger other_income_notify_check after insert on public.other_income for each row execute function public.notify_payment_check();
+    end if;
+    if to_regclass('public.receipts') is not null then
+      drop trigger if exists receipts_notify_check on public.receipts;
+      create trigger receipts_notify_check after update of total on public.receipts for each row execute function public.notify_payment_check();
+    end if;
+  end if;
+
+  -- refunds and cash drawers (payments.sql)
+  if to_regclass('public.refund_requests') is not null then
+    create or replace function public.notify_refund() returns trigger language plpgsql security definer set search_path = public as $f$
+    begin
+      if new.status = 'requested' then
+        perform public.notify('refund_request', 'Refund waiting for you',
+          format('%s · Rs %s · %s', coalesce(new.patient_name, new.what), trim(to_char(new.amount, 'FM999,999,990')), left(new.reason, 80)), 'payments', 'refund:' || new.id);
+      end if;
+      return new;
+    end $f$;
+    drop trigger if exists refund_notify on public.refund_requests;
+    create trigger refund_notify after insert on public.refund_requests for each row execute function public.notify_refund();
+  end if;
+  if to_regclass('public.drawer_closings') is not null then
+    create or replace function public.notify_drawer() returns trigger language plpgsql security definer set search_path = public as $f$
+    begin
+      if new.difference <> 0 then
+        perform public.notify('drawer_short', case when new.difference < 0 then 'Cash drawer short' else 'Extra cash in drawer' end,
+          format('%s · counted Rs %s, expected Rs %s', (select full_name from public.profiles where id = new.staff_id),
+                 trim(to_char(new.cash_counted, 'FM999,999,990')), trim(to_char(new.cash_expected, 'FM999,999,990'))), 'payments', 'drawer:' || new.id);
+      end if;
+      return new;
+    end $f$;
+    drop trigger if exists drawer_notify on public.drawer_closings;
+    create trigger drawer_notify after insert on public.drawer_closings for each row execute function public.notify_drawer();
+  end if;
+
+  -- services booked (services.sql)
+  if to_regclass('public.services') is not null and to_regclass('public.other_income') is not null then
+    create or replace function public.notify_service() returns trigger language plpgsql security definer set search_path = public as $f$
+    begin
+      if new.kind = 'service' then
+        perform public.notify('service_sold', 'Service booked',
+          format('%s · %s%s', coalesce((select full_name from public.patients where id = new.patient_id), 'Walk-in'), new.description,
+                 coalesce(' · until ' || to_char(new.valid_until, 'FMDD Mon'), '')),
+          case when new.patient_id is not null then 'patient:' || new.patient_id else 'payments' end, 'svc:' || new.id);
+      end if;
+      return new;
+    end $f$;
+    drop trigger if exists other_income_notify on public.other_income;
+    create trigger other_income_notify after insert on public.other_income for each row execute function public.notify_service();
+  end if;
+end $$;
+
+-- A test notification to yourself (Settings → Notifications)
+create or replace function public.notify_test()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is null then raise exception 'Sign in first'; end if;
+  insert into public.notifications (user_id, kind, title, body, link, dedupe_key)
+  values (auth.uid(), 'test', 'Test notification', 'Notifications are working on this login.', 'home', 'test:' || gen_random_uuid());
+end $$;
+revoke all on function public.notify_test() from public, anon;
+grant execute on function public.notify_test() to authenticated;
+
 -- Checks that depend on the clock. The app calls this every minute; repeats are ignored.
 create or replace function public.notify_due()
 returns int language plpgsql security definer set search_path = public as $$
@@ -260,6 +358,21 @@ begin
     end loop;
   exception when undefined_column or undefined_table then null;
   end;
+  -- tasks: due today (to the person it is for), overdue (to them and to whoever set it), from 8 am
+  if nowt >= '08:00' then
+    for r in select t.id, t.title, t.assigned_to, t.created_by, t.due_date from public.tasks t
+             where t.status <> 'done' and t.due_date is not null and t.due_date <= d loop
+      if r.due_date = d then
+        perform public.notify('task_due', 'Task due today', r.title, 'tasks', 'taskdue:' || r.id || ':' || d, r.assigned_to, true);
+      else
+        perform public.notify('task_due', 'Task overdue', format('%s · was due %s', r.title, to_char(r.due_date, 'FMDD Mon')), 'tasks', 'taskover:' || r.id || ':' || d, r.assigned_to, true);
+        if r.created_by is not null and r.created_by is distinct from r.assigned_to then
+          perform public.notify('task_due', 'Task overdue', format('%s · for %s · was due %s', r.title,
+            coalesce((select full_name from public.profiles where id = r.assigned_to), 'staff'), to_char(r.due_date, 'FMDD Mon')), 'tasks', 'taskover:' || r.id || ':' || d, r.created_by, true);
+        end if;
+      end if;
+    end loop;
+  end if;
   -- follow-ups due today (once a day, from 8 am)
   if nowt >= '08:00' then
     select count(*) into n from public.visits where follow_up = d;

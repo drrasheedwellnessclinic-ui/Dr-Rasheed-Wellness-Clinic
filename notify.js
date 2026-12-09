@@ -18,6 +18,7 @@ const NOTIF_KINDS = {
   staff_not_in:       ["Not checked in yet", "Someone rostered hasn’t checked in 30 minutes after their shift started"],
   leave_request:      ["Leave request", "A staff member asks for leave"],
   followups_due:      ["Follow-ups due today", "Once a day, from 8 am, if any patients are due back"],
+  payment_to_verify:  ["Payment to check", "A payment by JazzCash, Easypaisa, bank or card arrives; tick it in Payments → Online check once it shows in the account"],
   fee_waiver:         ["Leave out the consultation fee?", "Reception asks to check a patient in without the consultation fee; you approve or decline", "The doctor"],
   service_sold:       ["Service booked", "Reception books a service for a patient, such as a diet plan or training plan"],
   refund_request:     ["Refund waiting for you", "Reception or pharmacy asks to return money to a patient"],
@@ -25,6 +26,7 @@ const NOTIF_KINDS = {
   feedback:           ["Feedback or complaint", "Someone sends feedback, a complaint or a compliment from the clinic’s QR page"],
   task_assigned:      ["New task", "A task is given to someone", "The person the task is for"],
   task_done:          ["Task done", "A task is marked done", "The person who set the task"],
+  task_due:           ["Task due or overdue", "From 8 am on the due date; once overdue, daily until done", "The person the task is for; overdue ones also to whoever set it"],
   leave_decided:      ["Leave approved or declined", "The doctor decides a leave request", "The person who asked"]
 };
 const NOTIF_ROLES = [["doctor", "Doctor"], ["receptionist", "Reception"], ["pharmacist", "Pharmacy"], ["nurse", "Daycare nurse"]];
@@ -200,8 +202,17 @@ async function renderNotifSettings(){
   const box = $("nsPanel"); if(!box) return;
   if(error){ box.innerHTML = `<h2>Notifications</h2><p class="muted">Notifications need a one-time setup: run <b>notifications.sql</b> in Supabase (SQL Editor).</p>`; return; }
   const set = Object.fromEntries(data.map(r => [r.kind, r])), p = notifPrefs();
+  const perm = "Notification" in window ? Notification.permission : "unsupported";
+  const missing = Object.keys(NOTIF_KINDS).filter(k => !set[k]);
   box.innerHTML = `<h2>Notifications</h2>
-    <p class="muted" style="margin-top:0">Choose what is announced and who hears about it. Nobody is told about something they did themselves.</p>
+    <div class="ns-status">
+      <div><span class="ns-dot ok"></span><b>Notifications are on.</b> <span class="muted">The bell updates by itself while the app is open.</span></div>
+      ${missing.length ? `<div><span class="ns-dot warn"></span><b>${missing.length} newer alert${missing.length === 1 ? " isn’t" : "s aren’t"} connected yet.</b> <span class="muted">Run <b>notifications.sql</b> again in Supabase (it’s safe to run again) to connect: ${missing.map(k => esc(NOTIF_KINDS[k][0])).join(", ")}.</span></div>` : ""}
+      <div><span class="ns-dot ${p.sound ? "ok" : "off"}"></span>Sound on this device: <b>${p.sound ? "on" : "off"}</b></div>
+      <div><span class="ns-dot ${perm === "granted" && p.popup ? "ok" : "off"}"></span>Pop-ups on this device: <b>${perm === "granted" && p.popup ? "on" : perm === "denied" ? "blocked by the browser" : "off"}</b>${perm === "denied" ? ` <span class="muted">(allow notifications for this site in the browser settings)</span>` : ""}</div>
+      <div class="actions" style="margin:.4rem 0 0"><button class="btn small" id="nsSend">Send me a test notification</button></div>
+    </div>
+    <p class="muted">Choose what is announced and who hears about it. Nobody is told about something they did themselves.</p>
     <div class="scroll"><table class="meds ns-t"><thead><tr><th>Notification</th><th>On</th>${NOTIF_ROLES.map(r => `<th>${r[1]}</th>`).join("")}</tr></thead><tbody>
       ${Object.entries(NOTIF_KINDS).filter(([k]) => set[k]).map(([k, [name, when, who]]) => `<tr class="${set[k].enabled ? "" : "ns-off"}">
         <td><b>${esc(name)}</b><br><span class="muted">${esc(when)}</span></td>
@@ -234,4 +245,9 @@ async function renderNotifSettings(){
   $("nsSound").onchange = e => setNotifPrefs({sound: e.target.checked});
   if($("nsPop")) $("nsPop").onchange = e => setPopups(e.target);
   $("nsTest").onclick = chime;
+  $("nsSend").onclick = e => busy(e.currentTarget, async () => {
+    const {error} = await sb.rpc("notify_test");
+    if(error){ fail(error, /notify_test|schema cache|does not exist|could not find/i.test(error.message) ? "Run the updated notifications.sql in Supabase first" : "Couldn’t send"); return; }
+    await loadNotifs(); toast("Sent. Check the bell ↑");
+  });
 }

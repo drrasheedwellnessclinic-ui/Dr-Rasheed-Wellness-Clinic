@@ -35,17 +35,18 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612101224"></script>
-<script src="qr.js?v=202612101224"></script>
-<script src="analysis.js?v=202612101224"></script>
-<script src="labs.js?v=202612101224"></script>
-<script src="staff.js?v=202612101224"></script>
-<script src="notify.js?v=202612101224"></script>
-<script src="fb.js?v=202612101224"></script>
-<script src="payments.js?v=202612101224"></script>
-<script src="services.js?v=202612101224"></script>
-<script src="doctors.js?v=202612101224"></script>
-<script src="publicpage.js?v=202612101224"></script>
+<script src="clinical-lists.js?v=202612101444"></script>
+<script src="qr.js?v=202612101444"></script>
+<script src="analysis.js?v=202612101444"></script>
+<script src="labs.js?v=202612101444"></script>
+<script src="staff.js?v=202612101444"></script>
+<script src="notify.js?v=202612101444"></script>
+<script src="fb.js?v=202612101444"></script>
+<script src="payments.js?v=202612101444"></script>
+<script src="services.js?v=202612101444"></script>
+<script src="doctors.js?v=202612101444"></script>
+<script src="publicpage.js?v=202612101444"></script>
+<script src="gymad.js?v=202612101444"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -731,6 +732,10 @@ table.dcv-t td,table.dcv-t th{white-space:nowrap}
 
 /* Printed prescription: fits the paper chosen in the print window (A4 or A5) on one page */
 #print-sheet{display:none}
+.ga-parts{border:1px solid var(--line);border-radius:10px;padding:.5rem .8rem .8rem;margin:.5rem 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.1rem 1rem}
+.ga-parts legend{font-weight:700;font-size:.9rem;padding:0 .3rem}
+.ga-parts[disabled]{opacity:.5}
+.gymad-prev{padding:.7rem;border:1px solid var(--line);border-radius:10px;margin-top:.6rem}.gymad-prev .gymad{margin-top:0}
 .sheet{background:#fff;color:#1a1a1a;font:10pt/1.4 "Atkinson Hyperlegible","Noto Nastaliq Urdu",Arial,sans-serif}
 .sheet .ur-sub{display:block;font-size:6.5pt;white-space:nowrap;line-height:1.5}
 .sheet .ur{line-height:1.7;font-size:1em}
@@ -814,6 +819,19 @@ details.paid summary{cursor:pointer;margin-top:.8rem;color:var(--ink-soft)}
 .sheet .sig b{display:block;color:#1a1a1a;font-size:9.5pt}
 .sheet .foot{margin-top:3mm;padding-top:1.5mm;border-top:.5pt solid #ddd;font-size:7.5pt;color:#777;display:flex;justify-content:space-between;gap:4mm}
 .sheet h2{font-size:12pt;margin:4mm 0 0}
+/* Giants Gym advert under the prescription */
+.sheet .gymad{display:flex;align-items:center;gap:3mm;margin-top:4mm;padding:2mm 2.5mm 2mm 2mm;border:.75pt solid #1a1a1a;border-left:3mm solid #ffd400;border-radius:2mm;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet .ga-logo{flex:none;width:15mm;height:15mm;border-radius:50%;object-fit:cover}
+.sheet .ga-body{flex:1;min-width:0;font-size:8pt;color:#333;line-height:1.35}
+.sheet .ga-h{margin-bottom:.8mm}.sheet .ga-h b{font-size:10.5pt;color:#111;letter-spacing:.06em;margin-right:1.5mm}.sheet .ga-h span{color:#444}
+.sheet .ga-grid{display:grid;grid-template-columns:1fr 1fr;gap:1mm 4mm}
+.sheet .ga-sec{display:flex;flex-direction:column;gap:.2mm}
+.sheet .ga-tag{align-self:flex-start;font-weight:700;font-size:7pt;text-transform:uppercase;letter-spacing:.08em;background:#111;color:#ffd400;border-radius:1mm;padding:.2mm 1.4mm}
+.sheet .ga-tag.la{background:#ffd400;color:#111}
+.sheet .ga-pl b{color:#111}
+.sheet .ga-note{margin-top:.8mm}
+.sheet .ga-c{margin-top:.8mm;color:#555}
+.sheet .ga-qr{flex:none;text-align:center;font-size:6.5pt;color:#555}.sheet .ga-qr img{display:block;width:17mm;height:17mm;margin:0 auto .5mm}
 .sheet .vblock{border-top:.75pt solid #bbb;padding-top:2.5mm;margin-top:3mm;break-inside:avoid}
 .sheet .vdate{font-weight:700;font-size:11pt;margin-bottom:1mm}
 .sheet .vblock .clin{border:0;padding:1mm 0 2mm}
@@ -858,7 +876,7 @@ details.paid summary{cursor:pointer;margin-top:.8rem;color:var(--ink-soft)}
 @media print{
   @page{margin:9mm 10mm}
   html,body{background:#fff;padding:0;margin:0}
-  #app,.toast,.modal{display:none!important}
+  body > :not(#print-sheet){display:none!important}
   #print-sheet{display:block!important}
   .sheet tr,.sheet .after,.sheet .hd,.sheet .pt{break-inside:avoid}
 }
@@ -1199,6 +1217,7 @@ async function afterLogin(user, fromRect, fromSplash){
   look = loadLook(prof.id); applyLook(); saveLook();
   S.view = "home";   // everyone starts on the dashboard
   await Promise.all([loadClinic(), loadMeds(), checkBilling(), checkPayments(), checkInClinic(), loadDoctors(), fromSplash ? waitSplash() : null]);
+  loadGymAd();   // Giants Gym details for the prescription advert (in the background)
   if(fromSplash && $("splash")) fromRect = $("splashLogo").getBoundingClientRect();
   renderShell();
   hideSplash(false);
@@ -4217,6 +4236,7 @@ function printVisit(v, items){
         ${v.advice ? `<div class="sec"><span class="lbl">Advice${isUr(v.advice) ? " · مشورہ" : ""}</span>${adviceHtml(v.advice)}</div>` : ""}
         ${v.follow_up ? `<div class="sec"><span class="lbl">Follow-up</span><b>${fmtDate(v.follow_up)}</b></div>` : ""}
       </div>${signatureBlock(d)}</div>
+    ${gymAdHtml()}
     <div class="foot"><span>${esc(S.clinic.clinic_name)}${clinicWaNumber() ? " · Scan the code at the top to message us on WhatsApp" : ""}</span><span>Please bring this prescription on your next visit.</span></div>`);
 }
 async function printReceipt(visitId){

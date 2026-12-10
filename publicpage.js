@@ -41,6 +41,7 @@ function printPublicPoster(){
     <p class="fbp-foot">${esc(c.clinic_name)}${c.phone ? " · " + esc(c.phone) : ""}</p></div>`);
 }
 
+const gymPartsPicked = () => Object.fromEntries([...document.querySelectorAll("[data-gpart]")].map(x => [x.dataset.gpart, x.checked]));
 // Settings → Public page
 async function renderPublicSettings(){
   const box = $("right");
@@ -73,6 +74,17 @@ async function renderPublicSettings(){
     <label for="pp-svc" style="margin-top:.6rem">Other services to list <span class="muted" style="font-weight:400">(one per line or comma-separated)</span></label>
     <textarea id="pp-svc" style="min-height:3.5rem" dir="auto" placeholder="General consultation, Daycare & drips, Wound dressing, Lab tests, Pharmacy">${esc(c.public_services || "")}</textarea>
 
+    <h3>Giants Gym advert on prescriptions</h3>
+    <p class="muted" style="margin-top:0;font-size:.9rem">A small band at the bottom of each prescription with the gym’s gents and ladies timings and plans, taken live from the gym app. Prices show only if “show prices” is on in the gym app’s public page.</p>
+    <label class="tick ga-master"><input type="checkbox" id="pp-gymad" ${I.gym_ad === false ? "" : "checked"}> <b>Print the Giants Gym advert on prescriptions</b></label>
+    <fieldset class="ga-parts" id="ppGymParts" ${I.gym_ad === false ? "disabled" : ""}><legend>What to show</legend>
+      ${GYMAD_PARTS.map(([k, l]) => `<label class="tick"><input type="checkbox" data-gpart="${k}" ${((I.gym_ad_parts || {})[k]) === false ? "" : "checked"}> ${l}</label>`).join("")}
+      <label for="pp-gymnote" style="margin-top:.4rem;grid-column:1/-1">Offer line <span class="muted" style="font-weight:400">(optional)</span></label>
+      <input id="pp-gymnote" style="grid-column:1/-1" value="${esc(I.gym_ad_note || "")}" maxlength="120" placeholder="e.g. Clinic patients get the admission fee waived" autocomplete="off">
+    </fieldset>
+    <p class="muted" style="font-size:.85rem;margin:.6rem 0 .2rem">Preview (updates as you tick):</p>
+    <div id="ppGymBox"><p class="muted">Loading the gym’s details…</p></div>
+
     <h3>Links</h3>
     <div class="pub-links">
       <div><label for="pp-gym">Giants Gym page</label><input id="pp-gym" value="${esc(I.gym_url || "")}" placeholder="https://…/gym.html" autocomplete="off" inputmode="url"><small class="muted">Open the gym’s public page, copy the address bar, paste here. Shown on this page and after feedback is sent.</small></div>
@@ -85,6 +97,18 @@ async function renderPublicSettings(){
     </div>
     <div class="actions"><button class="btn" id="ppSave">Save</button><a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">See the page</a></div>
   </div>`;
+  // live preview of the advert with what's ticked
+  const drawGymPrev = () => {
+    const keep = S.clinic.public_info;
+    S.clinic.public_info = {...(keep || {}), gym_ad: true, gym_ad_note: val("pp-gymnote") || null, gym_url: val("pp-gym") || null, gym_ad_parts: gymPartsPicked()};
+    const html = gymAdHtml(); S.clinic.public_info = keep;
+    $("ppGymBox").innerHTML = !$("pp-gymad").checked ? `<p class="muted">The advert is off: prescriptions print without it.</p>`
+      : html ? `<div class="sheet gymad-prev">${html}</div>` : `<p class="error-box">Couldn’t reach the gym app just now. Check the internet and reload.</p>`;
+  };
+  $("pp-gymad").onchange = () => { $("ppGymParts").disabled = !$("pp-gymad").checked; drawGymPrev(); };
+  $("ppGymParts").addEventListener("change", drawGymPrev);
+  $("pp-gymnote").oninput = drawGymPrev; $("pp-gym").addEventListener("input", drawGymPrev);
+  (GYMAD.data ? Promise.resolve() : loadGymAd()).then(drawGymPrev);
   $("ppSave").onclick = e => busy(e.currentTarget, async () => {
     const links = {gym_url: val("pp-gym"), instagram: val("pp-ig"), facebook: val("pp-fbk"), tiktok: val("pp-tt"), youtube: val("pp-yt"), map: val("pp-map"), review: val("pp-review")};
     const bad = Object.entries(links).find(([, v]) => v && !/^https?:\/\/[^\s<>"]+$/i.test(v));
@@ -97,10 +121,12 @@ async function renderPublicSettings(){
     }
     const pdays = [...document.querySelectorAll("[data-pday]:checked")].map(x => +x.dataset.pday);
     const info = {...I, days: pdays, shifts, show_prices: $("pp-prices").checked, show_doctors: $("pp-docs").checked,
+      gym_ad: $("pp-gymad").checked, gym_ad_note: val("pp-gymnote") || null, gym_ad_parts: gymPartsPicked(),
       gym_url: links.gym_url || null, instagram: links.instagram || null, facebook: links.facebook || null, tiktok: links.tiktok || null, youtube: links.youtube || null};
     const {error} = await sb.from("clinic_settings").update({public_info: info, public_hours: val("pp-hours") || null, public_about: val("pp-about") || null,
       public_services: val("pp-svc") || null, public_map: links.map || null, public_review: links.review || null}).eq("id", c.id);
     if(error){ fail(error, "Couldn’t save"); return; }
+    S.clinic = {...S.clinic, public_info: info};
     toast("Saved. The public page shows it now.");
   });
 }

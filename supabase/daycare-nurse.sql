@@ -12,7 +12,7 @@
 -- 1. The new role
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check
-  check (role in ('doctor', 'receptionist', 'pharmacist', 'nurse'));
+  check (role in ('doctor', 'consultant', 'receptionist', 'pharmacist', 'nurse'));
 
 -- 2. What the nurse records during daycare
 alter table public.visits add column if not exists daycare_progress jsonb not null default '{}';   -- treatment -> {at, by}

@@ -195,6 +195,7 @@ async function checkInServices(p){
       </div>
       <div class="ci-total"><span>Total</span><b id="ciTotal"></b></div>
       <div id="ciPay">${methodPicker("cim")}</div>
+      ${typeof docPickHtml === "function" ? docPickHtml() : ""}
       <div class="actions" style="margin:0"><button class="btn" type="submit" id="ciOk"></button><button class="btn ghost" type="button" id="ciCancel">Cancel</button></div></form>`, "Check-in");
     el.addEventListener("closing", () => { clearInterval(poll); resolve(result); });
     wireMethodPicker(el, "cim");
@@ -244,6 +245,7 @@ async function checkInServices(p){
         p_amount: isDoc && st.fee ? feeAmt() : null, p_waiver: st.waiver, p_ref: method !== "cash" ? ($("cimRef")?.value.trim() || null) : null});
       if(error){ fail(error, "Couldn’t check in"); return; }
       const r = Array.isArray(data) ? data[0] : data;
+      if(typeof assignDoctor === "function") await assignDoctor(r.visit_id);
       result = {visit_id: r.visit_id, token: r.token, receipt_no: r.receipt_no, combined: true, amount: +r.total, method: r.method, items: r.items || [], paid_at: new Date().toISOString()};
       close();
       showSlip(p, result);

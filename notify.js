@@ -29,7 +29,7 @@ const NOTIF_KINDS = {
   task_due:           ["Task due or overdue", "From 8 am on the due date; once overdue, daily until done", "The person the task is for; overdue ones also to whoever set it"],
   leave_decided:      ["Leave approved or declined", "The doctor decides a leave request", "The person who asked"]
 };
-const NOTIF_ROLES = [["doctor", "Doctor"], ["receptionist", "Reception"], ["pharmacist", "Pharmacy"], ["nurse", "Daycare nurse"]];
+const NOTIF_ROLES = [["doctor", "Doctor (you)"], ["consultant", "Other doctors"], ["receptionist", "Reception"], ["pharmacist", "Pharmacy"], ["nurse", "Daycare nurse"]];
 
 // this device's own choices
 const notifPrefs = () => { try{ return {sound: true, popup: false, ...JSON.parse(localStorage.getItem("drw.notif") || "{}")}; }catch(e){ return {sound: true, popup: false}; } };

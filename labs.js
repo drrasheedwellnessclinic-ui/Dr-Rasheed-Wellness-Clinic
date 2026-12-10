@@ -213,7 +213,7 @@ async function labViewFiles(files, title){
 /* ---- loading ---- */
 const labSplit = s => String(s || "").split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
 async function loadLabs(pid){
-  const isDoc = S.me.role === "doctor";
+  const isDoc = isClin();
   const [rep, vis] = await Promise.all([
     isDoc ? sb.from("lab_reports").select("*").eq("patient_id", pid).order("report_date", {ascending: false}).order("created_at", {ascending: false})
           : sb.rpc("lab_report_list", {p_patient: pid}),
@@ -234,7 +234,7 @@ async function loadLabs(pid){
 /* ---- the Labs section ---- */
 async function drawLabs(box, p, opt = {}){
   if(!box) return;
-  const isDoc = S.me.role === "doctor";
+  const isDoc = isClin();
   box.innerHTML = `<div class="lab-head"><h3>Labs</h3></div><p class="muted">Loading…</p>`;
   let L;
   try{ L = await loadLabs(p.id); }catch(e){ box.innerHTML = `<h3>Labs</h3><p class="error-box">Couldn’t load lab reports: ${esc(e.message || e)}</p>`; return; }
@@ -332,7 +332,7 @@ function labTrend(name, rows, p){
 
 /* ---- add or fix a report ---- */
 async function openLabForm(p, o = {}){
-  const isDoc = S.me.role === "doctor", r = o.report;
+  const isDoc = isClin(), r = o.report;
   let ordered = o.ordered;
   if(!ordered){ try{ ordered = (await loadLabs(p.id))?.ordered || []; }catch(e){ ordered = []; } if(LAB.ok === false){ toast("Lab reports need a one-time setup: run labs.sql in Supabase.", true); return; } }
   const F = {

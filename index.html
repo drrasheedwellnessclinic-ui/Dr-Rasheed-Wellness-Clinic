@@ -20,15 +20,16 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612100900"></script>
-<script src="qr.js?v=202612100900"></script>
-<script src="analysis.js?v=202612100900"></script>
-<script src="labs.js?v=202612100900"></script>
-<script src="staff.js?v=202612100900"></script>
-<script src="notify.js?v=202612100900"></script>
-<script src="fb.js?v=202612100900"></script>
-<script src="payments.js?v=202612100900"></script>
-<script src="services.js?v=202612100900"></script>
+<script src="clinical-lists.js?v=202612100939"></script>
+<script src="qr.js?v=202612100939"></script>
+<script src="analysis.js?v=202612100939"></script>
+<script src="labs.js?v=202612100939"></script>
+<script src="staff.js?v=202612100939"></script>
+<script src="notify.js?v=202612100939"></script>
+<script src="fb.js?v=202612100939"></script>
+<script src="payments.js?v=202612100939"></script>
+<script src="services.js?v=202612100939"></script>
+<script src="doctors.js?v=202612100939"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -269,6 +270,9 @@ button.qitem{cursor:pointer}
 .notif-pop.on{transform:none;opacity:1}
 .notif-pop>span:last-child{display:flex;flex-direction:column;gap:.1rem;font-size:.9rem}
 .np-ic svg{width:20px;height:20px;color:var(--teal)}
+.doc-chip{color:var(--teal,#1f6f6a)}
+.sig-preview{border:1px dashed var(--line);border-radius:10px;padding:.5rem;min-height:3rem;display:grid;place-items:center;background:#fff}
+.sig-preview img{max-height:70px;max-width:100%}
 .ns-status{border:1px solid var(--line);border-radius:12px;padding:.7rem .9rem;background:var(--surface);display:flex;flex-direction:column;gap:.35rem;font-size:.93rem;margin-bottom:.8rem}
 .ns-dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;margin-right:.45rem;background:var(--line);vertical-align:middle}
 .ns-dot.ok{background:var(--green)}.ns-dot.warn{background:var(--amber)}
@@ -860,11 +864,12 @@ const MR_PREFIX = "DRW-";   // patient MR numbers look like DRW-00001
 
 const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed","Once","Weekly","As directed"];
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
-const ROLE_NAME = {doctor:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy", nurse:"Daycare nurse"};
+const ROLE_NAME = {doctor:"Doctor", consultant:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy", nurse:"Daycare nurse"};
 const VIEWS = {
   doctor:       [["doctor","Consultation"],["daycare","Daycare"],["patients","Patients"],["followups","Follow-ups"],["analysis","Analysis"],["whatsapp","WhatsApp"],["tasks","Tasks"],["team","Staff"],["payments","Payments"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
   receptionist: [["reception","Reception"],["daycare","Daycare"],["patients","Patients"],["payments","Payments"],["tasks","Tasks"],["team","Staff"]],
   pharmacist:   [["pharmacy","Pharmacy"],["daycare","Daycare"],["stock","Stock register"],["payments","Payments"],["tasks","Tasks"],["team","Staff"]],
+  consultant:   [["doctor","Consultation"],["daycare","Daycare"],["patients","Patients"],["followups","Follow-ups"],["tasks","Tasks"],["team","Staff"]],
   nurse:        [["daycare","Daycare"],["tasks","Tasks"],["team","Staff"]]
 };
 
@@ -1112,7 +1117,7 @@ async function afterLogin(user, fromRect, fromSplash){
   S.me = prof;
   look = loadLook(prof.id); applyLook(); saveLook();
   S.view = "home";   // everyone starts on the dashboard
-  await Promise.all([loadClinic(), loadMeds(), checkBilling(), checkPayments(), checkInClinic(), fromSplash ? waitSplash() : null]);
+  await Promise.all([loadClinic(), loadMeds(), checkBilling(), checkPayments(), checkInClinic(), loadDoctors(), fromSplash ? waitSplash() : null]);
   if(fromSplash && $("splash")) fromRect = $("splashLogo").getBoundingClientRect();
   renderShell();
   hideSplash(false);
@@ -1168,6 +1173,7 @@ async function checkIn(patientId){
       ${isDoc ? `<div><label for="ckAmt">Amount (Rs)</label><input id="ckAmt" inputmode="decimal" autocomplete="off" value="${fee}"></div>`
         : `<p class="fee-big">${fee ? money(fee) : "No fee set"}</p>${fee ? "" : `<p class="muted" style="margin:0">The doctor sets the fee in Settings.</p>`}`}
       ${charge ? methodPicker("ckm") : ""}
+      ${docPickHtml()}
       <div class="actions" style="margin:0"><button class="btn" type="submit" id="ckOk">${charge ? "Payment received, add to queue" : "Add to queue"}</button><button class="btn ghost" type="button" id="ckCancel">Cancel</button></div></form>`, "Consultation fee");
     el.addEventListener("closing", () => resolve(result));
     wireMethodPicker(el, "ckm");
@@ -1182,6 +1188,7 @@ async function checkIn(patientId){
       result = Array.isArray(data) ? data[0] : data;
       const ref = $("ckmRef")?.value.trim();
       if(ref && method !== "cash" && result?.visit_id) await attachTxnRef(sb.from("bills").select("id").eq("visit_id", result.visit_id).eq("kind", "consultation").maybeSingle(), ref);
+      await assignDoctor(result?.visit_id);
       close();
       showSlip(p, result);
     }); };
@@ -1241,7 +1248,7 @@ function renderShell(){
       <div class="who"><button class="btn ghost small icon-btn bell-btn" id="bellBtn" aria-label="Notifications"></button><button class="btn ghost small icon-btn" id="themeBtn"></button>
         <div class="me-wrap"><button class="me-btn" id="meBtn" aria-haspopup="true" aria-expanded="false" aria-label="Account: ${esc(S.me.full_name)}" title="${esc(S.me.full_name)}">${esc(meInitials(S.me.full_name))}</button>
           <div class="me-menu" id="meMenu" hidden><div class="me-head"><b>${esc(S.me.full_name)}</b><br><small>${ROLE_NAME[S.me.role]}</small></div>
-            <button id="pwBtn">${NAV_SVG.key}Change password</button><button id="outBtn" class="out">${NAV_SVG.out}Sign out</button></div></div></div>
+            ${S.me.role === "consultant" || (S.me.role === "doctor" && hasOtherDoctors()) ? `<button id="myDocBtn">${NAV_SVG.doctor}My prescription details</button>` : ""}<button id="pwBtn">${NAV_SVG.key}Change password</button><button id="outBtn" class="out">${NAV_SVG.out}Sign out</button></div></div></div>
     </div></header>
     <main><div class="layout"><section id="left"></section><section id="right"></section></div></main>`;
   app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { if(S.view === b.dataset.view) return; S.view = b.dataset.view; S.selected = null; S.visit = null; S.patientId = null; renderShell(); playTransition(); });
@@ -1251,6 +1258,7 @@ function renderShell(){
   wireNav();
   updateTaskBadge();
   $("pwBtn").onclick = showPasswordDialog;
+  if($("myDocBtn")) $("myDocBtn").onclick = () => S.me.role === "doctor" ? (setTab = "clinic", goView("settings")) : doctorDetailsForm(S.me.id);
   drawThemeBtn();
   drawBell();
   renderView();
@@ -1435,7 +1443,9 @@ async function refreshList(){
 
 /* ---------- queue (reception + doctor) ---------- */
 async function loadQueue(){
-  const {data, error} = await sb.from("visits").select(`*, patients(*)${S.billsOk ? ", bills(kind, status, amount)" : ""}`).eq("visit_date", today()).order("token");
+  let q = sb.from("visits").select(`*, patients(*)${S.billsOk ? ", bills(kind, status, amount)" : ""}`).eq("visit_date", today()).order("token");
+  if(isCons()) q = q.eq("doctor_id", S.me.id);   // other doctors see only their own patients
+  const {data, error} = await q;
   if(error){ fail(error, "Couldn’t load the queue"); return; }
   S.list = data;
 }
@@ -1444,7 +1454,7 @@ function queueHtml(list, clickable, emptyMsg){
   return `<ul class="queue">${list.map(v => {
     const p = v.patients || {};
     const inner = `<span class="tok">${v.token}</span>
-      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${S.view === "reception" || S.view === "doctor" ? (hasVitals(v) ? ` · <b class="vt-ok">vitals taken</b>` : ` · no vitals yet`) + feeTag(v) : ""}${v.daycare ? ` · <b class="vt-dc">daycare${v.daycare_stay ? " " + esc(v.daycare_stay) : ""}</b>` : ""}</span></span>
+      <span class="qname">${esc(p.full_name)}<span>${mr(p.mr_number)} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}${S.view === "reception" || S.view === "doctor" ? (hasVitals(v) ? ` · <b class="vt-ok">vitals taken</b>` : ` · no vitals yet`) + feeTag(v) : ""}${v.daycare ? ` · <b class="vt-dc">daycare${v.daycare_stay ? " " + esc(v.daycare_stay) : ""}</b>` : ""}${docChip(v)}</span></span>
       ${statusChip(v)}`;
     return `<li>${clickable ? `<button class="qitem" data-open="${v.id}" aria-current="${S.selected===v.id}">${inner}</button>` : `<div class="qitem">${inner}</div>`}</li>`;
   }).join("")}</ul>`;
@@ -1726,7 +1736,7 @@ async function handleVisitScan(id){
   const endsAt = t => mins ? ` It ends at <b>${clockTime(new Date(t).getTime() + mins * 60000)}</b>.` : "";
   let msg, started = v.daycare_started_at;
   if(started) msg = `Daycare for <b>${name}</b> already started at <b>${clockTime(started)}</b>.${endsAt(started)}`;
-  else if(!["receptionist", "doctor", "nurse"].includes(S.me.role)) msg = `<b>${name}</b> is on daycare but it hasn’t started yet. Reception, the nurse or the doctor can start it.`;
+  else if(!["receptionist", "doctor", "consultant", "nurse"].includes(S.me.role)) msg = `<b>${name}</b> is on daycare but it hasn’t started yet. Reception, the nurse or the doctor can start it.`;
   else {
     const {data: u, error: e2} = await sb.from("visits").update({daycare_started_at: new Date().toISOString()}).eq("id", id).select("daycare_started_at").single();
     if(e2){ fail(e2, "Couldn’t start daycare"); return; }
@@ -1885,12 +1895,13 @@ async function openVitals(id){
   if(error){ fail(error, "Couldn’t open visit"); return; }
   const p = v.patients, box = $("vitalsPanel"); if(!box) return;
   box.innerHTML = `<div class="panel-head"><div><h2 style="margin:0">Vitals: ${esc(p.full_name)}</h2><span class="muted">${mr(p.mr_number)} · token ${v.token} · ${esc(p.age ?? "")} ${esc(p.sex ?? "")}</span></div>
-      <span class="actions" style="margin:0"><button class="btn ghost small" id="vSlip">Reprint slip</button><button class="btn ghost small" id="vClose">Close</button></span></div>
+      <span class="actions" style="margin:0">${hasOtherDoctors() && v.status === "waiting" ? `<button class="btn ghost small" id="vDoc">Doctor: ${esc(docName(v.doctor_id) || docName(DOCS.list.find(x => x.role === "doctor")?.id))}</button>` : ""}<button class="btn ghost small" id="vSlip">Reprint slip</button><button class="btn ghost small" id="vClose">Close</button></span></div>
     ${vitalsForm(v)}
     <div class="actions"><button class="btn" id="vSave">Save vitals</button><span class="muted" id="vNote">${hasVitals(v) ? "Already recorded; you can correct them." : ""}</span></div>`;
   wireVitals();
   $("vClose").onclick = () => { S.selected = null; drawQueue(); };
   $("vSlip").onclick = e => busy(e.currentTarget, () => reprintSlip(v.id));
+  if($("vDoc")) $("vDoc").onclick = () => changeDoctor(v, async () => { await loadQueue(); drawQueue(); openVitals(id); });
   $("vSave").onclick = e => busy(e.currentTarget, async () => {
     const r = readVitals(); if(r.error){ toast(r.error, true); return; }
     const {error: e2} = await saveVitalsRow(id, r.values);
@@ -1980,7 +1991,7 @@ function completeDaycare(x){
   let close = null;
   ({close} = showModal(`<h2 style="margin:0 0 .5rem">Complete daycare for ${esc(v.patients.full_name)}?</h2>
     <p style="margin:0 0 .4rem">${x.start ? `Started ${clockTime(x.start)}; finishing now, after ${minsText((Date.now() - new Date(x.start)) / 60000)}.` : ""}</p>
-    ${open.length ? `<p style="color:var(--amber);margin:0 0 .4rem"><b>Not marked done yet:</b> ${["doctor", "nurse"].includes(S.me.role) ? open.map(i => esc(i.name)).join(", ") : `${open.length} treatment${open.length === 1 ? "" : "s"}. Check with the nurse or the doctor`}.</p>` : `<p class="muted" style="margin:0 0 .4rem">All treatments are marked done.</p>`}
+    ${open.length ? `<p style="color:var(--amber);margin:0 0 .4rem"><b>Not marked done yet:</b> ${["doctor", "consultant", "nurse"].includes(S.me.role) ? open.map(i => esc(i.name)).join(", ") : `${open.length} treatment${open.length === 1 ? "" : "s"}. Check with the nurse or the doctor`}.</p>` : `<p class="muted" style="margin:0 0 .4rem">All treatments are marked done.</p>`}
     <div class="actions"><button class="btn" id="dcFin">${open.length ? "Complete anyway" : "Complete daycare"}</button><button class="btn ghost" id="dcFinNo">Cancel</button></div>`, "Complete daycare"));
   $("dcFinNo").onclick = close;
   $("dcFin").onclick = e => go(e.currentTarget);
@@ -2013,12 +2024,12 @@ function changeDaycareStart(x){
 }
 function drawDaycareView(){
   const box = $("dcv"); if(!box) return;
-  const isDoc = S.me.role === "doctor";
+  const isDoc = isClin();
   if(S.dcErr){ box.innerHTML = `<div class="ana-head"><div><h1>Daycare</h1></div></div><section class="panel"><p class="muted">${isDoc ? "The daycare tab needs a one-time setup: run <b>daycare.sql</b> in Supabase, then reload the app." : "Daycare isn’t set up yet. Ask the doctor."}</p></section>`; return; }
   const L = S.dcList || [], n = k => L.filter(x => x.state === k).length;
   const timeRow = x => x.start ? `<span>Started <b>${clockTime(x.start)}</b></span>${x.doneAt ? `<span>Completed <b>${clockTime(x.doneAt)}</b></span><span>Took <b>${minsText(x.spent)}</b></span>` : x.end ? `<span>Ends <b>${clockTime(x.end)}</b></span>` : ""}${x.doneAt ? "" : x.state === "gone" ? `<span>Left <b>${clockTime(x.v.discharged_at)}</b></span>` : x.left !== null ? `<span><b>${x.left >= 0 ? minsText(x.left) + " left" : "over by " + minsText(x.left)}</b></span>` : ""}`
     : `<span class="muted">Not started yet. Press Start, or scan the QR code on the patient’s queue slip.</span>`;
-  const canStart = ["receptionist", "doctor", "nurse"].includes(S.me.role);
+  const canStart = ["receptionist", "doctor", "consultant", "nurse"].includes(S.me.role);
   const head = `<div class="ana-head"><div><h1>Daycare</h1><p class="muted">Patients having treatment in the clinic today, ${fmtDate(today())}</p></div>${canStart ? `<button class="btn ghost" id="dcvScan">Scan queue slip</button>` : ""}</div>
     <div class="dcv-sum">
       <div class="kpi"><span class="muted">In daycare now</span><b>${n("now") + n("due")}</b></div>
@@ -3061,7 +3072,7 @@ async function openPatient(id){
   drawRecord(false);
 }
 function drawRecord(editing){
-  const {p, visits} = S.record, isDoc = S.me.role === "doctor";
+  const {p, visits} = S.record, isDoc = S.me.role === "doctor", clin = isClin();
   const inQueue = visits.some(v => v.visit_date === today() && v.status !== "done");
   const head = editing ? `<div class="grid g2">
       <div><label for="e-name">Full name</label><input id="e-name" value="${esc(p.full_name)}"></div>
@@ -3080,12 +3091,12 @@ function drawRecord(editing){
       ${window.ClinicQR ? `<button class="btn ghost" id="cardP">Print patient card</button>` : ""}
       ${isDoc ? `<button class="btn danger" id="delP">Delete patient</button>` : ""}
       ${isDoc && waLink(p.phone, "") ? `<a class="btn wa" href="${esc(waLink(p.phone, `Assalam-o-Alaikum ${p.full_name}, this is ${S.clinic.clinic_name}. `))}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
-      ${isDoc && visits.some(v => v.diagnosis) ? `<button class="btn ghost" id="printRec">Print or save record</button>` : ""}
+      ${clin && visits.some(v => v.diagnosis) ? `<button class="btn ghost" id="printRec">Print or save record</button>` : ""}
     </div>`;
   const label = {pending:"", given:"", out:" (out of stock)"};
-  const visitHtml = (v, i) => isDoc ? `<article class="visit">
+  const visitHtml = (v, i) => clin ? `<article class="visit">
       <div class="visit-head"><b>${fmtDate(v.visit_date)}</b><span class="chip s-${v.status}">${STATUS[v.status]}</span>
-        ${v.diagnosis && (isDoc || v.status === "done") ? `<button class="btn ghost small" data-printv="${i}">Print prescription</button>` : ""}${isDoc && v.diagnosis ? `<button class="btn ghost small" data-wav="${i}">Send on WhatsApp</button>` : ""}</div>
+        ${v.diagnosis && (clin || v.status === "done") ? `<button class="btn ghost small" data-printv="${i}">Print prescription</button>` : ""}${clin && v.diagnosis ? `<button class="btn ghost small" data-wav="${i}">Send on WhatsApp</button>` : ""}</div>
       ${vitalsText(v) ? `<p class="muted">${vitalsText(v)}</p>` : ""}
       ${v.daycare ? `<p><b>Daycare</b>${v.daycare_stay ? ` (stay ${esc(v.daycare_stay)})` : ""}: ${(v.daycare_items || []).map(i => esc(i.name) + (dcLine(i) ? ` <span class="muted">${esc(dcLine(i))}</span>` : "")).join(", ") || "no treatments listed"}</p>` : ""}
       ${complaintText(v) ? `<p><span class="muted">Complaints:</span> ${esc(complaintText(v))}</p>` : ""}
@@ -3099,7 +3110,7 @@ function drawRecord(editing){
   $("right").innerHTML = `<div class="panel">${head}
     ${editing ? "" : `<div id="svcBox" class="lab-box"></div><div id="labBox" class="lab-box"></div>`}
     <h3>Visits (${visits.length})</h3>
-    ${visits.length ? (isDoc ? visits.map(visitHtml).join("") : `<ul class="history">${visits.map(visitHtml).join("")}</ul>`) : `<p class="muted">No visits yet.</p>`}
+    ${visits.length ? (clin ? visits.map(visitHtml).join("") : `<ul class="history">${visits.map(visitHtml).join("")}</ul>`) : `<p class="muted">No visits yet.</p>`}
   </div>`;
   if(editing){
     $("cancelP").onclick = () => drawRecord(false);
@@ -3173,7 +3184,7 @@ async function loadFollowups(){
   }
 }
 function drawFollowups(){
-  const t = today(), isDoc = S.me.role === "doctor";
+  const t = today(), isDoc = isClin();
   const groups = {
     overdue:  ["Overdue", S.fu.filter(v => v.follow_up < t), "s-out"],
     today:    ["Due today", S.fu.filter(v => v.follow_up === t), "s-waiting"],
@@ -3213,7 +3224,7 @@ function goView(view){ const changed = S.view !== view; S.view = view; S.selecte
 const SETUP_NOTE = `<p class="muted" style="font-size:.9rem">Needs a one-time setup: run <b>tasks-and-dashboard.sql</b> in Supabase.</p>`;
 
 async function renderHome(){
-  const role = S.me.role, isDoc = role === "doctor";
+  const role = S.me.role, isDoc = role === "doctor", cons = role === "consultant";
   const hour = Number(new Intl.DateTimeFormat("en-GB", {timeZone:CLINIC_TIME_ZONE, hour:"numeric", hourCycle:"h23"}).format(new Date()));
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const dateLong = new Date(today() + "T00:00").toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
@@ -3230,7 +3241,7 @@ async function renderHome(){
       <div class="home-col">
         ${role === "doctor" ? `<section class="panel" id="hLabs" hidden></section>` : ""}
         ${role === "doctor" ? `<section class="panel" id="hHow"><h2>How we’re doing</h2><p class="muted">Working it out…</p></section>` : ""}
-        ${role !== "receptionist" ? `<section class="panel" id="hStock"><h2>Pharmacy stock</h2><p class="muted">Loading…</p></section>` : ""}
+        ${role !== "receptionist" && !cons ? `<section class="panel" id="hStock"><h2>Pharmacy stock</h2><p class="muted">Loading…</p></section>` : ""}
         ${role === "pharmacist" ? "" : `<section class="panel" id="hNews"><h2>Health news</h2><p class="muted">Loading…</p></section>`}
       </div>
     </div>`;
@@ -3239,9 +3250,10 @@ async function renderHome(){
 }
 async function refreshHome(){
   if(S.view !== "home" || !$("hStats")) return;
-  const role = S.me.role, isDoc = role === "doctor", t = today();
+  const role = S.me.role, cons = role === "consultant", isDoc = role === "doctor" || cons, t = today();
+  const vq = sb.from("visits").select("id, status").eq("visit_date", t);
   const [visitsRes, pharmRes, tasksRes] = await Promise.all([
-    sb.from("visits").select("id, status").eq("visit_date", t),
+    cons ? vq.eq("doctor_id", S.me.id) : vq,
     sb.from("visits").select("id", {count:"exact", head:true}).eq("status", "pharmacy"),
     sb.from("tasks").select("*, assignee:profiles!tasks_assigned_to_fkey(full_name, role)").order("due_date").order("created_at")
   ]);
@@ -3255,12 +3267,12 @@ async function refreshHome(){
     fuDone = S.fu.filter(v => v.follow_up <= t && S.fuContacts[v.id]).length;
   }
   const tasksOk = !tasksRes.error, tasks = tasksRes.data || [];
-  const myOpen = tasks.filter(k => k.status === "open" && (isDoc || k.assigned_to === S.me.id));
+  const myOpen = tasks.filter(k => k.status === "open" && ((isDoc && !cons) || k.assigned_to === S.me.id));
   const stat = (num, label, view, cls = "") => `<button class="stat ${cls}" ${view ? `data-go="${view}"` : "disabled"}><b>${num}</b><span>${label}</span></button>`;
   const cards = role === "pharmacist"
     ? [stat(pharmRes.count ?? 0, "Prescriptions to dispense", "pharmacy", (pharmRes.count || 0) ? "hot" : ""), stat(n("done"), "Completed today", "pharmacy"), stat(myOpen.length, "Open tasks", "tasks")]
     : [stat(n("waiting"), "Waiting to be seen", isDoc ? "doctor" : "reception", n("waiting") ? "hot" : ""),
-       stat(n("pharmacy"), "At pharmacy", isDoc ? "pharmacy" : "reception"),
+       cons ? stat(myOpen.length, "My open tasks", "tasks", myOpen.length ? "hot" : "") : stat(n("pharmacy"), "At pharmacy", isDoc ? "pharmacy" : "reception"),
        stat(n("done"), "Completed today", isDoc ? "doctor" : "reception"),
        isDoc ? stat(fuToday, `Follow-ups due today${fuOver ? ` <em>+ ${fuOver} overdue</em>` : ""}`, "followups", fuToday + fuOver ? "hot" : "")
              : stat(myOpen.length, "Open tasks", "tasks", myOpen.length ? "hot" : "")];
@@ -3275,9 +3287,9 @@ async function refreshHome(){
     const bar = (label, a, b, extra = "") => `<div class="target"><div class="target-row"><span>${label}</span><b>${a} / ${b}</b></div>
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${a}" aria-label="${label}"><i style="width:${b ? Math.min(100, Math.round(a / b * 100)) : 0}%"></i></div>${extra}</div>`;
     $("hTargets").innerHTML = `<h2>Today’s targets</h2>
-      ${bar("Patients seen", seen, target, isDoc ? `<div class="target-edit"><label for="tgt">Daily target</label><input id="tgt" inputmode="numeric" value="${target}"><button class="btn ghost small" id="tgtSave">Save</button></div>` : "")}
+      ${bar(cons ? "My patients seen" : "Patients seen", seen, target, isDoc && !cons ? `<div class="target-edit"><label for="tgt">Daily target</label><input id="tgt" inputmode="numeric" value="${target}"><button class="btn ghost small" id="tgtSave">Save</button></div>` : "")}
       ${isDoc ? bar("Follow-up reminders sent", fuDone, fuToday + fuOver) : ""}
-      ${tasksOk ? bar(isDoc ? "Staff tasks done" : "My tasks done", doneToday, dueToday.length) : ""}`;
+      ${tasksOk ? bar(isDoc && !cons ? "Staff tasks done" : "My tasks done", doneToday, dueToday.length) : ""}`;
     if($("tgtSave")) $("tgtSave").onclick = e => busy(e.currentTarget, async () => {
       const v = parseInt(val("tgt"), 10);
       if(!(v > 0 && v < 1000)){ toast("Enter a number of patients, like 30", true); return; }
@@ -3755,10 +3767,11 @@ function drawStaff(){
     <ul class="staff">${S.staff.map(p => { const me = p.id === S.me.id, off = p.active === false; return `<li class="${off ? "off" : ""}">
       <span class="qname">${esc(p.full_name)}${me ? " (you)" : ""}<span>${ROLE_NAME[p.role] || p.role}${p.email ? " · " + esc(p.email) : ""}</span></span>
       <span class="chip ${off ? "s-out" : "s-done"}">${off ? "Access off" : "Active"}</span>
-      ${ok && !me ? `<button class="btn ghost small" data-edit="${p.id}">Edit</button><button class="btn ${off ? "" : "danger"} small" data-acc="${p.id}">${off ? "Turn access on" : "Turn access off"}</button>` : ""}</li>`; }).join("")}</ul>
+      ${ok && p.role === "consultant" ? `<button class="btn ghost small" data-dd="${p.id}">Doctor details</button>` : ""}${ok && !me ? `<button class="btn ghost small" data-edit="${p.id}">Edit</button><button class="btn ${off ? "" : "danger"} small" data-acc="${p.id}">${off ? "Turn access on" : "Turn access off"}</button>` : ""}</li>`; }).join("")}</ul>
     <p class="muted" style="font-size:.88rem;margin-bottom:0">Turning access off locks the person out of everything straight away, even if they’re signed in. Their past records stay, and you can turn access back on at any time.</p>`;
   if($("addStaff")) $("addStaff").onclick = addStaff;
   box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editStaff(S.staff.find(p => p.id === b.dataset.edit)));
+  box.querySelectorAll("[data-dd]").forEach(b => b.onclick = async () => { await loadDoctors(); doctorDetailsForm(b.dataset.dd); });
   box.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => setAccess(S.staff.find(p => p.id === b.dataset.acc)));
 }
 function setAccess(p){
@@ -3777,7 +3790,7 @@ function setAccess(p){
   $("accCancel").onclick = close;
   $("accOff").onclick = e => go(e.currentTarget);
 }
-const ROLE_PICK = [["receptionist", "Reception"], ["pharmacist", "Pharmacy"], ["nurse", "Daycare nurse"], ["doctor", "Doctor (full access, including Settings)"]];
+const ROLE_PICK = [["receptionist", "Reception"], ["pharmacist", "Pharmacy"], ["nurse", "Daycare nurse"], ["consultant", "Doctor (sees patients only)"], ["doctor", "Doctor (full access, including Settings)"]];
 function editStaff(p){
   const {close} = showModal(`<form id="esForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Edit ${esc(p.full_name)}</h2>
     <div><label for="es-name">Name</label><input id="es-name" value="${esc(p.full_name)}" autocomplete="off"></div>
@@ -3801,7 +3814,7 @@ function newPassword(){
 function addStaff(){
   const {close} = showModal(`<form id="asForm" class="grid" style="gap:.7rem"><h2 style="margin:0">Add staff member</h2>
     <div><label for="as-name">Name</label><input id="as-name" autocomplete="off" placeholder="e.g. Bilal Ahmed"></div>
-    <div><label for="as-role">Role</label><select id="as-role">${ROLE_PICK.slice(0, 3).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
+    <div><label for="as-role">Role</label><select id="as-role">${ROLE_PICK.slice(0, 4).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
     <div><label for="as-email">Their email (used to sign in)</label><input id="as-email" type="email" inputmode="email" autocomplete="off"></div>
     <div><label for="as-pass">First password</label><div style="display:flex;gap:.5rem"><input id="as-pass" autocomplete="off" value="${newPassword()}"><button class="btn ghost small" type="button" id="as-gen">New</button></div></div>
     <p class="muted" style="margin:0;font-size:.9rem">You’ll give them this password. They can change it after signing in.</p>
@@ -3815,7 +3828,19 @@ function addStaff(){
     if(body.password.length < 8){ toast("The password must be at least 8 characters", true); return; }
     let msg = null;
     try{
-      const {data, error} = await sb.functions.invoke("staff-admin", {body});
+      let {data, error} = await sb.functions.invoke("staff-admin", {body});
+      if(body.role === "consultant"){
+        // the staff-admin function may still be the older one: make the login as reception, then switch the role
+        let j = null; try{ j = error?.context && typeof error.context.clone === "function" ? await error.context.clone().json() : null; }catch(_){}
+        if(/Choose reception/i.test(j?.error || data?.error || "")){
+          ({data, error} = await sb.functions.invoke("staff-admin", {body: {...body, role: "receptionist"}}));
+          if(!error && !data?.error){
+            const {data: pr} = await sb.from("profiles").select("id").eq("email", body.email).maybeSingle();
+            const {error: e2} = pr ? await sb.from("profiles").update({role: "consultant"}).eq("id", pr.id) : {error: {message: "not found"}};
+            if(e2) toast("The login was made as Reception. Run doctors.sql, then use Edit to make them a doctor.", true);
+          }
+        }
+      }
       if(error){
         const res = error.context; let j = null;
         try{ j = res && typeof res.json === "function" ? await res.json() : null; }catch(_){}
@@ -4012,16 +4037,16 @@ const medsTable = items => items.length
       <tbody>${items.map((m, i) => `<tr><td class="n">${i + 1}</td><td><b>${esc(m.medicine)}</b></td><td>${esc(m.frequency)}</td><td>${esc(m.days)}</td><td>${tx(m.instructions)}</td></tr>`).join("")}</tbody></table>`
   : `<p>No medicines prescribed.</p>`;
 const field = (label, value) => value ? `<div><span class="lbl">${label}</span>${value}</div>` : "";
-function printHeader(p){
+function printHeader(p, d){
   const c = S.clinic;
   const qr = p && window.ClinicQR ? `<div class="hd-qr">${patientQR(p, "rx-qr")}<span>Clinic info &amp; feedback</span></div>` : "";
   return `<div class="hd"><img class="print-logo" src="logo-print.png" alt="${esc(c.clinic_name)}">
-    <div class="hd-right"><div class="dr"><b>${esc(c.doctor_name)}</b>${c.qualifications ? `<span class="q">${esc(c.qualifications)}</span>` : ""}${esc(c.address)}${c.phone ? "<br>Phone: " + esc(c.phone) : ""}</div>${qr}</div></div>`;
+    <div class="hd-right"><div class="dr"><b>${esc(d ? d.name : c.doctor_name)}</b>${(d ? d.quals : c.qualifications) ? `<span class="q">${esc(d ? d.quals : c.qualifications)}</span>` : ""}${d?.reg ? `<span class="q">PMDC ${esc(d.reg)}</span>` : ""}${esc(c.address)}${c.phone ? "<br>Phone: " + esc(c.phone) : ""}</div>${qr}</div></div>`;
 }
 // The doctor's signature, if one has been uploaded in Clinic details
-function signatureBlock(){
-  const c = S.clinic, sig = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.signature || "") ? c.signature : "";
-  return `<div class="sig">${sig ? `<img src="${sig}" alt="Signature">` : ""}<div class="line"><b>${esc(c.doctor_name)}</b>${esc(c.qualifications)}</div></div>`;
+function signatureBlock(d){
+  const c = S.clinic, raw = d ? d.sig : c.signature, sig = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(raw || "") ? raw : "";
+  return `<div class="sig">${sig ? `<img src="${sig}" alt="Signature">` : ""}<div class="line"><b>${esc(d ? d.name : c.doctor_name)}</b>${esc(d ? d.quals : c.qualifications)}${d?.reg ? `<br>PMDC ${esc(d.reg)}` : ""}</div></div>`;
 }
 let captureHtml = null;   // set while making a PDF: the next print is captured instead of printed
 // The file name a saved PDF gets: what it is, whose it is, and the date, e.g.
@@ -4065,7 +4090,8 @@ function printVisit(v, items){
   const p = v.patients;
   items = homeMeds(items);   // in-clinic drips and injections are in the daycare box, not the take-home list
   printAs("Prescription", p.full_name, mr(p.mr_number), v.visit_date);
-  doPrint(`${printHeader(p)}
+  const d = rxDoctor(v.doctor_id || !isCons() ? v : {...v, doctor_id: S.me.id});
+  doPrint(`${printHeader(p, d)}
     ${patientStrip(p, v.visit_date)}
     ${clinicalBlock(v)}
     ${daycarePrint(v)}
@@ -4076,7 +4102,7 @@ function printVisit(v, items){
         ${v.investigations ? `<div class="sec"><span class="lbl">Investigations</span>${esc(v.investigations)}</div>` : ""}
         ${v.advice ? `<div class="sec"><span class="lbl">Advice${isUr(v.advice) ? " · مشورہ" : ""}</span>${adviceHtml(v.advice)}</div>` : ""}
         ${v.follow_up ? `<div class="sec"><span class="lbl">Follow-up</span><b>${fmtDate(v.follow_up)}</b></div>` : ""}
-      </div>${signatureBlock()}</div>
+      </div>${signatureBlock(d)}</div>
     <div class="foot"><span>${esc(S.clinic.clinic_name)}${clinicWaNumber() ? " · Scan the code at the top to message us on WhatsApp" : ""}</span><span>Please bring this prescription on your next visit.</span></div>`);
 }
 async function printReceipt(visitId){
@@ -4113,7 +4139,7 @@ function printRecord(p, visits){
     ${patientStrip(p, null)}
     <h2>Medical record: ${done.length} visit${done.length === 1 ? "" : "s"}</h2>
     ${done.map(v => `<div class="vblock">
-      <div class="vdate">${fmtDate(v.visit_date)}</div>
+      <div class="vdate">${fmtDate(v.visit_date)}${rxDoctor(v) ? ` · seen by ${esc(rxDoctor(v).name)}` : ""}</div>
       ${clinicalBlock(v)}
       ${medsTable(homeMeds(v.prescription_items))}
       ${v.investigations ? `<div class="sec" style="margin-top:2mm"><span class="lbl">Investigations</span>${esc(v.investigations)}</div>` : ""}

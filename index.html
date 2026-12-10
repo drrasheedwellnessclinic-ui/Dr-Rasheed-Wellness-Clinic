@@ -659,11 +659,23 @@ table.t{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:.5rem}tab
 .vt-dc{color:var(--teal);font-weight:700}
 /* Symptoms with durations */
 .sym-list{list-style:none;margin:.3rem 0 0;padding:0;display:grid;gap:.35rem}
-.sym-row{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem 7.5rem auto;gap:.5rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.35rem .5rem .35rem .75rem}
+.sym-row{display:grid;grid-template-columns:minmax(0,1fr) 8.6rem 7.5rem auto;gap:.5rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.35rem .5rem .35rem .75rem}
 .sym-row b{overflow-wrap:anywhere}
 .sym-row input,.sym-row select{padding:.35rem .5rem}
-.sym-add{display:grid;grid-template-columns:minmax(0,1fr) 6.5rem 7.5rem auto;gap:.5rem;align-items:end;margin-top:.5rem}
-@media (max-width:560px){.sym-row,.sym-add{grid-template-columns:minmax(0,1fr) 5.5rem 6.5rem}.sym-row .btn,.sym-add .btn{grid-column:1/-1}}
+.stepper{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.stepper:focus-within{border-color:var(--ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--lime) 55%,transparent)}
+.stepper input{border:0 !important;box-shadow:none !important;background:transparent;text-align:center;min-width:0;flex:1;padding:.35rem .1rem !important;font-weight:700;border-radius:0}
+.stepper input::placeholder{font-weight:400;font-size:.85rem}
+.st-btn{flex:none;width:2.3rem;border:0;background:var(--paper);color:var(--ink);font-size:1.2rem;font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:background-color .12s,transform .08s}
+.st-btn:hover{background:color-mix(in srgb,var(--lime) 35%,var(--paper))}
+.st-btn:active{background:var(--lime);color:#231f20}
+.stepper.bump input{animation:stBump .18s ease-out}
+@keyframes stBump{50%{transform:scale(1.18)}}
+.sym-add{display:grid;grid-template-columns:minmax(0,1fr) 8.6rem 7.5rem auto;gap:.5rem;align-items:end;margin-top:.5rem}
+@media (max-width:560px){
+  .sym-row,.sym-add{grid-template-columns:8.4rem minmax(0,1fr) auto;row-gap:.4rem}
+  .sym-row b,.sym-add > div:first-child{grid-column:1/-1}
+  .st-btn{width:2.4rem}}
 .sym-ro{margin:.2rem 0 0;padding-left:1.1rem}
 /* Daycare tab */
 .dcv-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin:.2rem 0 1rem}
@@ -2250,10 +2262,11 @@ function drawSymptoms(locked){
   // The list and the add boxes are drawn separately, so re-sorting never clears what is being typed
   box.innerHTML = `<div id="symRows"></div>
     <div class="sym-add"><div><label for="symName" class="sr">Symptom</label><input id="symName" list="symList" autocomplete="off" placeholder="Add a symptom"><datalist id="symList">${CL.complaints.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
-      <div><label for="symN" class="sr">How long</label><input id="symN" inputmode="decimal" autocomplete="off" placeholder="How long"></div>
+      <div><label for="symN" class="sr">How long</label>${symStepper(`id="symN"`, "")}</div>
       <div><label for="symU" class="sr">Unit</label>${symUnitSel(`id="symU"`, "days")}</div>
       <button class="btn ghost" type="button" id="symAdd">Add</button></div>`;
   drawSymRows();
+  wireSymSteppers(box.querySelector(".sym-add"));
   const add = () => {
     const name = $("symName").value.trim(); if(!name){ toast("Type or pick a symptom first", true); return; }
     const n = $("symN").value.trim();
@@ -2266,18 +2279,42 @@ function drawSymptoms(locked){
   $("symAdd").onclick = add;
   ["symName", "symN"].forEach(id => $(id).onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); if(id === "symName" && !$("symN").value) $("symN").focus(); else add(); } });
 }
+// How long: a number box with − and + so the doctor can tap instead of typing (hold to go faster)
+const symStepper = (attr, v) => `<span class="stepper"><button type="button" class="st-btn" data-st="-1" tabindex="-1" aria-label="Less">−</button><input ${attr} inputmode="decimal" autocomplete="off" placeholder="?" title="How long" value="${esc(v)}"><button type="button" class="st-btn" data-st="1" tabindex="-1" aria-label="More">+</button></span>`;
+function wireSymSteppers(root, onStep){
+  if(!root) return;
+  root.querySelectorAll(".stepper").forEach(st => {
+    const inp = st.querySelector("input");
+    st.querySelectorAll(".st-btn").forEach(b => {
+      const step = () => {
+        const n = parseFloat(inp.value), d = +b.dataset.st;
+        const next = !(n > 0) ? (d > 0 ? 1 : "") : Math.max(1, Math.round((n + d) * 10) / 10);
+        if(next === "" || String(next) === inp.value) return;
+        inp.value = next; st.classList.remove("bump"); void st.offsetWidth; st.classList.add("bump");
+        onStep?.(inp);
+      };
+      let hold, rep;
+      const stop = () => { clearTimeout(hold); clearInterval(rep); };
+      b.addEventListener("pointerdown", e => { e.preventDefault(); step(); hold = setTimeout(() => rep = setInterval(step, 110), 450); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, stop));
+      b.addEventListener("click", e => { if(e.detail === 0) step(); });   // keyboard
+    });
+  });
+}
 const symUnitSel = (attr, cur) => `<select ${attr}>${SYM_UNITS.map(([u]) => `<option value="${u}" ${u === cur ? "selected" : ""}>${u}</option>`).join("")}</select>`;
 function drawSymRows(){
   const rows = $("symRows"); if(!rows) return;
   S.sym.list = sortSymptoms(S.sym.list);
   const L = S.sym.list;
   rows.innerHTML = L.length ? `<ul class="sym-list">${L.map((x, i) => `<li class="sym-row"><b>${esc(x.name)}</b>
-      <input data-symn="${i}" inputmode="decimal" autocomplete="off" placeholder="How long" aria-label="How long ${esc(x.name)}" value="${esc(x.n ?? "")}">
+      ${symStepper(`data-symn="${i}" aria-label="How long ${esc(x.name)}"`, x.n ?? "")}
       ${symUnitSel(`data-symu="${i}" aria-label="Hours, days, weeks, months or years"`, x.unit || "days")}
       <button class="btn danger small" data-symrm="${i}" aria-label="Remove ${esc(x.name)}">Remove</button></li>`).join("")}</ul>` : `<p class="muted" style="margin:.2rem 0 0">No symptoms yet. Tap one below or type it.</p>`;
   // Wait a moment, so typing a number and then changing the unit re-sorts once, cleanly
   const resort = () => { clearTimeout(drawSymRows.t); drawSymRows.t = setTimeout(() => { drawSymRows(); syncSymChips(); }, 0); };
   rows.querySelectorAll("[data-symn]").forEach(inp => { inp.oninput = () => { L[+inp.dataset.symn].n = inp.value; }; inp.onchange = resort; inp.onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); inp.blur(); } }; });
+  // the − / + buttons: re-sort only after a short pause, so the row doesn't jump while tapping
+  wireSymSteppers(rows, inp => { L[+inp.dataset.symn].n = inp.value; clearTimeout(drawSymRows.st); drawSymRows.st = setTimeout(() => { if(!rows.contains(document.activeElement) || !document.activeElement.closest(".stepper")) resort(); else { const a = document.activeElement; a.addEventListener("blur", resort, {once: true}); } }, 1200); });
   rows.querySelectorAll("[data-symu]").forEach(sel => sel.onchange = () => { L[+sel.dataset.symu].unit = sel.value; resort(); });
   rows.querySelectorAll("[data-symrm]").forEach(b => b.onclick = () => { L.splice(+b.dataset.symrm, 1); resort(); });
 }

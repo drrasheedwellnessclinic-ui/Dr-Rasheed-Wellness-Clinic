@@ -79,10 +79,12 @@ footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
 @keyframes stepIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .q{font-size:1.25rem;font-weight:700;margin:0 0 4px}
 .sub{color:var(--soft);margin:0 0 14px}
-.faces{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.face{background:none;border:2px solid transparent;border-radius:16px;padding:8px 2px 6px;cursor:pointer;font:inherit;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .15s,background .2s,border-color .2s}
-.face .e{font-size:2.6rem;line-height:1;filter:grayscale(.35);transition:transform .2s,filter .2s}
-.face small{font-size:.76rem;color:var(--soft);text-align:center;line-height:1.2}
+.faces{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.face{background:none;border:2px solid transparent;border-radius:16px;padding:8px 0 6px;cursor:pointer;font:inherit;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .15s,background .2s,border-color .2s}
+.face{min-width:0}
+.face .e{font-size:clamp(1.9rem,9vw,2.6rem);width:1.15em;height:1.15em;display:grid;place-items:center;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;filter:grayscale(.35);transition:transform .2s,filter .2s}
+.face small{font-size:clamp(.62rem,2.8vw,.76rem);color:var(--soft);text-align:center;line-height:1.2;max-width:100%;white-space:nowrap;letter-spacing:-.01em}
+[dir="rtl"] .face small{white-space:normal;letter-spacing:0}
 .face:hover .e{transform:scale(1.12);filter:none}
 .face:active{transform:scale(.94)}
 .face[aria-pressed="true"]{background:var(--lime-wash);border-color:var(--ink)}
@@ -90,7 +92,7 @@ footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
 .face[aria-pressed="true"] small{color:var(--ink);font-weight:700}
 @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(-8deg)}70%{transform:scale(.95) rotate(4deg)}100%{transform:scale(1.1)}}
 .alt{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
-.alt button{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:.92rem;cursor:pointer;color:var(--ink)}
+.alt button{display:inline-flex;align-items:center;gap:6px;text-align:start;background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:.92rem;cursor:pointer;color:var(--ink)}
 .alt button:hover{border-color:var(--ink)}
 .tags{display:flex;flex-wrap:wrap;gap:8px}
 .tag{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:9px 14px;font:inherit;font-size:.95rem;cursor:pointer;color:var(--ink);transition:transform .12s,background .2s}
@@ -211,6 +213,11 @@ footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
 [dir="rtl"] body{line-height:2.05}
 footer{text-align:center;color:var(--soft);font-size:.82rem;margin-top:16px}
 @media (prefers-reduced-motion:reduce){.waiting .fbcta{opacity:1}}
+.chosen .e,.thanks .tick{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.thanks .tick{line-height:1}
+.alt .ae{font-size:1.1em;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.nl-i{line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+html,body{overflow-x:hidden}
 </style>
 </head>
 <body class="waiting">
@@ -328,7 +335,7 @@ function drawStep(animate = true){
   if(F.step === 1){
     box.innerHTML = wrap(`<p class="q">${esc(t("q1"))}</p><p class="sub">${esc(t("s1"))}</p>
       <div class="faces" role="group" aria-label="${esc(t("q1"))}">${FACES.map((e, i) => `<button type="button" class="face" data-r="${i + 1}" aria-pressed="${F.rating === i + 1}"><span class="e" aria-hidden="true">${e}</span><small>${esc(t("f" + (i + 1)))}</small></button>`).join("")}</div>
-      <div class="alt"><button type="button" data-alt="complaint">⚠️ ${esc(t("altComplaint"))}</button><button type="button" data-alt="suggestion">💡 ${esc(t("altSuggestion"))}</button></div>`);
+      <div class="alt"><button type="button" data-alt="complaint"><span class="ae" aria-hidden="true">⚠️</span><span>${esc(t("altComplaint"))}</span></button><button type="button" data-alt="suggestion"><span class="ae" aria-hidden="true">💡</span><span>${esc(t("altSuggestion"))}</span></button></div>`);
     box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => {
       vibe(); F.rating = +b.dataset.r; F.kind = F.rating <= 2 ? "complaint" : "feedback"; F.tags.clear();
       box.querySelectorAll("[data-r]").forEach(x => x.setAttribute("aria-pressed", x === b));

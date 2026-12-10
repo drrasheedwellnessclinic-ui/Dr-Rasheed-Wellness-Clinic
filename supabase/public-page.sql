@@ -20,6 +20,7 @@ alter table public.clinic_settings add column if not exists public_info jsonb no
 --   show_prices true/false             show service prices
 --   show_doctors true/false            show the doctors
 --   gym_url     https://…/gym.html     Giants Gym's public page
+--   show_gym    true/false             show the Giants Gym card (details read live from the gym app)
 --   instagram, facebook, tiktok, youtube   links
 
 create or replace function public.public_clinic_page()
@@ -57,7 +58,7 @@ begin
     'hours', to_jsonb(c) ->> 'public_hours', 'about', to_jsonb(c) ->> 'public_about',
     'services_text', to_jsonb(c) ->> 'public_services', 'map', to_jsonb(c) ->> 'public_map', 'review', to_jsonb(c) ->> 'public_review',
     'days', i -> 'days', 'shifts', i -> 'shifts',
-    'gym_url', i ->> 'gym_url', 'instagram', i ->> 'instagram', 'facebook', i ->> 'facebook', 'tiktok', i ->> 'tiktok', 'youtube', i ->> 'youtube',
+    'gym_url', i ->> 'gym_url', 'show_gym', coalesce((i ->> 'show_gym')::boolean, true), 'instagram', i ->> 'instagram', 'facebook', i ->> 'facebook', 'tiktok', i ->> 'tiktok', 'youtube', i ->> 'youtube',
     'services', svc, 'doctors', docs);
 end $$;
 revoke all on function public.public_clinic_page() from public;

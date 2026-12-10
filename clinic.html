@@ -204,13 +204,40 @@ footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
 .pr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--line)}
 .pr span{font-weight:700}.pr small{display:block;color:var(--soft);font-weight:400;font-size:.84rem}
 .pr b{white-space:nowrap;background:var(--lime-wash);border-radius:99px;padding:3px 10px;font-size:.95rem}
+/* Giants Gym card (mirrors how the gym's page shows the clinic) */
 .gym{background:#0d0d0f;color:#f4f4f5;border:0;position:relative;overflow:hidden}
-.gym{padding-right:70px}[dir="rtl"] .gym{padding-right:18px;padding-left:70px}[dir="rtl"] .gym::after{right:auto;left:-60px}
-.gym::after{content:"";position:absolute;right:-60px;top:-50px;bottom:-50px;width:110px;background:repeating-linear-gradient(115deg,#ffd400 0 9px,transparent 9px 24px);opacity:.45}
+.gym::after{content:"";position:absolute;right:-46px;top:-46px;width:130px;height:130px;border-radius:50%;background:repeating-linear-gradient(115deg,#ffd400 0 8px,transparent 8px 20px);opacity:.55}
+[dir="rtl"] .gym::after{right:auto;left:-46px}
 .gym > *{position:relative;z-index:1}
-.gym h2 i{background:#ffd400;box-shadow:none}
-.gym p{color:#cfcfd6}
-.gym a.go{display:inline-flex;align-items:center;gap:8px;margin-top:12px;background:#ffd400;color:#111;text-decoration:none;font-weight:700;border-radius:12px;padding:10px 16px}
+.gym .glbl{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:#ffd400;color:#111;padding:3px 9px;border-radius:99px;margin-bottom:10px}
+.gym .gh{display:flex;align-items:center;gap:12px}
+.gym .gh img{width:58px;height:58px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #ffd400}
+.gym .gh b{display:block;font-size:1.2rem;letter-spacing:.04em}
+.gym .gh small{display:block;color:#cfcfd6;font-size:.85rem}
+.gym .why{margin:12px 0 0;font-size:.92rem;color:#e4e4e7}
+.gym .gsecs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+@media (max-width:360px){.gym .gsecs{grid-template-columns:1fr}}
+.gym .gsec{background:#18181b;border:1px solid #2a2a2e;border-radius:12px;padding:10px 12px}
+.gym .gsec .tag{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:2px 8px;background:#f4f4f5;color:#111}
+.gym .gsec.la .tag{background:#ffd400}
+.gym .gsec .st{display:block;font-size:.78rem;font-weight:700;margin-top:6px;color:#a1a1aa}
+.gym .gsec .st.on{color:#ffd400}
+.gym .gsec .tm{display:block;font-weight:700;margin-top:2px;font-size:.95rem}
+.gym .row{margin-top:12px;font-size:.9rem;white-space:pre-line;color:#e4e4e7}
+.gym .row b{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#a1a1aa;margin-bottom:3px}
+.gym .gplans{display:grid;gap:6px;margin-top:6px}
+.gym .gp{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#18181b;border:1px solid #2a2a2e;border-radius:10px;padding:8px 10px;font-size:.9rem}
+.gym .gp small{display:block;color:#a1a1aa;font-size:.78rem}
+.gym .gp .pt{font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:5px;margin-inline-start:6px;background:#f4f4f5;color:#111;vertical-align:1px}
+.gym .gp .pt.la{background:#ffd400}
+.gym .gp b{white-space:nowrap;color:#ffd400}
+.gym .gsvc{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding:0;list-style:none}
+.gym .gsvc li{background:#18181b;border:1px solid #2a2a2e;border-radius:99px;padding:3px 10px;font-size:.85rem}
+.gym .cacts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.gym .cacts a{text-align:center;text-decoration:none;font-weight:700;font-size:.9rem;padding:10px 6px;border-radius:12px;background:#18181b;color:#f4f4f5;border:1px solid #2a2a2e}
+.gym .cacts a.wa{background:#25d366;border-color:#25d366;color:#06301a}
+.gym .cacts a[aria-disabled="true"]{opacity:.4;pointer-events:none}
+.gym a.go{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:8px;background:#ffd400;color:#111;text-decoration:none;font-weight:800;border-radius:12px;padding:11px 16px}
 .soc{display:flex;flex-wrap:wrap;gap:10px}
 .soc a{flex:1 1 120px;text-align:center;text-decoration:none;font-weight:700;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--paper)}
 .skel{color:#a8a59f}
@@ -274,6 +301,10 @@ const T = {
     morning:"Morning", evening:"Evening", timing:"Timing", today:"today",
     from:"from", perDays:"{n} days", gymLbl:"Giants Gym", gymH:"Train with medical supervision",
     gymP:"Personal training and nutrition plans at Giants Gym are checked by our doctor. Timings, fees and WhatsApp on their page.", gymGo:"Visit Giants Gym",
+    gymTag:"Our fitness partner", gymSub:"Separate gents & ladies sections", gymSup:"Medically supervised by {n}",
+    gymWhy:"Every personal training and nutrition plan at Giants Gym is checked and approved by our doctor. Ideal after an injury, for back or joint pain, weight loss or getting fit safely.",
+    gents:"Gents", ladies:"Ladies", gOpen:"Open now", gClosed:"Closed now", gTimings:"Timings", gPlans:"Plans & fees", gAddr:"Gym address", gSvc:"At the gym", withPT:"with personal trainer",
+    month1:"1 month", monthsN:"{n} months", dayN:"{n} days", day1:"1 day", gBoth:"Gents & ladies",
     offline:"Couldn't load the latest details. Check your internet."},
   ur: {call:"کال کریں", dir:"راستہ", share:"یہ صفحہ شیئر کریں", copied:"لنک کاپی ہو گیا", copy:"پتہ کاپی کریں", loading:"لوڈ ہو رہا ہے…", lang:"English",
     fbCta:"اپنی رائے یا شکایت بھیجیں", fbCtaSub:"سیدھا ڈاکٹر تک پہنچتی ہے۔ ایک منٹ سے کم۔",
@@ -281,6 +312,10 @@ const T = {
     openNow:"ابھی کھلا ہے", closesAt:"{t} بجے بند", closedNow:"ابھی بند ہے", opensAt:"{t} بجے کھلے گا", opensDay:"{d} {t} بجے کھلے گا", closedToday:"آج بند ہے",
     morning:"صبح", evening:"شام", timing:"وقت", today:"آج",
     from:"سے شروع", perDays:"{n} دن", gymLbl:"جائنٹس جم", gymH:"طبی نگرانی میں ٹریننگ",
+    gymTag:"ہمارا فٹنس پارٹنر", gymSub:"مردوں اور خواتین کے الگ سیکشن", gymSup:"{n} کی طبی نگرانی میں",
+    gymWhy:"جائنٹس جم میں ہر پرسنل ٹریننگ اور غذائی پلان ہمارے ڈاکٹر چیک اور منظور کرتے ہیں۔ چوٹ کے بعد، کمر یا جوڑوں کے درد، وزن کم کرنے یا محفوظ طریقے سے فٹ ہونے کے لیے بہترین۔",
+    gents:"مرد", ladies:"خواتین", gOpen:"ابھی کھلا ہے", gClosed:"ابھی بند ہے", gTimings:"اوقات", gPlans:"پلان اور فیس", gAddr:"جم کا پتہ", gSvc:"جم میں سہولیات", withPT:"پرسنل ٹرینر کے ساتھ",
+    month1:"1 مہینہ", monthsN:"{n} مہینے", dayN:"{n} دن", day1:"1 دن", gBoth:"مرد و خواتین",
     gymP:"جائنٹس جم میں پرسنل ٹریننگ اور غذائی پلان ہمارے ڈاکٹر چیک کرتے ہیں۔ اوقات، فیس اور واٹس ایپ ان کے صفحے پر۔", gymGo:"جائنٹس جم دیکھیں",
     offline:"تازہ معلومات لوڈ نہیں ہو سکیں۔ انٹرنیٹ چیک کریں۔"}
 };
@@ -440,7 +475,9 @@ let info = null;
 const t = (k, v = {}) => (T[lang][k] || T.en[k] || k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
 const waNum = p => { let d = String(p || "").replace(/\D/g, ""); if(!d) return null; if(d.startsWith("00")) d = d.slice(2); else if(d.startsWith("0")) d = "92" + d.slice(1); else if(d.length === 10 && d.startsWith("3")) d = "92" + d; return d.length >= 11 ? d : null; };
 const safeUrl = u => /^https?:\/\/[^\s<>"]+$/i.test(u || "") ? u : "";
-const fmtT = hm => { const [h, m] = String(hm).split(":").map(Number); const ap = h >= 12 ? (lang === "ur" ? "" : " pm") : (lang === "ur" ? "" : " am"); const hh = h % 12 || 12; return `${hh}${m ? ":" + String(m).padStart(2, "0") : ""}${ap}`; };
+const fmtT = hm => { const [h, m] = String(hm).split(":").map(Number); const hh = h % 12 || 12, t0 = `${hh}${m ? ":" + String(m).padStart(2, "0") : ""}`;
+  if(lang === "ur") return `${h < 12 ? "صبح" : h < 16 ? "دوپہر" : h < 19 ? "شام" : "رات"} ${t0}`;
+  return `${t0} ${h >= 12 ? "pm" : "am"}`; };
 const initials = n => { const w = String(n || "").replace(/^(dr\.?|prof\.?)\s+/i, "").trim().split(/\s+/); return ((w[0] || "?")[0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase(); };
 const money = n => "Rs " + Number(n).toLocaleString("en-PK", {maximumFractionDigits: 0});
 
@@ -504,7 +541,7 @@ function draw(){
     + sec(t("services"), svcHtml)
     + sec(t("about"), c.about ? `<p dir="auto">${esc(c.about)}</p>` : "")
     + sec(t("address"), c.address ? `<p dir="auto">${esc(c.address)}</p><button type="button" class="copy" id="copyAddr">${esc(t("copy"))}</button>` : "")
-    + (gym ? `<section class="card gym"><h2><i></i>${esc(t("gymLbl"))}</h2><p style="font-weight:700;color:#fff;margin-bottom:4px">${esc(t("gymH"))}</p><p>${esc(t("gymP"))}</p><a class="go" href="${esc(gym)}" target="_blank" rel="noopener">🏋️ ${esc(t("gymGo"))} →</a></section>` : "")
+    + gymCard(gym)
     + sec(t("follow"), soc.length ? `<div class="soc">${soc.map(([k, l]) => `<a href="${esc(safeUrl(c[k]))}" target="_blank" rel="noopener">${l}</a>`).join("")}</div>` : "");
   if($("copyAddr")) $("copyAddr").onclick = e => { navigator.clipboard?.writeText(c.address).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1500); }); };
   const tel = String(c.phone || "").replace(/[^\d+]/g, ""), wa = waNum(c.whatsapp || c.phone);
@@ -512,6 +549,54 @@ function draw(){
   const set = (id, href) => { const a = $(id); if(href){ a.href = href; a.removeAttribute("aria-disabled"); } else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } };
   set("aCall", tel ? "tel:" + tel : ""); set("aWa", wa ? `https://wa.me/${wa}` : ""); set("aMap", map);
   $("foot").textContent = `© ${new Date().getFullYear()} ${c.clinic_name || ""}`;
+}
+/* ---- Giants Gym: details read live from the gym app (like the gym's page shows the clinic) ---- */
+const GYM_SRC = {url: "https://jvqrkimwvlfqkeopsdbl.supabase.co", key: "sb_publishable_-nqMsILciKpT58sdfOhF4Q_x8PkKGyu"};
+let G = null;
+async function loadGym(){
+  try{
+    const cl = window.supabase.createClient(GYM_SRC.url, GYM_SRC.key, {auth: {persistSession: false, autoRefreshToken: false, storageKey: "drw-pub-gym"}});
+    const {data, error} = await cl.rpc("public_gym_info");
+    if(!error && data){ G = data; draw(); }
+  }catch(e){}
+}
+const gSlots = sl => (Array.isArray(sl) ? sl : []).filter(x => Array.isArray(x) && /^\d\d:\d\d/.test(x[0]) && /^\d\d:\d\d/.test(x[1]));
+function gOpenNow(sl){
+  const x = gSlots(sl); if(!x.length) return null;
+  const {m} = nowPK();
+  return x.some(([o, c]) => { const a = mins(o), b = mins(c); return a < b ? m >= a && m < b : m >= a || m < b; });
+}
+function gPlanLen(p){
+  if(p.months) return p.months === 1 ? t("month1") : t("monthsN", {n: p.months});
+  if(p.days) return p.days === 1 ? t("day1") : p.days % 30 === 0 ? (p.days === 30 ? t("month1") : t("monthsN", {n: p.days / 30})) : t("dayN", {n: p.days});
+  return "";
+}
+function gymCard(url){
+  if(info && info.show_gym === false) return "";
+  if(!G && !url) return "";
+  const g = G || {}, gi = g.info || {}, sl = g.slots || {};
+  const sup = g.supervisor?.name || info?.doctor_name;
+  const sec = (k, cls) => { const x = gSlots(sl[k]); if(!x.length) return ""; const o = gOpenNow(sl[k]);
+    return `<div class="gsec ${cls}"><span class="tag">${esc(t(k))}</span>${o == null ? "" : `<span class="st ${o ? "on" : ""}">● ${esc(t(o ? "gOpen" : "gClosed"))}</span>`}${x.map(([a, b]) => `<span class="tm" dir="ltr">${esc(fmtT(a))} – ${esc(fmtT(b))}</span>`).join("")}</div>`; };
+  const secs = sec("gents", "") + sec("ladies", "la");
+  const plans = Array.isArray(g.plans) ? g.plans.filter(p => Number(p.price) > 0) : [];
+  const gsvc = String(gi.services || "").split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+  const tel = String(g.phone || "").replace(/[^\d+]/g, ""), wa = waNum(gi.whatsapp || g.phone);
+  const map = safeUrl(gi.map) || (g.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(g.address)}` : "");
+  return `<section class="card gym">
+    <span class="glbl">🏋️ ${esc(t("gymTag"))}</span>
+    <div class="gh"><img src="gym-logo.jpg" alt=""><div><b>GIANTS GYM</b><small>${esc(t("gymSub"))}</small>${sup ? `<small>${esc(t("gymSup", {n: sup}))}</small>` : ""}</div></div>
+    <p class="why">${esc(t("gymWhy"))}</p>
+    ${secs ? `<div class="row"><b>${esc(t("gTimings"))}</b></div><div class="gsecs" style="margin-top:6px">${secs}</div>` : ""}
+    ${plans.length ? `<div class="row"><b>${esc(t("gPlans"))}</b></div><div class="gplans">${plans.map(p => `<div class="gp"><span>${esc(p.name)}${p.section ? `<span class="pt ${p.section === "ladies" ? "la" : ""}">${esc(t(p.section))}</span>` : ""}<small>${esc([/month|week|day|year|مہین|دن/i.test(p.name) ? "" : gPlanLen(p), p.pt ? t("withPT") : ""].filter(Boolean).join(" · "))}</small></span><b>${esc(money(p.price))}</b></div>`).join("")}</div>` : ""}
+    ${gsvc.length ? `<div class="row"><b>${esc(t("gSvc"))}</b></div><ul class="gsvc">${gsvc.map(x => `<li dir="auto">${esc(x)}</li>`).join("")}</ul>` : ""}
+    ${g.address ? `<div class="row" dir="auto"><b>${esc(t("gAddr"))}</b>${esc(g.address)}</div>` : ""}
+    ${G ? `<div class="cacts">
+      <a ${tel ? `href="tel:${esc(tel)}"` : 'aria-disabled="true"'}>${esc(t("call"))}</a>
+      <a class="wa" ${wa ? `href="https://wa.me/${wa}" target="_blank" rel="noopener"` : 'aria-disabled="true"'}>WhatsApp</a>
+      <a ${map ? `href="${esc(map)}" target="_blank" rel="noopener"` : 'aria-disabled="true"'}>${esc(t("dir"))}</a></div>` : `<p class="why">${esc(t("gymP"))}</p>`}
+    ${url ? `<a class="go" href="${esc(url)}" target="_blank" rel="noopener">${esc(t("gymGo"))} →</a>` : ""}
+  </section>`;
 }
 function applyLang(){
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
@@ -541,7 +626,7 @@ $("share").onclick = async () => {
 setInterval(drawNow, 60000);
 // a link like clinic.html#complaint opens straight on that choice
 { const pre = location.hash.slice(1); if(["complaint", "suggestion"].includes(pre)){ F.kind = pre; F.step = 2; } }
-applyLang(); load();
+applyLang(); load(); loadGym();
 (function intro(){
   const el = $("intro"); let done = false;
   const finish = () => { if(done) return; done = true; el.classList.add("out"); document.body.classList.replace("waiting", "ready"); setTimeout(() => el.remove(), 450); };

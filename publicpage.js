@@ -74,6 +74,9 @@ async function renderPublicSettings(){
     <label for="pp-svc" style="margin-top:.6rem">Other services to list <span class="muted" style="font-weight:400">(one per line or comma-separated)</span></label>
     <textarea id="pp-svc" style="min-height:3.5rem" dir="auto" placeholder="General consultation, Daycare & drips, Wound dressing, Lab tests, Pharmacy">${esc(c.public_services || "")}</textarea>
 
+    <h3>Giants Gym on this page</h3>
+    <label class="tick"><input type="checkbox" id="pp-showgym" ${I.show_gym === false ? "" : "checked"}> Show the Giants Gym card: gents and ladies timings with open-now, plans and fees, call, WhatsApp and directions (read live from the gym app)</label>
+
     <h3>Giants Gym advert on prescriptions</h3>
     <p class="muted" style="margin-top:0;font-size:.9rem">A small band at the bottom of each prescription with the gym’s gents and ladies timings and plans, taken live from the gym app. Prices show only if “show prices” is on in the gym app’s public page.</p>
     <label class="tick ga-master"><input type="checkbox" id="pp-gymad" ${I.gym_ad === false ? "" : "checked"}> <b>Print the Giants Gym advert on prescriptions</b></label>
@@ -121,7 +124,7 @@ async function renderPublicSettings(){
     }
     const pdays = [...document.querySelectorAll("[data-pday]:checked")].map(x => +x.dataset.pday);
     const info = {...I, days: pdays, shifts, show_prices: $("pp-prices").checked, show_doctors: $("pp-docs").checked,
-      gym_ad: $("pp-gymad").checked, gym_ad_note: val("pp-gymnote") || null, gym_ad_parts: gymPartsPicked(),
+      show_gym: $("pp-showgym").checked, gym_ad: $("pp-gymad").checked, gym_ad_note: val("pp-gymnote") || null, gym_ad_parts: gymPartsPicked(),
       gym_url: links.gym_url || null, instagram: links.instagram || null, facebook: links.facebook || null, tiktok: links.tiktok || null, youtube: links.youtube || null};
     const {error} = await sb.from("clinic_settings").update({public_info: info, public_hours: val("pp-hours") || null, public_about: val("pp-about") || null,
       public_services: val("pp-svc") || null, public_map: links.map || null, public_review: links.review || null}).eq("id", c.id);

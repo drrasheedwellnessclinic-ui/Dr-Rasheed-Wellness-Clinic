@@ -151,7 +151,7 @@ footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
 .card{animation:none}
 .ready .card{animation:stepIn .45s ease both}
 .ready #info .card:nth-child(1){animation-delay:.35s}.ready #info .card:nth-child(2){animation-delay:.42s}.ready #info .card:nth-child(3){animation-delay:.49s}.ready #info .card:nth-child(4){animation-delay:.56s}
-.ready .fb{animation-delay:.6s}
+.ready .fb{animation-delay:.9s}
 .ready .share{animation:lrise .4s .7s both}
 @media (prefers-reduced-motion:reduce){.intro{display:none}.waiting .hero .in,.waiting .acts,.waiting #info,.waiting .fb,.waiting .share{opacity:1}}
 
@@ -232,12 +232,13 @@ footer{text-align:center;color:var(--soft);font-size:.82rem;margin-top:16px}
     <a class="act wa" id="aWa" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-3.4-.9-2.9-1.2-4.7-4.1-4.8-4.3-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.5-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg><span>WhatsApp</span></a>
     <a class="act" id="aMap" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span data-t="dir">Directions</span></a>
   </nav>
+
+  <div id="info"><section class="card"><p class="skel" data-t="loading">Loading…</p></section></div>
   <section class="card fb" id="fbCard" aria-labelledby="fbH">
     <h2 id="fbH" data-t="fbTitle">Tell us how we did</h2>
     <div class="prog" aria-hidden="true"><i></i><i></i><i></i></div>
     <div id="fbStep"></div>
   </section>
-  <div id="info"><section class="card"><p class="skel" data-t="loading">Loading…</p></section></div>
   <button class="share" id="share" type="button" data-t="share">Share this page</button>
   <footer id="foot"></footer>
   <canvas id="confetti" aria-hidden="true"></canvas>
@@ -515,7 +516,7 @@ async function load(){
   }
   if(error || !data){ $("info").innerHTML = `<section class="card"><p>${esc(t("offline"))}</p></section>`; return; }
   info = data; draw(); if(F.step === 4) drawStep(false);
-  if(LINK_MR || /^#(feedback|complaint|suggestion)$/.test(location.hash)) setTimeout(() => $("fbCard").scrollIntoView({behavior: "auto", block: "start"}), 50);
+  if(/^#(feedback|complaint|suggestion)$/.test(location.hash)) setTimeout(() => $("fbCard").scrollIntoView({behavior: "auto", block: "start"}), 50);
 }
 $("lang").onclick = () => { lang = lang === "en" ? "ur" : "en"; try{ localStorage.setItem("drw.fb.lang", lang); }catch(e){} applyLang(); };
 $("share").onclick = async () => {

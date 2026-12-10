@@ -56,7 +56,7 @@ async function drawHomeFeedback(){
 /* ---- full page ---- */
 async function renderFeedback(){
   $("left").hidden = true; $("left").innerHTML = "";
-  const tabs = [["list", "Feedback & complaints"], ["page", "Public page & QR"]];
+  const tabs = [["list", "Feedback & complaints"], ["page", "Feedback QR"]];
   $("right").innerHTML = `<div class="panel"><div class="panel-head"><h2>Feedback & complaints</h2><a class="btn ghost small" href="${esc(fbPageUrl())}" target="_blank" rel="noopener">Open the public page</a></div>
     <div class="team-tabs" role="group" aria-label="Feedback section">${tabs.map(([k, l]) => `<button class="btn ghost small" data-fbt="${k}" aria-pressed="${FB.tab === k}">${l}</button>`).join("")}</div>
     <div id="fbBody"><p class="muted">Loading…</p></div></div>`;
@@ -150,22 +150,11 @@ async function fbPublicPage(){
       <div><p style="margin-top:0">Patients scan this to open the clinic page: your details, timings, call, WhatsApp, directions, and the feedback & complaints form (English and Urdu). No login needed.</p>
         <p class="muted" style="font-size:.88rem;word-break:break-all">${esc(url)}</p>
         <div class="actions"><button class="btn" id="fpPoster">Print QR poster</button><a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">Open the page</a></div></div></div>
-    <h3>What the page shows</h3>
-    <p class="muted" style="margin-top:0">Clinic name, doctor, qualifications, address, phone and WhatsApp come from <b>Settings → Clinic details</b>. Add the rest here.</p>
-    <label for="fpHours">Timings</label><textarea id="fpHours" style="min-height:4rem" dir="auto" placeholder="e.g. Monday to Saturday, 9 am – 9 pm&#10;Sunday closed">${esc(data.public_hours || "")}</textarea>
-    <label for="fpAbout" style="margin-top:.6rem">About the clinic</label><textarea id="fpAbout" style="min-height:4rem" dir="auto" placeholder="A few lines for patients">${esc(data.public_about || "")}</textarea>
-    <label for="fpSvc" style="margin-top:.6rem">Services <span class="muted" style="font-weight:400">(one per line or comma-separated)</span></label><textarea id="fpSvc" style="min-height:4rem" dir="auto" placeholder="General consultation, Daycare & drips, Wound dressing, Lab tests, Pharmacy">${esc(data.public_services || "")}</textarea>
-    <label for="fpReview" style="margin-top:.6rem">Google review link <span class="muted" style="font-weight:400">(optional; shown to patients who tap a happy face)</span></label><input id="fpReview" value="${esc(data.public_review || "")}" placeholder="https://g.page/r/…/review" autocomplete="off">
-    <label for="fpMap" style="margin-top:.6rem">Google Maps link <span class="muted" style="font-weight:400">(optional; otherwise the address is used)</span></label><input id="fpMap" value="${esc(data.public_map || "")}" placeholder="https://maps.app.goo.gl/…" autocomplete="off">
-    <div class="actions"><button class="btn" id="fpSave">Save</button></div>`;
+    <h3>Page details</h3>
+    <p class="muted" style="margin-top:0">Timings, about, services, Google review and map links, Giants Gym and social links are set in <b>Settings → Public page</b>. After a patient sends feedback, they get buttons to the clinic page and Giants Gym.</p>
+    <div class="actions"><button class="btn ghost" id="fpEdit">Edit in Settings → Public page</button><a class="btn ghost" href="clinic.html" target="_blank" rel="noopener">Open the clinic page</a></div>`;
   $("fpPoster").onclick = printFeedbackPoster;
-  $("fpSave").onclick = e => busy(e.currentTarget, async () => {
-    const map = val("fpMap"), review = val("fpReview");
-    if([map, review].some(x => x && !/^https?:\/\//i.test(x))){ toast("Links should start with https://", true); return; }
-    const {error} = await sb.from("clinic_settings").update({public_hours: val("fpHours") || null, public_about: val("fpAbout") || null, public_services: val("fpSvc") || null, public_map: map || null, ...("public_review" in data ? {public_review: review || null} : {})}).eq("id", data.id);
-    if(error){ fail(error, "Couldn’t save"); return; }
-    toast("Saved. The public page shows it now.");
-  });
+  $("fpEdit").onclick = () => { setTab = "public"; goView("settings"); };
 }
 function printFeedbackPoster(){
   const c = S.clinic;

@@ -20,16 +20,17 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612100939"></script>
-<script src="qr.js?v=202612100939"></script>
-<script src="analysis.js?v=202612100939"></script>
-<script src="labs.js?v=202612100939"></script>
-<script src="staff.js?v=202612100939"></script>
-<script src="notify.js?v=202612100939"></script>
-<script src="fb.js?v=202612100939"></script>
-<script src="payments.js?v=202612100939"></script>
-<script src="services.js?v=202612100939"></script>
-<script src="doctors.js?v=202612100939"></script>
+<script src="clinical-lists.js?v=202612101135"></script>
+<script src="qr.js?v=202612101135"></script>
+<script src="analysis.js?v=202612101135"></script>
+<script src="labs.js?v=202612101135"></script>
+<script src="staff.js?v=202612101135"></script>
+<script src="notify.js?v=202612101135"></script>
+<script src="fb.js?v=202612101135"></script>
+<script src="payments.js?v=202612101135"></script>
+<script src="services.js?v=202612101135"></script>
+<script src="doctors.js?v=202612101135"></script>
+<script src="publicpage.js?v=202612101135"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -270,6 +271,17 @@ button.qitem{cursor:pointer}
 .notif-pop.on{transform:none;opacity:1}
 .notif-pop>span:last-child{display:flex;flex-direction:column;gap:.1rem;font-size:.9rem}
 .np-ic svg{width:20px;height:20px;color:var(--teal)}
+.pub-card{display:flex;gap:.9rem;align-items:center;margin-top:.6rem}
+.pub-qr{flex:none;width:96px;height:96px;padding:6px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;transition:transform .15s,box-shadow .2s}
+.pub-qr:hover{transform:scale(1.04);box-shadow:0 6px 16px -8px rgba(0,0,0,.35)}
+.pub-qr img,.pub-qr svg,.pub-qr canvas{width:100%;height:100%;display:block}
+.pub-txt{min-width:0;font-size:.93rem}
+.pub-link{margin:.3rem 0 0;font-size:.82rem;word-break:break-all}
+.pub-days{display:flex;flex-wrap:wrap;gap:.4rem .9rem;margin:.3rem 0 .6rem}
+.pub-shifts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.8rem}
+.pub-tt{display:flex;align-items:center;gap:.5rem}.pub-tt input{flex:1;min-width:0}
+.pub-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.7rem 1rem}
+.pub-links small{display:block;margin-top:.25rem;font-size:.82rem}
 .doc-chip{color:var(--teal,#1f6f6a)}
 .sig-preview{border:1px dashed var(--line);border-radius:10px;padding:.5rem;min-height:3rem;display:grid;place-items:center;background:#fff}
 .sig-preview img{max-height:70px;max-width:100%}
@@ -3236,6 +3248,7 @@ async function renderHome(){
       <div class="home-col">
         ${role === "pharmacist" ? "" : `<section class="panel" id="hTargets"><h2>Today’s targets</h2><p class="muted">Loading…</p></section>`}
         ${role === "doctor" ? `<section class="panel" id="hFeedback"><h2>Feedback & complaints</h2><p class="muted">Loading…</p></section>` : ""}
+        ${role === "doctor" ? `<section class="panel" id="hPublic"><h2>Public page</h2><p class="muted">Loading…</p></section>` : ""}
         <section class="panel" id="hTasks"><h2>${isDoc ? "Staff tasks" : "My tasks"}</h2><p class="muted">Loading…</p></section>
       </div>
       <div class="home-col">
@@ -3302,6 +3315,7 @@ async function refreshHome(){
   if($("hHow")) drawHomeAnalysis();
   if($("hLabs")) drawHomeLabs();
   if($("hFeedback")) drawHomeFeedback();
+  if($("hPublic")) drawHomePublic();
   if($("hStock")){
     await loadMeds();
     const sb2 = $("hStock");
@@ -3732,12 +3746,13 @@ function renderSettings(){
   const tabs = [["staff", "Staff logins", "Add staff logins, change names and roles, turn access off or on"],
                 ["clinic", "Clinic details", "Printed on every prescription, plus fees, WhatsApp and signature"],
                 ["services", "Services", "Nutrition, training plans and other services reception can offer, with prices"],
+                ["public", "Public page", "The clinic’s page for patients: timings, doctors, services, Giants Gym and social links"],
                 ["notif", "Notifications", "What the bell announces and who hears about it"],
                 ["look", "Appearance", "Light or dark, text size, animations and a compact layout"]];
   $("left").innerHTML = `<h2>Settings</h2><p class="muted" style="margin:.2rem 0 0;font-size:.92rem">Only you can see and change these.</p>
     <div class="setnav" role="group" aria-label="Settings sections">${tabs.map(([k, l, d]) => `<button class="setbtn" data-set="${k}" aria-pressed="${setTab === k}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>`;
   $("left").querySelectorAll("[data-set]").forEach(b => b.onclick = () => { setTab = b.dataset.set; renderSettings(); });
-  setTab === "staff" ? renderStaff() : setTab === "look" ? renderLookSettings() : setTab === "notif" ? renderNotifSettings() : setTab === "services" ? renderServiceSettings() : renderClinicSettings();
+  setTab === "staff" ? renderStaff() : setTab === "look" ? renderLookSettings() : setTab === "notif" ? renderNotifSettings() : setTab === "services" ? renderServiceSettings() : setTab === "public" ? renderPublicSettings() : renderClinicSettings();
 }
 function renderLookSettings(){
   const groups = [

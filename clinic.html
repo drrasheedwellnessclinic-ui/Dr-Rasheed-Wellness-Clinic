@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dr Rasheed Wellness Clinic · Timings, doctors & services</title>
+<meta name="description" content="Dr Rasheed Wellness Clinic: timings, call, WhatsApp, directions, doctors and services.">
+<meta name="theme-color" content="#231f20">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#231f20;--soft:#5f5c57;--line:#dcdcd3;--paper:#f6f6f2;--card:#fff;--lime:#dee933;--lime-wash:#f1f5c4;--green:#2e7d4f;--red:#b23a3a;--focus:#3a8fd6}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px 40px}
+.hero{background:var(--ink);color:#fff;padding:22px 16px 26px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-55px;top:-80px;width:150px;height:150px;border-radius:50%;background:var(--lime);opacity:.95}
+.hero .in{max-width:640px;margin:0 auto;position:relative;z-index:1}
+.hero img{height:54px;display:block}
+.hero h1{font-size:1.45rem;margin:16px 0 2px;line-height:1.2}
+.hero p{margin:0;color:#d9d7d2}
+.lang{position:absolute;right:0;top:0;z-index:2;background:#fff;color:var(--ink);border:0;border-radius:999px;padding:6px 14px;font:inherit;font-size:.9rem;font-weight:700;cursor:pointer}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:-18px 0 18px;position:relative;z-index:2}
+.act{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-decoration:none;font-weight:700;font-size:.92rem;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.act svg{width:24px;height:24px}
+.act.wa svg{color:#1faa53}
+.act[aria-disabled="true"]{opacity:.45;pointer-events:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.card h2{font-size:1.1rem;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.card h2 i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--lime);box-shadow:0 0 0 1px var(--ink) inset}
+.card p{margin:0;white-space:pre-line}
+.svc{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 0;padding:0;list-style:none}
+.svc li{background:var(--lime-wash);border-radius:999px;padding:4px 12px;font-size:.92rem}
+.fb{border:2px solid var(--ink)}
+.fb h2{font-size:1.3rem}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 14px}
+.kind{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:12px;text-align:left;font:inherit;cursor:pointer;color:var(--ink)}
+.kind b{display:block}
+.kind span{font-size:.85rem;color:var(--soft)}
+.kind[aria-pressed="true"]{border-color:var(--ink);background:var(--lime-wash);box-shadow:0 0 0 1.5px var(--ink) inset}
+label{display:block;font-weight:700;font-size:.95rem;margin:12px 0 6px}
+label small{font-weight:400;color:var(--soft)}
+input,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:120px;resize:vertical}
+.stars{display:flex;gap:6px}
+.star{background:none;border:0;padding:2px;cursor:pointer;font-size:2rem;line-height:1;color:#cfcfc6}
+.star[aria-pressed="true"]{color:#e0a800}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.send{margin-top:16px;width:100%;border:0;border-radius:12px;background:var(--ink);color:#fff;font:inherit;font-weight:700;padding:14px;font-size:1.05rem;cursor:pointer}
+.send:disabled{opacity:.6}
+.err{color:var(--red);font-weight:700;margin:10px 0 0;min-height:1.2em}
+.note{font-size:.86rem;color:var(--soft);margin-top:10px}
+.thanks{text-align:center;padding:24px 10px}
+.thanks .tick{width:64px;height:64px;border-radius:50%;background:var(--lime);display:grid;place-items:center;margin:0 auto 12px;font-size:2rem}
+.thanks button{margin-top:12px;background:none;border:1.5px solid var(--ink);border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
+.hp{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;clip-path:inset(50%);border:0;padding:0}
+[dir="rtl"] body,[dir="rtl"] input,[dir="rtl"] textarea,[dir="rtl"] button{font-family:"Noto Nastaliq Urdu","Atkinson Hyperlegible",serif}
+[dir="rtl"] body{line-height:2}
+[dir="rtl"] .kind{text-align:right}
+[dir="rtl"] .lang{right:auto;left:0}
+[dir="rtl"] .hero::after{right:auto;left:-55px}
+.skel{color:var(--soft)}
+@media (max-width:380px){.kinds,.two{grid-template-columns:1fr}}
+
+/* ---- interactive form ---- */
+.prog{display:flex;gap:6px;margin:2px 0 14px}
+.prog i{flex:1;height:5px;border-radius:9px;background:var(--line);overflow:hidden;position:relative}
+.prog i::after{content:"";position:absolute;inset:0;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .35s ease}
+.prog i.on::after{transform:scaleX(1)}
+[dir="rtl"] .prog i::after{transform-origin:right}
+.step{animation:stepIn .32s ease both}
+@keyframes stepIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.q{font-size:1.25rem;font-weight:700;margin:0 0 4px}
+.sub{color:var(--soft);margin:0 0 14px}
+.faces{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.face{background:none;border:2px solid transparent;border-radius:16px;padding:8px 2px 6px;cursor:pointer;font:inherit;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .15s,background .2s,border-color .2s}
+.face .e{font-size:2.6rem;line-height:1;filter:grayscale(.35);transition:transform .2s,filter .2s}
+.face small{font-size:.76rem;color:var(--soft);text-align:center;line-height:1.2}
+.face:hover .e{transform:scale(1.12);filter:none}
+.face:active{transform:scale(.94)}
+.face[aria-pressed="true"]{background:var(--lime-wash);border-color:var(--ink)}
+.face[aria-pressed="true"] .e{filter:none;animation:pop .45s ease}
+.face[aria-pressed="true"] small{color:var(--ink);font-weight:700}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(-8deg)}70%{transform:scale(.95) rotate(4deg)}100%{transform:scale(1.1)}}
+.alt{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.alt button{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:.92rem;cursor:pointer;color:var(--ink)}
+.alt button:hover{border-color:var(--ink)}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:9px 14px;font:inherit;font-size:.95rem;cursor:pointer;color:var(--ink);transition:transform .12s,background .2s}
+.tag:active{transform:scale(.95)}
+.tag[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.tag[aria-pressed="true"]::before{content:"✓ "}
+.tag.bad[aria-pressed="true"]{background:var(--red);border-color:var(--red)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.seg button{flex:1 1 auto;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:.9rem;cursor:pointer;color:var(--ink)}
+.seg button[aria-pressed="true"]{border-color:var(--ink);background:var(--lime-wash);font-weight:700}
+.count{text-align:right;font-size:.8rem;color:var(--soft);margin-top:4px}
+[dir="rtl"] .count{text-align:left}
+.more{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:#fcfcfa}
+.more summary{cursor:pointer;padding:12px 0;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:"＋";font-weight:400}
+.more[open] summary::after{content:"－"}
+.more[open]{padding-bottom:12px}
+.nav{display:flex;gap:10px;margin-top:16px}
+.nav .back{flex:none;background:none;border:1.5px solid var(--line);border-radius:12px;padding:0 16px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink)}
+.nav .send{margin:0;flex:1}
+.chosen{display:inline-flex;align-items:center;gap:6px;background:var(--lime-wash);border-radius:999px;padding:3px 12px 3px 6px;font-size:.9rem;margin-bottom:10px}
+.chosen .e{font-size:1.3rem}
+.thanks .tick{animation:tickIn .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes tickIn{from{transform:scale(0)}to{transform:scale(1)}}
+.review{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:#fff;border:1.5px solid var(--ink);border-radius:12px;padding:11px 16px;font-weight:700;text-decoration:none}
+.review span{color:#e0a800;letter-spacing:.05em}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+.share{display:block;margin:18px auto 0;background:none;border:0;color:var(--soft);font:inherit;text-decoration:underline;cursor:pointer}
+.card{animation:stepIn .4s ease both}
+#info .card:nth-child(2){animation-delay:.05s}#info .card:nth-child(3){animation-delay:.1s}#info .card:nth-child(4){animation-delay:.15s}
+.copy{background:none;border:1px solid var(--line);border-radius:8px;padding:3px 10px;font:inherit;font-size:.82rem;cursor:pointer;margin-top:8px;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---- opening animation (same as the app's login) ---- */
+.intro{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--paper);transition:opacity .4s ease;cursor:pointer;padding:24px}
+.intro.out{opacity:0;pointer-events:none}
+.llogo{position:relative;width:min(300px,72vw);aspect-ratio:900/378}
+.llogo img{position:absolute;inset:0;width:100%;height:100%}
+.play .script{-webkit-mask-image:linear-gradient(100deg,#000 40%,transparent 52%);mask-image:linear-gradient(100deg,#000 40%,transparent 52%);-webkit-mask-size:260% 100%;mask-size:260% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:lwrite 1.45s cubic-bezier(.45,.05,.35,1) both}
+@keyframes lwrite{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
+.play .words{animation:lrise .55s 1.15s ease-out both}
+@keyframes lrise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.play .steth{-webkit-mask-image:linear-gradient(90deg,#000 45%,transparent 55%);mask-image:linear-gradient(90deg,#000 45%,transparent 55%);-webkit-mask-size:260% 100%;mask-size:260% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:lwrite .7s 1.5s ease-out both,lglow 1s 2.15s ease-in-out both}
+@keyframes lglow{0%,100%{filter:none}45%{filter:drop-shadow(0 0 6px rgba(222,233,51,.95)) drop-shadow(0 0 14px rgba(222,233,51,.6))}}
+.intro .hello{text-align:center;margin:0;animation:lrise .5s 1.9s ease-out both}
+.intro .hello b{display:block;font-size:1.3rem;line-height:1.3}
+.intro .hello span{display:block;color:var(--soft);font-family:"Noto Nastaliq Urdu",serif;font-size:1rem;line-height:2;margin-top:2px}
+.intro .skip{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));font-size:.8rem;color:var(--soft);animation:lrise .4s .6s both}
+/* the page arrives after the intro */
+.waiting .hero .in,.waiting .acts,.waiting #info,.waiting .fb,.waiting .share{opacity:0}
+.ready .hero .in{animation:lrise .5s ease-out both}
+.ready .hero::after{animation:grow .7s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes grow{from{transform:scale(.3);opacity:0}to{transform:none;opacity:.95}}
+.ready .act{animation:popIn .45s cubic-bezier(.2,1.4,.4,1) both}
+.ready .act:nth-child(1){animation-delay:.15s}.ready .act:nth-child(2){animation-delay:.23s}.ready .act:nth-child(3){animation-delay:.31s}
+@keyframes popIn{from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:none}}
+.card{animation:none}
+.ready .card{animation:stepIn .45s ease both}
+.ready #info .card:nth-child(1){animation-delay:.35s}.ready #info .card:nth-child(2){animation-delay:.42s}.ready #info .card:nth-child(3){animation-delay:.49s}.ready #info .card:nth-child(4){animation-delay:.56s}
+.ready .fb{animation-delay:.6s}
+.ready .share{animation:lrise .4s .7s both}
+@media (prefers-reduced-motion:reduce){.intro{display:none}.waiting .hero .in,.waiting .acts,.waiting #info,.waiting .fb,.waiting .share{opacity:1}}
+
+/* ---- public page ---- */
+.now{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:5px 12px;border-radius:99px;font-size:.85rem;font-weight:700;background:rgba(222,233,51,.16);color:var(--lime);border:1px solid rgba(222,233,51,.5)}
+.now::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.8s infinite}
+.now.closed{background:rgba(255,255,255,.08);color:#ffb1a8;border-color:rgba(255,177,168,.45)}
+.now:empty{display:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(222,233,51,.6)}70%{box-shadow:0 0 0 8px rgba(222,233,51,0)}100%{box-shadow:0 0 0 0 rgba(222,233,51,0)}}
+.fbcta{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:14px 16px;border-radius:16px;text-decoration:none;background:var(--ink);color:#fff;position:relative;overflow:hidden}
+.fbcta::after{content:"";position:absolute;right:-22px;top:50%;width:72px;height:72px;margin-top:-36px;border-radius:50%;background:var(--lime)}
+.fbcta .ft{padding-right:30px}[dir="rtl"] .fbcta .ft{padding-right:0;padding-left:30px}
+.fbcta .fi{flex:none;font-size:1.7rem;width:46px;height:46px;border-radius:50%;background:#fff;display:grid;place-items:center;position:relative;z-index:1}
+.fbcta .ft{flex:1;min-width:0;position:relative;z-index:1}.fbcta b{display:block;font-size:1.05rem}.fbcta small{display:block;color:#d9d7d2;font-size:.85rem}
+.fbcta .fa{font-size:1.5rem;font-weight:700;position:relative;z-index:1;color:var(--ink)}
+[dir="rtl"] .fbcta .fa{transform:scaleX(-1)}[dir="rtl"] .fbcta::after{right:auto;left:-22px}
+.shifts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.sh{border-radius:12px;padding:10px 12px;background:var(--paper);border:1px solid var(--line)}
+.sh small{display:block;color:var(--soft);font-size:.8rem}.sh b{display:block;font-size:1.08rem;margin-top:2px}
+.sh.on{border-color:var(--ink);background:var(--lime-wash)}
+.days{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.days span{font-size:.8rem;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--soft)}
+.days span.o{background:var(--ink);color:#fff;border-color:var(--ink)}
+.days span.t{box-shadow:0 0 0 2px var(--lime)}
+.docs{display:grid;gap:10px}
+.doc{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--line)}
+.doc .av{flex:none;width:44px;height:44px;border-radius:50%;background:var(--lime);display:grid;place-items:center;font-weight:700}
+.doc.lead .av{background:var(--ink);color:var(--lime)}
+.doc b{display:block}.doc small{display:block;color:var(--soft);font-size:.85rem}
+.prices{display:grid;gap:8px}
+.pr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--line)}
+.pr span{font-weight:700}.pr small{display:block;color:var(--soft);font-weight:400;font-size:.84rem}
+.pr b{white-space:nowrap;background:var(--lime-wash);border-radius:99px;padding:3px 10px;font-size:.95rem}
+.gym{background:#0d0d0f;color:#f4f4f5;border:0;position:relative;overflow:hidden}
+.gym{padding-right:70px}[dir="rtl"] .gym{padding-right:18px;padding-left:70px}[dir="rtl"] .gym::after{right:auto;left:-60px}
+.gym::after{content:"";position:absolute;right:-60px;top:-50px;bottom:-50px;width:110px;background:repeating-linear-gradient(115deg,#ffd400 0 9px,transparent 9px 24px);opacity:.45}
+.gym > *{position:relative;z-index:1}
+.gym h2 i{background:#ffd400;box-shadow:none}
+.gym p{color:#cfcfd6}
+.gym a.go{display:inline-flex;align-items:center;gap:8px;margin-top:12px;background:#ffd400;color:#111;text-decoration:none;font-weight:700;border-radius:12px;padding:10px 16px}
+.soc{display:flex;flex-wrap:wrap;gap:10px}
+.soc a{flex:1 1 120px;text-align:center;text-decoration:none;font-weight:700;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--paper)}
+.skel{color:#a8a59f}
+.waiting .fbcta{opacity:0}
+.ready .fbcta{animation:popIn .45s .38s cubic-bezier(.2,1.4,.4,1) both}
+.ready #info .card:nth-child(5){animation-delay:.63s}.ready #info .card:nth-child(6){animation-delay:.7s}.ready #info .card:nth-child(7){animation-delay:.77s}.ready #info .card:nth-child(8){animation-delay:.84s}
+[dir="rtl"] body,[dir="rtl"] button{font-family:"Noto Nastaliq Urdu","Atkinson Hyperlegible",serif}
+[dir="rtl"] body{line-height:2.05}
+footer{text-align:center;color:var(--soft);font-size:.82rem;margin-top:16px}
+@media (prefers-reduced-motion:reduce){.waiting .fbcta{opacity:1}}
+</style>
+</head>
+<body class="waiting">
+<div class="intro" id="intro" aria-hidden="true">
+  <div class="llogo play"><img class="script" src="login-script.png" alt=""><img class="words" src="login-words.png" alt=""><img class="steth" src="login-steth.png" alt=""></div>
+  <p class="hello"><b id="introHi">Welcome</b><span>خوش آمدید</span></p>
+  <span class="skip">Tap to skip</span>
+</div>
+<header class="hero"><div class="in">
+  <button class="lang" id="lang" type="button">اردو</button>
+  <img src="logo-on-dark.png" alt="Dr Rasheed Wellness Clinic" id="logo">
+  <h1 id="cName">Dr Rasheed Wellness Clinic</h1>
+  <p id="cDoc" class="skel">&nbsp;</p>
+  <span class="now" id="now"></span>
+</div></header>
+<main class="wrap">
+  <nav class="acts" aria-label="Contact the clinic">
+    <a class="act" id="aCall" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span data-t="call">Call</span></a>
+    <a class="act wa" id="aWa" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-3.4-.9-2.9-1.2-4.7-4.1-4.8-4.3-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.5-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg><span>WhatsApp</span></a>
+    <a class="act" id="aMap" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span data-t="dir">Directions</span></a>
+  </nav>
+  <a class="fbcta" href="feedback.html" id="fbLink"><span class="fi" aria-hidden="true">💬</span><span class="ft"><b data-t="fbCta">Share feedback or a complaint</b><small data-t="fbCtaSub">It goes straight to the doctor. Less than a minute.</small></span><span class="fa" aria-hidden="true">→</span></a>
+  <div id="info"><section class="card"><p class="skel" data-t="loading">Loading…</p></section></div>
+  <button class="share" id="share" type="button" data-t="share">Share this page</button>
+  <footer id="foot"></footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL = "https://igaggkrsdhwczlcejkml.supabase.co";
+const SUPABASE_KEY = "sb_publishable_A6yG_seBWEqHxyd-xRQbYw_JF5cFE-s";
+const TZ = "Asia/Karachi";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const T = {
+  en: {call:"Call", dir:"Directions", share:"Share this page", copied:"Link copied", copy:"Copy address", loading:"Loading…", lang:"اردو",
+    fbCta:"Share feedback or a complaint", fbCtaSub:"It goes straight to the doctor. Less than a minute.",
+    hours:"Timings", address:"Address", about:"About the clinic", services:"Services", doctors:"Our doctors", follow:"Follow us",
+    openNow:"Open now", closesAt:"closes {t}", closedNow:"Closed now", opensAt:"opens {t}", opensDay:"opens {d} {t}", closedToday:"Closed today",
+    morning:"Morning", evening:"Evening", timing:"Timing", today:"today",
+    from:"from", perDays:"{n} days", gymLbl:"Giants Gym", gymH:"Train with medical supervision",
+    gymP:"Personal training and nutrition plans at Giants Gym are checked by our doctor. Timings, fees and WhatsApp on their page.", gymGo:"Visit Giants Gym",
+    offline:"Couldn't load the latest details. Check your internet."},
+  ur: {call:"کال کریں", dir:"راستہ", share:"یہ صفحہ شیئر کریں", copied:"لنک کاپی ہو گیا", copy:"پتہ کاپی کریں", loading:"لوڈ ہو رہا ہے…", lang:"English",
+    fbCta:"اپنی رائے یا شکایت بھیجیں", fbCtaSub:"سیدھا ڈاکٹر تک پہنچتی ہے۔ ایک منٹ سے کم۔",
+    hours:"اوقات", address:"پتہ", about:"کلینک کے بارے میں", services:"سہولیات", doctors:"ہمارے ڈاکٹر", follow:"ہمیں فالو کریں",
+    openNow:"ابھی کھلا ہے", closesAt:"{t} بجے بند", closedNow:"ابھی بند ہے", opensAt:"{t} بجے کھلے گا", opensDay:"{d} {t} بجے کھلے گا", closedToday:"آج بند ہے",
+    morning:"صبح", evening:"شام", timing:"وقت", today:"آج",
+    from:"سے شروع", perDays:"{n} دن", gymLbl:"جائنٹس جم", gymH:"طبی نگرانی میں ٹریننگ",
+    gymP:"جائنٹس جم میں پرسنل ٹریننگ اور غذائی پلان ہمارے ڈاکٹر چیک کرتے ہیں۔ اوقات، فیس اور واٹس ایپ ان کے صفحے پر۔", gymGo:"جائنٹس جم دیکھیں",
+    offline:"تازہ معلومات لوڈ نہیں ہو سکیں۔ انٹرنیٹ چیک کریں۔"}
+};
+const DAYS = {en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], ur: ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"]};
+let lang = (() => { try{ return localStorage.getItem("drw.fb.lang") || "en"; }catch(e){ return "en"; } })();
+let info = null;
+const t = (k, v = {}) => (T[lang][k] || T.en[k] || k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
+const waNum = p => { let d = String(p || "").replace(/\D/g, ""); if(!d) return null; if(d.startsWith("00")) d = d.slice(2); else if(d.startsWith("0")) d = "92" + d.slice(1); else if(d.length === 10 && d.startsWith("3")) d = "92" + d; return d.length >= 11 ? d : null; };
+const safeUrl = u => /^https?:\/\/[^\s<>"]+$/i.test(u || "") ? u : "";
+const fmtT = hm => { const [h, m] = String(hm).split(":").map(Number); const ap = h >= 12 ? (lang === "ur" ? "" : " pm") : (lang === "ur" ? "" : " am"); const hh = h % 12 || 12; return `${hh}${m ? ":" + String(m).padStart(2, "0") : ""}${ap}`; };
+const initials = n => { const w = String(n || "").replace(/^(dr\.?|prof\.?)\s+/i, "").trim().split(/\s+/); return ((w[0] || "?")[0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase(); };
+const money = n => "Rs " + Number(n).toLocaleString("en-PK", {maximumFractionDigits: 0});
+
+// Now in Karachi: day of week and minutes since midnight
+function nowPK(){
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {timeZone: TZ, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false}).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return {d: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday), m: (+p.hour % 24) * 60 + +p.minute};
+}
+const mins = hm => { const [h, m] = String(hm || "").split(":").map(Number); return h * 60 + (m || 0); };
+function validShifts(){ return (Array.isArray(info?.shifts) ? info.shifts : []).filter(s => Array.isArray(s) && /^\d\d:\d\d$/.test(s[0]) && /^\d\d:\d\d$/.test(s[1])); }
+function status(){
+  const sh = validShifts(), days = Array.isArray(info?.days) ? info.days.map(Number) : [];
+  if(!sh.length || !days.length) return null;
+  const {d, m} = nowPK();
+  if(days.includes(d)){
+    for(const [o, c] of sh){ const a = mins(o), b = mins(c) <= a ? mins(c) + 1440 : mins(c); if(m >= a && m < b) return {open: true, text: t("closesAt", {t: fmtT(c)}), shift: o}; }
+    const next = sh.map(s => s[0]).sort().find(o => mins(o) > m);
+    if(next) return {open: false, text: t("opensAt", {t: fmtT(next)})};
+  }
+  for(let k = 1; k <= 7; k++){ const dd = (d + k) % 7; if(days.includes(dd)){ const first = sh.map(s => s[0]).sort()[0];
+    return {open: false, text: k === 1 && lang === "en" ? t("opensDay", {d: "tomorrow", t: fmtT(first)}) : t("opensDay", {d: DAYS[lang][dd], t: fmtT(first)})}; } }
+  return null;
+}
+function drawNow(){
+  const el = $("now"), s = info && status();
+  if(!s){ el.textContent = ""; return; }
+  el.className = "now" + (s.open ? "" : " closed");
+  el.textContent = `${t(s.open ? "openNow" : "closedNow")} · ${s.text}`;
+}
+
+function draw(){
+  if(!info) return;
+  const c = info, sec = (title, body, cls = "") => body ? `<section class="card ${cls}"><h2><i></i>${esc(title)}</h2>${body}</section>` : "";
+  $("cName").textContent = c.clinic_name || "Dr Rasheed Wellness Clinic";
+  $("cDoc").className = ""; $("cDoc").textContent = [c.doctor_name, c.qualifications].filter(Boolean).join(" · ");
+  document.title = `${c.clinic_name || "Clinic"} · Timings, doctors & services`;
+  drawNow();
+  // timings
+  const sh = validShifts(), days = Array.isArray(c.days) ? c.days.map(Number) : [], st = status(), {d} = nowPK();
+  const shiftName = i => sh.length === 1 ? t("timing") : sh.length === 2 ? t(i ? "evening" : "morning") : t("timing") + " " + (i + 1);
+  const hours = (sh.length ? `<div class="shifts">${sh.map((s, i) => `<div class="sh ${st?.open && st.shift === s[0] ? "on" : ""}"><small>${esc(shiftName(i))}</small><b dir="ltr">${esc(fmtT(s[0]))} – ${esc(fmtT(s[1]))}</b></div>`).join("")}</div>` : "")
+    + (days.length ? `<div class="days">${[1, 2, 3, 4, 5, 6, 0].map(k => `<span class="${days.includes(k) ? "o" : ""} ${k === d ? "t" : ""}">${esc(DAYS[lang][k])}</span>`).join("")}</div>` : "")
+    + (c.hours ? `<p dir="auto" style="margin-top:${sh.length || days.length ? ".7rem" : "0"}">${esc(c.hours)}</p>` : "");
+  // doctors
+  const docs = Array.isArray(c.doctors) ? c.doctors.filter(x => x && x.name) : [];
+  const docHtml = docs.length ? `<div class="docs">${docs.map(x => `<div class="doc ${x.lead ? "lead" : ""}"><span class="av" aria-hidden="true">${esc(initials(x.name))}</span><div><b>${esc(x.name)}</b><small>${esc([x.quals, x.specialty].filter(Boolean).join(" · "))}</small></div></div>`).join("")}</div>` : "";
+  // services: from the app's services list, then any extra written ones
+  const svc = Array.isArray(c.services) ? c.services : [];
+  const extra = String(c.services_text || "").split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+  const svcName = s => lang === "ur" && s.name_ur ? s.name_ur : s.name;
+  svc.forEach(s => { if(!(Number(s.price) > 0)) s.price = null; });
+  const priced = svc.some(s => s.price != null);
+  const svcHtml = (svc.length ? (priced
+      ? `<div class="prices">${svc.map(s => `<div class="pr"><span dir="auto">${esc(svcName(s))}${s.description ? `<small dir="auto">${esc(s.description)}</small>` : ""}</span>${s.price != null ? `<b>${s.from ? esc(t("from")) + " " : ""}${esc(money(s.price))}</b>` : ""}</div>`).join("")}</div>`
+      : `<ul class="svc">${svc.map(s => `<li dir="auto">${esc(svcName(s))}</li>`).join("")}</ul>`) : "")
+    + (extra.length ? `<ul class="svc" style="margin-top:${svc.length ? ".7rem" : "4px"}">${extra.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>` : "");
+  const gym = safeUrl(c.gym_url);
+  const soc = [["instagram", "Instagram"], ["facebook", "Facebook"], ["tiktok", "TikTok"], ["youtube", "YouTube"]].filter(([k]) => safeUrl(c[k]));
+  $("info").innerHTML = sec(t("hours"), hours)
+    + sec(t("doctors"), docHtml)
+    + sec(t("services"), svcHtml)
+    + sec(t("about"), c.about ? `<p dir="auto">${esc(c.about)}</p>` : "")
+    + sec(t("address"), c.address ? `<p dir="auto">${esc(c.address)}</p><button type="button" class="copy" id="copyAddr">${esc(t("copy"))}</button>` : "")
+    + (gym ? `<section class="card gym"><h2><i></i>${esc(t("gymLbl"))}</h2><p style="font-weight:700;color:#fff;margin-bottom:4px">${esc(t("gymH"))}</p><p>${esc(t("gymP"))}</p><a class="go" href="${esc(gym)}" target="_blank" rel="noopener">🏋️ ${esc(t("gymGo"))} →</a></section>` : "")
+    + sec(t("follow"), soc.length ? `<div class="soc">${soc.map(([k, l]) => `<a href="${esc(safeUrl(c[k]))}" target="_blank" rel="noopener">${l}</a>`).join("")}</div>` : "");
+  if($("copyAddr")) $("copyAddr").onclick = e => { navigator.clipboard?.writeText(c.address).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1500); }); };
+  const tel = String(c.phone || "").replace(/[^\d+]/g, ""), wa = waNum(c.whatsapp || c.phone);
+  const map = safeUrl(c.map) || (c.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}` : "");
+  const set = (id, href) => { const a = $(id); if(href){ a.href = href; a.removeAttribute("aria-disabled"); } else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } };
+  set("aCall", tel ? "tel:" + tel : ""); set("aWa", wa ? `https://wa.me/${wa}` : ""); set("aMap", map);
+  $("foot").textContent = `© ${new Date().getFullYear()} ${c.clinic_name || ""}`;
+}
+function applyLang(){
+  document.documentElement.lang = lang; document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-t]").forEach(e => { e.textContent = t(e.dataset.t); });
+  $("lang").textContent = t("lang");
+  draw();
+}
+
+let sb = null;
+try{ sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth: {persistSession: false}}); }catch(e){}
+async function load(){
+  if(!sb){ $("info").innerHTML = `<section class="card"><p>${esc(t("offline"))}</p></section>`; return; }
+  let {data, error} = await sb.rpc("public_clinic_page");
+  if(error){   // public-page.sql not run yet: use the feedback page's details
+    const r = await sb.rpc("public_clinic_info");
+    data = r.data && r.data[0] ? {...r.data[0], services_text: r.data[0].services, services: []} : null; error = r.error;
+  }
+  if(error || !data){ $("info").innerHTML = `<section class="card"><p>${esc(t("offline"))}</p></section>`; return; }
+  info = data; draw();
+}
+$("lang").onclick = () => { lang = lang === "en" ? "ur" : "en"; try{ localStorage.setItem("drw.fb.lang", lang); }catch(e){} applyLang(); };
+$("share").onclick = async () => {
+  const data = {title: info?.clinic_name || document.title, url: location.href.split("#")[0].split("?")[0]};
+  try{ if(navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(data.url); $("share").textContent = t("copied"); setTimeout(() => $("share").textContent = t("share"), 1500); } }catch(e){}
+};
+setInterval(drawNow, 60000);
+applyLang(); load();
+(function intro(){
+  const el = $("intro"); let done = false;
+  const finish = () => { if(done) return; done = true; el.classList.add("out"); document.body.classList.replace("waiting", "ready"); setTimeout(() => el.remove(), 450); };
+  let seen = false; try{ seen = sessionStorage.getItem("drw.fb.intro") === "1"; sessionStorage.setItem("drw.fb.intro", "1"); }catch(e){}
+  if(seen || matchMedia("(prefers-reduced-motion: reduce)").matches){ el.remove(); document.body.classList.replace("waiting", "ready"); return; }
+  el.addEventListener("click", finish);
+  setTimeout(finish, 2600);
+})();
+</script>
+</body>
+</html>

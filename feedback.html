@@ -118,6 +118,15 @@ footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
 .review{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:#fff;border:1.5px solid var(--ink);border-radius:12px;padding:11px 16px;font-weight:700;text-decoration:none}
 .review span{color:#e0a800;letter-spacing:.05em}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+.next-links{display:grid;gap:10px;margin:18px auto 0;max-width:420px;text-align:left}
+.nl{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;text-decoration:none;background:var(--ink);color:#fff;animation:stepIn .45s .25s ease both}
+.nl + .nl{animation-delay:.35s}
+.nl.gymlink{background:#0d0d0f;box-shadow:inset 0 0 0 2px #ffd400}
+.nl-i{flex:none;width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:1.3rem}
+.nl b{display:block;font-size:1rem}.nl small{display:block;color:#d9d7d2;font-size:.82rem}
+.nl > span:nth-child(2){flex:1;min-width:0}
+.nl-a{font-size:1.3rem;font-weight:700;color:var(--lime)}.nl.gymlink .nl-a{color:#ffd400}
+[dir="rtl"] .next-links{text-align:right}[dir="rtl"] .nl-a{transform:scaleX(-1)}
 .share{display:block;margin:18px auto 0;background:none;border:0;color:var(--soft);font:inherit;text-decoration:underline;cursor:pointer}
 .card{animation:stepIn .4s ease both}
 #info .card:nth-child(2){animation-delay:.05s}#info .card:nth-child(3){animation-delay:.1s}#info .card:nth-child(4){animation-delay:.15s}
@@ -204,6 +213,7 @@ const T = {
     failed:"It couldn't be sent. Check your internet and try again.", privacy:"Your phone number is seen only by the doctor.",
     thanks:"Thank you!", thanksMsg:"Your message has reached the doctor.", thanksComplaint:"Your complaint has reached the doctor. We'll look into it.",
     thanksHappy:"We're so glad your visit went well.", review:"Leave us a Google review", again:"Send another",
+    seePage:"Visit our clinic page", seePageSub:"Timings, doctors, services and directions", seeGym:"Visit Giants Gym", seeGymSub:"Medically supervised training",
     hours:"Timings", address:"Address", about:"About the clinic", services:"Services", lang:"اردو", linked:"Linked to your record:"},
   ur: {call:"کال کریں", dir:"راستہ", fbTitle:"ہمیں اپنی رائے دیں", share:"یہ صفحہ شیئر کریں", copied:"کاپی ہو گیا", copy:"پتہ کاپی کریں",
     q1:"آج آپ کا وزٹ کیسا رہا؟", s1:"کسی چہرے پر ٹیپ کریں۔ ایک منٹ سے کم لگے گا۔", f1:"بہت برا", f2:"برا", f3:"ٹھیک", f4:"اچھا", f5:"بہترین",
@@ -217,6 +227,7 @@ const T = {
     failed:"پیغام نہیں بھیجا جا سکا۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔", privacy:"آپ کا فون نمبر صرف ڈاکٹر دیکھتے ہیں۔",
     thanks:"شکریہ!", thanksMsg:"آپ کا پیغام ڈاکٹر تک پہنچ گیا ہے۔", thanksComplaint:"آپ کی شکایت ڈاکٹر تک پہنچ گئی ہے۔ ہم اسے دیکھیں گے۔",
     thanksHappy:"ہمیں خوشی ہے کہ آپ کا وزٹ اچھا رہا۔", review:"گوگل پر ریویو دیں", again:"ایک اور بھیجیں",
+    seePage:"ہمارے کلینک کا صفحہ دیکھیں", seePageSub:"اوقات، ڈاکٹر، سہولیات اور راستہ", seeGym:"جائنٹس جم دیکھیں", seeGymSub:"طبی نگرانی میں ٹریننگ",
     hours:"اوقات", address:"پتہ", about:"کلینک کے بارے میں", services:"سہولیات", lang:"English", linked:"آپ کے ریکارڈ سے منسلک:"}
 };
 // topics: [stored in English, Urdu]
@@ -231,7 +242,8 @@ const TAGS = {
 const FACES = ["😠", "🙁", "😐", "🙂", "😍"];
 let lang = (() => { try{ return localStorage.getItem("drw.fb.lang") || "en"; }catch(e){ return "en"; } })();
 const F = {step: 1, rating: null, kind: "feedback", tags: new Set(), msg: "", name: "", phone: "", mr: "", visit: ""};
-let info = null;
+let info = null, extra = null;
+const gymUrl = () => /^https?:\/\/[^\s<>"]+$/i.test(extra?.gym_url || "") ? extra.gym_url : "";
 // Scanned from a patient card or prescription: the link carries their MR number
 const LINK_MR = (() => { const v = (new URLSearchParams(location.search).get("mr") || "").trim(); return /^[A-Za-z]{1,6}-?\d{1,7}$/.test(v) ? v.toUpperCase() : ""; })();
 F.mr = LINK_MR;
@@ -328,6 +340,10 @@ function drawStep(animate = true){
     <h2 style="justify-content:center">${esc(t("thanks"))}</h2>
     <p>${esc(t(F.kind === "complaint" ? "thanksComplaint" : happy ? "thanksHappy" : "thanksMsg"))}</p>
     ${happy && info?.review ? `<a class="review" href="${esc(info.review)}" target="_blank" rel="noopener"><span>★★★★★</span>${esc(t("review"))}</a><br>` : ""}
+    <div class="next-links">
+      <a class="nl" href="clinic.html"><span class="nl-i" aria-hidden="true">🏥</span><span><b>${esc(t("seePage"))}</b><small>${esc(t("seePageSub"))}</small></span><span class="nl-a" aria-hidden="true">→</span></a>
+      ${gymUrl() ? `<a class="nl gymlink" href="${esc(gymUrl())}" target="_blank" rel="noopener"><span class="nl-i" aria-hidden="true">🏋️</span><span><b>${esc(t("seeGym"))}</b><small>${esc(t("seeGymSub"))}</small></span><span class="nl-a" aria-hidden="true">→</span></a>` : ""}
+    </div>
     <button type="button" id="again">${esc(t("again"))}</button></div>`);
   $("again").onclick = () => { Object.assign(F, {step: 1, rating: null, kind: "feedback", msg: "", name: "", phone: "", mr: LINK_MR, visit: ""}); F.tags.clear(); drawStep(); };
 }
@@ -371,6 +387,8 @@ async function load(){
   if(!sb) return;
   const {data, error} = await sb.rpc("public_clinic_info");
   if(!error && data && data[0]){ info = data[0]; drawInfo(); }
+  const r = await sb.rpc("public_clinic_page");   // the gym link (public-page.sql)
+  if(!r.error && r.data){ extra = r.data; if(F.step === 4) drawStep(false); }
 }
 $("lang").onclick = () => { lang = lang === "en" ? "ur" : "en"; try{ localStorage.setItem("drw.fb.lang", lang); }catch(e){} applyLang(); };
 $("share").onclick = async () => {

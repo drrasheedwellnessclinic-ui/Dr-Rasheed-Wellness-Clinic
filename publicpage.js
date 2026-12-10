@@ -5,27 +5,27 @@ const pubUrl = () => clinicPageUrl();
 const PUB_DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [0, "Sun"]];
 const pubSetup = `<p class="muted">The public page needs a one-time setup: run <b>public-page.sql</b> in Supabase (SQL Editor), then reload.</p>`;
 
-// Dashboard card: what the page looks like to the public, and ways to share it
-async function drawHomePublic(){
-  const box = $("hPublic"); if(!box) return;
+// Dashboard "Public page" button: what the page is, and ways to share it
+async function openPublicPage(){
   const url = pubUrl();
-  const {error} = await sb.rpc("public_clinic_page");
-  box.innerHTML = `<div class="panel-head" style="margin:0"><h2 style="margin:0">Public page</h2><a class="btn ghost small" href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a></div>
-    ${error ? pubSetup : ""}
+  const {close} = showModal(`<div class="pub-modal"><div class="panel-head" style="margin:0"><h2 style="margin:0">Public page</h2><a class="btn ghost small" href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a></div>
+    <div id="pubSetup"></div>
     <div class="pub-card">
       <button class="pub-qr" id="pubQr" title="Print the QR poster" aria-label="Print the QR poster">${qrImg(url, "")}</button>
-      <div class="pub-txt"><p style="margin:0">Timings with open-now, call, WhatsApp, directions, your doctors, services and Giants Gym. Anyone can open it, no login.</p>
+      <div class="pub-txt"><p style="margin:0">Timings with open-now, call, WhatsApp, directions, your doctors, services, Giants Gym and the feedback form. Anyone can open it, no login.</p>
         <p class="muted pub-link">${esc(url.replace(/^https?:\/\//, ""))}</p></div>
     </div>
-    <div class="actions" style="margin:.6rem 0 0;flex-wrap:wrap">
+    <div class="actions" style="margin:.8rem 0 0;flex-wrap:wrap">
       <button class="btn small" id="pubCopy">Copy link</button>
-      <a class="btn ghost small" id="pubWa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${S.clinic?.clinic_name || "Our clinic"}: timings, doctors, services and directions\n${url}`)}">Share on WhatsApp</a>
+      <a class="btn ghost small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${S.clinic?.clinic_name || "Our clinic"}: timings, doctors, services and directions\n${url}`)}">Share on WhatsApp</a>
       <button class="btn ghost small" id="pubPoster">Print QR poster</button>
       <button class="btn ghost small" id="pubEdit">Edit page</button>
-    </div>`;
-  $("pubCopy").onclick = async e => { try{ await navigator.clipboard.writeText(url); e.currentTarget.textContent = "Copied ✓"; setTimeout(() => { if($("pubCopy")) $("pubCopy").textContent = "Copy link"; }, 1600); }catch(_){ toast(url); } };
-  $("pubPoster").onclick = $("pubQr").onclick = printPublicPoster;
-  $("pubEdit").onclick = () => { setTab = "public"; goView("settings"); };
+    </div></div>`, "Public page");
+  $("pubCopy").onclick = async e => { const b = e.currentTarget; try{ await navigator.clipboard.writeText(url); b.textContent = "Copied ✓"; setTimeout(() => b.textContent = "Copy link", 1600); }catch(_){ toast(url); } };
+  $("pubPoster").onclick = $("pubQr").onclick = () => { close(); printPublicPoster(); };
+  $("pubEdit").onclick = () => { close(); setTab = "public"; goView("settings"); };
+  const {error} = await sb.rpc("public_clinic_page");
+  if(error && $("pubSetup")) $("pubSetup").innerHTML = pubSetup;
 }
 
 function printPublicPoster(){

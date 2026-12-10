@@ -35,18 +35,18 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612101501"></script>
-<script src="qr.js?v=202612101501"></script>
-<script src="analysis.js?v=202612101501"></script>
-<script src="labs.js?v=202612101501"></script>
-<script src="staff.js?v=202612101501"></script>
-<script src="notify.js?v=202612101501"></script>
-<script src="fb.js?v=202612101501"></script>
-<script src="payments.js?v=202612101501"></script>
-<script src="services.js?v=202612101501"></script>
-<script src="doctors.js?v=202612101501"></script>
-<script src="publicpage.js?v=202612101501"></script>
-<script src="gymad.js?v=202612101501"></script>
+<script src="clinical-lists.js?v=202612101504"></script>
+<script src="qr.js?v=202612101504"></script>
+<script src="analysis.js?v=202612101504"></script>
+<script src="labs.js?v=202612101504"></script>
+<script src="staff.js?v=202612101504"></script>
+<script src="notify.js?v=202612101504"></script>
+<script src="fb.js?v=202612101504"></script>
+<script src="payments.js?v=202612101504"></script>
+<script src="services.js?v=202612101504"></script>
+<script src="doctors.js?v=202612101504"></script>
+<script src="publicpage.js?v=202612101504"></script>
+<script src="gymad.js?v=202612101504"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -94,7 +94,14 @@ header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bott
 .brand-logo{height:52px;width:auto;display:block}
 .brand-link{display:block;border-radius:8px}
 .brand-link:hover{opacity:.8}
+.home-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
 .home-head h1{font-size:1.7rem;margin:0}
+.pub-btn{display:inline-flex;align-items:center;gap:.45rem;border-radius:12px;font-weight:700;transition:transform .15s,border-color .2s,box-shadow .2s}
+.pub-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:#9aa324}
+:root[data-theme=dark] .pub-btn svg{color:var(--lime)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pub-btn svg{color:var(--lime)}}
+.pub-btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px -10px rgba(0,0,0,.4)}
+@media (max-width:560px){.home-head .pub-btn{padding:.5rem .9rem;font-size:.85rem}}
 .home-head p{margin:.2rem 0 1rem}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem;margin-bottom:1rem}
 .stat{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.9rem 1rem;cursor:pointer;color:var(--ink)}
@@ -3360,13 +3367,13 @@ async function renderHome(){
   const dateLong = new Date(today() + "T00:00").toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
   $("left").innerHTML = "";
   $("left").hidden = true;
-  $("right").innerHTML = `<div class="home-head"><h1>${greet}, ${esc(S.me.full_name)}</h1><p class="muted">${dateLong}</p></div>
+  $("right").innerHTML = `<div class="home-head"><div><h1>${greet}, ${esc(S.me.full_name)}</h1><p class="muted">${dateLong}</p></div>
+      ${role === "doctor" ? `<button class="btn ghost pub-btn" id="pubOpen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Public page</button>` : ""}</div>
     <div class="stats" id="hStats"><div class="stat"><span class="muted">Loading…</span></div></div>
     <div class="home-grid">
       <div class="home-col">
         ${role === "pharmacist" ? "" : `<section class="panel" id="hTargets"><h2>Today’s targets</h2><p class="muted">Loading…</p></section>`}
         ${role === "doctor" ? `<section class="panel" id="hFeedback"><h2>Feedback & complaints</h2><p class="muted">Loading…</p></section>` : ""}
-        ${role === "doctor" ? `<section class="panel" id="hPublic"><h2>Public page</h2><p class="muted">Loading…</p></section>` : ""}
         <section class="panel" id="hTasks"><h2>${isDoc ? "Staff tasks" : "My tasks"}</h2><p class="muted">Loading…</p></section>
       </div>
       <div class="home-col">
@@ -3433,7 +3440,7 @@ async function refreshHome(){
   if($("hHow")) drawHomeAnalysis();
   if($("hLabs")) drawHomeLabs();
   if($("hFeedback")) drawHomeFeedback();
-  if($("hPublic")) drawHomePublic();
+  if($("pubOpen")) $("pubOpen").onclick = openPublicPage;
   if($("hStock")){
     await loadMeds();
     const sb2 = $("hStock");

@@ -15,13 +15,13 @@
 <title>Dr Rasheed Wellness Clinic</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest?v=2">
 <script>
 // Install the app: remember the browser's install offer (it can arrive before the login page is drawn)
 window.__installEvt = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); window.__installEvt = e; document.dispatchEvent(new Event("install-ready")); });
 addEventListener("appinstalled", () => { window.__installEvt = null; document.querySelectorAll(".install-btn").forEach(b => b.hidden = true); });
-if("serviceWorker" in navigator && location.protocol !== "file:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+if("serviceWorker" in navigator && location.protocol !== "file:") addEventListener("load", () => navigator.serviceWorker.register("/sw.js", {scope: "/"}).catch(() => {}));
 </script>
 <meta name="theme-color" content="#191a1b">
 <script>/* Apply the last person's look straight away, so the screen doesn't flash the wrong colours */

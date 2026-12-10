@@ -1,7 +1,7 @@
 /* ======== The clinic's public page (clinic.html) ========
    Settings → Public page fills it in; the dashboard card shares it (QR, link, WhatsApp, poster). */
 
-const pubUrl = () => location.origin + location.pathname.replace(/[^/]*$/, "") + "clinic.html";
+const pubUrl = () => clinicPageUrl();
 const PUB_DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [0, "Sun"]];
 const pubSetup = `<p class="muted">The public page needs a one-time setup: run <b>public-page.sql</b> in Supabase (SQL Editor), then reload.</p>`;
 

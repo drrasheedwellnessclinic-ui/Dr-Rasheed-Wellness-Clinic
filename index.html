@@ -20,17 +20,17 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612101147"></script>
-<script src="qr.js?v=202612101147"></script>
-<script src="analysis.js?v=202612101147"></script>
-<script src="labs.js?v=202612101147"></script>
-<script src="staff.js?v=202612101147"></script>
-<script src="notify.js?v=202612101147"></script>
-<script src="fb.js?v=202612101147"></script>
-<script src="payments.js?v=202612101147"></script>
-<script src="services.js?v=202612101147"></script>
-<script src="doctors.js?v=202612101147"></script>
-<script src="publicpage.js?v=202612101147"></script>
+<script src="clinical-lists.js?v=202612101158"></script>
+<script src="qr.js?v=202612101158"></script>
+<script src="analysis.js?v=202612101158"></script>
+<script src="labs.js?v=202612101158"></script>
+<script src="staff.js?v=202612101158"></script>
+<script src="notify.js?v=202612101158"></script>
+<script src="fb.js?v=202612101158"></script>
+<script src="payments.js?v=202612101158"></script>
+<script src="services.js?v=202612101158"></script>
+<script src="doctors.js?v=202612101158"></script>
+<script src="publicpage.js?v=202612101158"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -1657,7 +1657,9 @@ function fillMedDefaults(){
 const clinicWaNumber = () => waNumber(S.clinic.whatsapp || S.clinic.phone);
 // What the patient's QR (card and prescription) holds: the clinic's public page with their MR number.
 // Patients land on clinic info, WhatsApp and feedback; staff scanning it in the app still find the patient by MR.
-const clinicPageUrl = () => location.origin + location.pathname.replace(/[^/]*$/, "") + "clinic.html";
+// On Vercel pages have short addresses (…/clinic); on GitHub Pages and on this computer they keep .html
+const PAGE_EXT = /github\.io$/.test(location.hostname) || location.protocol === "file:" ? ".html" : "";
+const clinicPageUrl = () => location.origin + location.pathname.replace(/[^/]*$/, "") + "clinic" + PAGE_EXT;
 const patientQRText = p => `${clinicPageUrl()}?mr=${mr(p.mr_number)}`;
 // low error correction keeps the squares big enough for a small printed code
 const patientQR = (p, cls) => window.ClinicQR ? `<img class="${cls}" alt="QR code" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(ClinicQR.svg(patientQRText(p), "L"))}">` : "";

@@ -4,7 +4,7 @@
 const FB = {filter: "open", tab: "list"};
 const FB_KIND = {feedback: ["Feedback", "s-ready"], complaint: ["Complaint", "s-out"], suggestion: ["Suggestion", "s-waiting"], compliment: ["Compliment", "s-done"]};
 const FB_STATUS = {new: ["New", "s-waiting"], in_progress: ["In progress", "s-ready"], resolved: ["Resolved", "s-done"]};
-const fbPageUrl = () => location.origin + location.pathname.replace(/[^/]*$/, "") + "clinic.html";
+const fbPageUrl = () => clinicPageUrl();
 const fbStars = n => n ? `<span class="fb-stars" aria-label="${n} out of 5 stars">${"★".repeat(n)}<span>${"★".repeat(5 - n)}</span></span>` : "";
 const fbSetup = `<p class="muted">Feedback needs a one-time setup: run <b>feedback.sql</b> in Supabase (SQL Editor).</p>`;
 const fbWhen = ts => new Date(ts).toLocaleString("en-GB", {timeZone: CLINIC_TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true});

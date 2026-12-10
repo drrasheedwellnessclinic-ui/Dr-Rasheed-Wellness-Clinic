@@ -4,7 +4,7 @@
 const FB = {filter: "open", tab: "list"};
 const FB_KIND = {feedback: ["Feedback", "s-ready"], complaint: ["Complaint", "s-out"], suggestion: ["Suggestion", "s-waiting"], compliment: ["Compliment", "s-done"]};
 const FB_STATUS = {new: ["New", "s-waiting"], in_progress: ["In progress", "s-ready"], resolved: ["Resolved", "s-done"]};
-const fbPageUrl = () => location.origin + location.pathname.replace(/[^/]*$/, "") + "feedback.html";
+const fbPageUrl = () => location.origin + location.pathname.replace(/[^/]*$/, "") + "clinic.html";
 const fbStars = n => n ? `<span class="fb-stars" aria-label="${n} out of 5 stars">${"★".repeat(n)}<span>${"★".repeat(5 - n)}</span></span>` : "";
 const fbSetup = `<p class="muted">Feedback needs a one-time setup: run <b>feedback.sql</b> in Supabase (SQL Editor).</p>`;
 const fbWhen = ts => new Date(ts).toLocaleString("en-GB", {timeZone: CLINIC_TIME_ZONE, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true});
@@ -147,11 +147,11 @@ async function fbPublicPage(){
   if(!("public_hours" in data)){ box.innerHTML = fbSetup; return; }
   const url = fbPageUrl();
   box.innerHTML = `<div class="att-qr-box">${qrImg(url, "att-qr")}
-      <div><p style="margin-top:0">Patients scan this to open the clinic page: your details, timings, call, WhatsApp, directions, and the feedback & complaints form (English and Urdu). No login needed.</p>
+      <div><p style="margin-top:0">Patients scan this to open the clinic page with the feedback & complaints form at the top, plus your timings, call, WhatsApp and directions (English and Urdu). No login needed.</p>
         <p class="muted" style="font-size:.88rem;word-break:break-all">${esc(url)}</p>
         <div class="actions"><button class="btn" id="fpPoster">Print QR poster</button><a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">Open the page</a></div></div></div>
     <h3>Page details</h3>
-    <p class="muted" style="margin-top:0">Timings, about, services, Google review and map links, Giants Gym and social links are set in <b>Settings → Public page</b>. After a patient sends feedback, they get buttons to the clinic page and Giants Gym.</p>
+    <p class="muted" style="margin-top:0">Timings, about, services, Google review and map links, Giants Gym and social links are set in <b>Settings → Public page</b>. The feedback form is on the clinic page itself; after sending, patients get a button to Giants Gym.</p>
     <div class="actions"><button class="btn ghost" id="fpEdit">Edit in Settings → Public page</button><a class="btn ghost" href="clinic.html" target="_blank" rel="noopener">Open the clinic page</a></div>`;
   $("fpPoster").onclick = printFeedbackPoster;
   $("fpEdit").onclick = () => { setTab = "public"; goView("settings"); };

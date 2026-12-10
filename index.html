@@ -201,7 +201,7 @@ header.top.lifted{box-shadow:0 6px 18px -10px rgba(0,0,0,.25)}
 @media (prefers-reduced-motion:reduce){.tab-ind.glide,.tabs.nav > button,.tabs.nav > button .ti,.me-menu,.tabs.nav .badge{transition:none;animation:none}}
 /* The logo's "D" at the start of the tabs: opens the dashboard */
 .tabs .tab-home{display:grid;place-items:center;padding:0 .5rem;flex:none}
-.tab-home img{height:2.05rem;width:auto;display:block;margin:-.15rem 0}
+.tab-home img{height:2.05rem;width:2.05rem;aspect-ratio:1;object-fit:contain;display:block;margin:-.15rem 0}
 .tab-home .d-dk{display:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tab-home:not([aria-pressed=true]) .d-lt{display:none}:root:not([data-theme=light]) .tab-home:not([aria-pressed=true]) .d-dk{display:block}}
 :root[data-theme=dark] .tab-home:not([aria-pressed=true]) .d-lt{display:none}:root[data-theme=dark] .tab-home:not([aria-pressed=true]) .d-dk{display:block}
@@ -1353,7 +1353,7 @@ const NAV_SVG = {
 };
 function navIcon(k){ return NAV_SVG[k] || '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>'; }
 function meInitials(n){ const w = String(n || "?").replace(/^(dr\.?|mr\.?|ms\.?|mrs\.?)\s+/i, "").trim().split(/\s+/); return ((w[0] || "?")[0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase(); }
-let navPrev = null;   // where the lime pill was before the screen changed, so it can glide from there
+let navPrev = null, navRO = null;   // where the lime pill was before the screen changed, so it can glide from there
 function placeInd(glide){
   const tabs = app.querySelector(".tabs.nav"); if(!tabs) return;
   const ind = tabs.querySelector(".tab-ind"), on = tabs.querySelector('button[aria-pressed="true"]');
@@ -1379,6 +1379,9 @@ function wireNav(){
     if(on){ const want = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
       if(on.offsetLeft < tabs.scrollLeft + 8 || on.offsetLeft + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth - 8) tabs.scrollTo({left: Math.max(0, want), behavior: noMotion() || !navPrev ? "auto" : "smooth"}); }
     navFades(); tabs.addEventListener("scroll", navFades, {passive: true});
+    // keep the lime pill the size of the chosen button if it changes (logo loading, text size, badges)
+    tabs.querySelectorAll(".tab-home img").forEach(i => { if(!i.complete) i.addEventListener("load", () => placeInd(false), {once: true}); });
+    if(window.ResizeObserver){ navRO?.disconnect(); navRO = new ResizeObserver(() => placeInd(false)); tabs.querySelectorAll("button[data-view]").forEach(b => navRO.observe(b)); }
     const remember = () => { const o = tabs.querySelector('button[aria-pressed="true"]'), ind = tabs.querySelector(".tab-ind");
       navPrev = o ? {x: o.offsetLeft, w: o.offsetWidth, scroll: tabs.scrollLeft} : null; };
     tabs.querySelectorAll("button[data-view]").forEach(b => b.addEventListener("click", remember, {capture: true}));

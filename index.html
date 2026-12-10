@@ -1021,14 +1021,26 @@ const LOGIN_LOGO = `<img class="light script" src="login-script.png" alt=""><img
 // "Install the clinic app" on the sign-in page (Android/Chrome/Edge install straight away; iPhone gets the steps)
 const isInstalledApp = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIOSDevice = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroidDevice = () => /android/i.test(navigator.userAgent);
 function wireInstall(){
   const b = $("installBtn"); if(!b) return;
   if(isInstalledApp()){ b.hidden = true; return; }
-  const show = () => { if($("installBtn")) $("installBtn").hidden = !(window.__installEvt || isIOSDevice()); };
+  const show = () => { if($("installBtn")) $("installBtn").hidden = !(window.__installEvt || isIOSDevice() || isAndroidDevice()); };
   show(); document.addEventListener("install-ready", show);
   b.onclick = async () => {
     const ev = window.__installEvt;
     if(ev){ ev.prompt(); const {outcome} = await ev.userChoice; window.__installEvt = null; if(outcome === "accepted") b.hidden = true; return; }
+    if(!isIOSDevice()){
+      // Chrome hasn't offered the install yet: show how to install it as a real app (not a shortcut)
+      const {close} = showModal(`<div class="ios-sheet"><img src="icon-192.png" alt="" class="ios-icon"><h2>Install on Android</h2>
+        <ol><li>Open this page in <b>Google Chrome</b></li>
+        <li>Tap the <b>⋮</b> menu at the top right</li>
+        <li>Tap <b>Install app</b>. If you only see <b>Add to Home screen</b>, tap it and then choose <b>Install</b>, not “Create shortcut”</li></ol>
+        <p class="muted" style="font-size:.88rem;text-align:left;margin:-.4rem 0 1rem">Already have an icon with a small Chrome logo on it? That’s a shortcut: remove it first, then install.</p>
+        <button class="btn" type="button" id="iosOk" style="width:100%">Got it</button></div>`, "Install on Android");
+      $("iosOk").onclick = close;
+      return;
+    }
     if(isIOSDevice()){
       const {close} = showModal(`<div class="ios-sheet"><img src="icon-192.png" alt="" class="ios-icon"><h2>Install on iPhone</h2>
         <ol><li>Tap the <b>Share</b> button <svg viewBox="0 0 24 24" aria-hidden="true" class="ios-share"><path d="M12 15V3m0 0L8 7m4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> at the bottom of Safari</li>

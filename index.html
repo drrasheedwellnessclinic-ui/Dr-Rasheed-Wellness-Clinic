@@ -16,6 +16,13 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+// Install the app: remember the browser's install offer (it can arrive before the login page is drawn)
+window.__installEvt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); window.__installEvt = e; document.dispatchEvent(new Event("install-ready")); });
+addEventListener("appinstalled", () => { window.__installEvt = null; document.querySelectorAll(".install-btn").forEach(b => b.hidden = true); });
+if("serviceWorker" in navigator && location.protocol !== "file:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
 <meta name="theme-color" content="#191a1b">
 <script>/* Apply the last person's look straight away, so the screen doesn't flash the wrong colours */
 try{var L=JSON.parse(localStorage.getItem("drw.look.last")||"{}"),d=document.documentElement;
@@ -28,17 +35,17 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612101158"></script>
-<script src="qr.js?v=202612101158"></script>
-<script src="analysis.js?v=202612101158"></script>
-<script src="labs.js?v=202612101158"></script>
-<script src="staff.js?v=202612101158"></script>
-<script src="notify.js?v=202612101158"></script>
-<script src="fb.js?v=202612101158"></script>
-<script src="payments.js?v=202612101158"></script>
-<script src="services.js?v=202612101158"></script>
-<script src="doctors.js?v=202612101158"></script>
-<script src="publicpage.js?v=202612101158"></script>
+<script src="clinical-lists.js?v=202612101224"></script>
+<script src="qr.js?v=202612101224"></script>
+<script src="analysis.js?v=202612101224"></script>
+<script src="labs.js?v=202612101224"></script>
+<script src="staff.js?v=202612101224"></script>
+<script src="notify.js?v=202612101224"></script>
+<script src="fb.js?v=202612101224"></script>
+<script src="payments.js?v=202612101224"></script>
+<script src="services.js?v=202612101224"></script>
+<script src="doctors.js?v=202612101224"></script>
+<script src="publicpage.js?v=202612101224"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -290,6 +297,14 @@ button.qitem{cursor:pointer}
 .pub-tt{display:flex;align-items:center;gap:.5rem}.pub-tt input{flex:1;min-width:0}
 .pub-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.7rem 1rem}
 .pub-links small{display:block;margin-top:.25rem;font-size:.82rem}
+.install-btn{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;margin-top:.2rem;padding:.65rem 1rem;border-radius:12px;border:1.5px dashed color-mix(in srgb,var(--ink) 35%,transparent);background:transparent;color:var(--ink);font:inherit;font-weight:700;font-size:.93rem;cursor:pointer;animation:lrise .5s 1.4s ease-out both;transition:background-color .2s,border-color .2s}
+.install-btn[hidden]{display:none}
+.install-btn:hover{background:color-mix(in srgb,var(--lime) 22%,transparent);border-style:solid;border-color:var(--ink)}
+.install-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ios-sheet{text-align:center}.ios-sheet h2{margin:.6rem 0 .2rem}
+.ios-icon{width:64px;height:64px;border-radius:14px}
+.ios-sheet ol{text-align:left;margin:1rem 0 1.2rem;padding-left:1.3rem;display:grid;gap:.6rem}
+.ios-share{width:18px;height:18px;vertical-align:-3px;fill:none;stroke:#2f7fe0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .doc-chip{color:var(--teal,#1f6f6a)}
 .sig-preview{border:1px dashed var(--line);border-radius:10px;padding:.5rem;min-height:3rem;display:grid;place-items:center;background:#fff}
 .sig-preview img{max-height:70px;max-width:100%}
@@ -1003,6 +1018,26 @@ function greeting(){
 }
 const LOGIN_LOGO = `<img class="light script" src="login-script.png" alt=""><img class="light words" src="login-words.png" alt=""><img class="light steth" src="login-steth.png" alt="">
   <img class="dark script" src="login-dark-script.png" alt=""><img class="dark words" src="login-dark-words.png" alt="">`;
+// "Install the clinic app" on the sign-in page (Android/Chrome/Edge install straight away; iPhone gets the steps)
+const isInstalledApp = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOSDevice = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function wireInstall(){
+  const b = $("installBtn"); if(!b) return;
+  if(isInstalledApp()){ b.hidden = true; return; }
+  const show = () => { if($("installBtn")) $("installBtn").hidden = !(window.__installEvt || isIOSDevice()); };
+  show(); document.addEventListener("install-ready", show);
+  b.onclick = async () => {
+    const ev = window.__installEvt;
+    if(ev){ ev.prompt(); const {outcome} = await ev.userChoice; window.__installEvt = null; if(outcome === "accepted") b.hidden = true; return; }
+    if(isIOSDevice()){
+      const {close} = showModal(`<div class="ios-sheet"><img src="icon-192.png" alt="" class="ios-icon"><h2>Install on iPhone</h2>
+        <ol><li>Tap the <b>Share</b> button <svg viewBox="0 0 24 24" aria-hidden="true" class="ios-share"><path d="M12 15V3m0 0L8 7m4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> at the bottom of Safari</li>
+        <li>Choose <b>Add to Home Screen</b></li><li>Tap <b>Add</b>. The clinic app appears on your home screen</li></ol>
+        <button class="btn" type="button" id="iosOk" style="width:100%">Got it</button></div>`, "Install on iPhone");
+      $("iosOk").onclick = close;
+    }
+  };
+}
 function loginShell(inner){
   const dateTxt = new Intl.DateTimeFormat("en-GB", {timeZone: CLINIC_TIME_ZONE, weekday: "long", day: "numeric", month: "long"}).format(new Date());
   app.innerHTML = `<div class="login">
@@ -1027,6 +1062,7 @@ function showLogin(msg){
       <div class="lrow"><label><input type="checkbox" id="lremember" ${saved ? "checked" : ""}> Remember my email</label><button class="linkbtn" type="button" id="lforgot">Forgot password?</button></div>
       <div id="lerr">${msg ? `<div class="error-box" style="margin:0">${esc(msg)}</div>` : ""}</div>
       <button class="btn lgo" id="lbtn" type="submit">Sign in</button>
+      <button type="button" class="install-btn" id="installBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>Install the clinic app</button>
     </form>
     <form class="lform" id="resetForm" hidden novalidate>
       <p style="margin:0">Enter your staff email and we’ll send you a link to set a new password.</p>
@@ -1036,6 +1072,7 @@ function showLogin(msg){
       <button class="linkbtn" type="button" id="rback">Back to sign in</button>
     </form>`);
   if(afterSplash) hideSplash(true);
+  wireInstall();
   (saved ? $("lpass") : $("lemail")).focus();
   $("leye").onclick = () => {
     const show = $("lpass").type === "password";

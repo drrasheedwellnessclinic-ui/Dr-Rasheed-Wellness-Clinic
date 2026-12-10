@@ -2,13 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+/* The app now lives at drrasheedwellnessclinic.vercel.app. Anyone opening the old GitHub address
+   (printed QR codes, home-screen shortcuts, bookmarks) is sent there, to the same page. */
+(function(){ if(!/github\.io$/.test(location.hostname)) return;
+  var last = location.pathname.split("/").pop().replace(/\.html$/, "");
+  var page = last === "feedback" ? "clinic" : (last === "index" ? "" : last);
+  location.replace("https://drrasheedwellnessclinic.vercel.app/" + page + location.search + location.hash); })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dr Rasheed Wellness Clinic · Feedback</title>
 <meta name="robots" content="noindex">
 <script>
 // The feedback form now lives on the clinic's page. Old QR codes (patient cards, prescriptions, posters) land here and move on.
 (function(){ var h = location.hash && location.hash.length > 1 ? location.hash : "";
-  location.replace("clinic.html" + location.search + h); })();
+  location.replace((location.protocol === "file:" || /github\.io$/.test(location.hostname) ? "clinic.html" : "clinic") + location.search + h); })();
 </script>
 </head>
 <body style="font-family:system-ui,sans-serif;padding:2rem;text-align:center">

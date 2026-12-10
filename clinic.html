@@ -2,6 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+/* The app now lives at drrasheedwellnessclinic.vercel.app. Anyone opening the old GitHub address
+   (printed QR codes, home-screen shortcuts, bookmarks) is sent there, to the same page. */
+(function(){ if(!/github\.io$/.test(location.hostname)) return;
+  var last = location.pathname.split("/").pop().replace(/\.html$/, "");
+  var page = last === "feedback" ? "clinic" : (last === "index" ? "" : last);
+  location.replace("https://drrasheedwellnessclinic.vercel.app/" + page + location.search + location.hash); })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dr Rasheed Wellness Clinic · Feedback, timings, doctors & services</title>
 <meta name="description" content="Dr Rasheed Wellness Clinic: timings, call, WhatsApp, directions, doctors and services.">

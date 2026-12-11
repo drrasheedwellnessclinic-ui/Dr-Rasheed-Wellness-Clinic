@@ -35,18 +35,18 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612101504"></script>
-<script src="qr.js?v=202612101504"></script>
-<script src="analysis.js?v=202612101504"></script>
-<script src="labs.js?v=202612101504"></script>
-<script src="staff.js?v=202612101504"></script>
-<script src="notify.js?v=202612101504"></script>
-<script src="fb.js?v=202612101504"></script>
-<script src="payments.js?v=202612101504"></script>
-<script src="services.js?v=202612101504"></script>
-<script src="doctors.js?v=202612101504"></script>
-<script src="publicpage.js?v=202612101504"></script>
-<script src="gymad.js?v=202612101504"></script>
+<script src="clinical-lists.js?v=202612111041"></script>
+<script src="qr.js?v=202612111041"></script>
+<script src="analysis.js?v=202612111041"></script>
+<script src="labs.js?v=202612111041"></script>
+<script src="staff.js?v=202612111041"></script>
+<script src="notify.js?v=202612111041"></script>
+<script src="fb.js?v=202612111041"></script>
+<script src="payments.js?v=202612111041"></script>
+<script src="services.js?v=202612111041"></script>
+<script src="doctors.js?v=202612111041"></script>
+<script src="publicpage.js?v=202612111041"></script>
+<script src="gymad.js?v=202612111041"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -101,7 +101,14 @@ header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bott
 :root[data-theme=dark] .pub-btn svg{color:var(--lime)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pub-btn svg{color:var(--lime)}}
 .pub-btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px -10px rgba(0,0,0,.4)}
-@media (max-width:560px){.home-head .pub-btn{padding:.5rem .9rem;font-size:.85rem}}
+@media (max-width:560px){
+  .home-head{flex-wrap:nowrap;align-items:center;gap:.7rem;margin-bottom:.6rem}
+  .home-head > div{min-width:0}
+  .home-head h1{font-size:1.4rem;line-height:1.2}
+  .home-head p{margin:.15rem 0 0}
+  .home-head .pub-btn{flex:none;flex-direction:column;gap:.15rem;width:4.9rem;height:3.7rem;padding:0 .3rem;justify-content:center;border-radius:16px;font-size:.66rem;line-height:1}
+  .home-head .pub-btn svg{width:22px;height:22px}
+  .home-head .pub-btn .pl{white-space:nowrap}}
 .home-head p{margin:.2rem 0 1rem}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem;margin-bottom:1rem}
 .stat{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.9rem 1rem;cursor:pointer;color:var(--ink)}
@@ -3368,7 +3375,7 @@ async function renderHome(){
   $("left").innerHTML = "";
   $("left").hidden = true;
   $("right").innerHTML = `<div class="home-head"><div><h1>${greet}, ${esc(S.me.full_name)}</h1><p class="muted">${dateLong}</p></div>
-      ${role === "doctor" ? `<button class="btn ghost pub-btn" id="pubOpen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Public page</button>` : ""}</div>
+      ${role === "doctor" ? `<button class="btn ghost pub-btn" id="pubOpen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span class="pl">Public page</span></button>` : ""}</div>
     <div class="stats" id="hStats"><div class="stat"><span class="muted">Loading…</span></div></div>
     <div class="home-grid">
       <div class="home-col">

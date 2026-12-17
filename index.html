@@ -35,18 +35,19 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612111041"></script>
-<script src="qr.js?v=202612111041"></script>
-<script src="analysis.js?v=202612111041"></script>
-<script src="labs.js?v=202612111041"></script>
-<script src="staff.js?v=202612111041"></script>
-<script src="notify.js?v=202612111041"></script>
-<script src="fb.js?v=202612111041"></script>
-<script src="payments.js?v=202612111041"></script>
-<script src="services.js?v=202612111041"></script>
-<script src="doctors.js?v=202612111041"></script>
-<script src="publicpage.js?v=202612111041"></script>
-<script src="gymad.js?v=202612111041"></script>
+<script src="clinical-lists.js?v=202612171100"></script>
+<script src="qr.js?v=202612171100"></script>
+<script src="analysis.js?v=202612171100"></script>
+<script src="labs.js?v=202612171100"></script>
+<script src="staff.js?v=202612171100"></script>
+<script src="notify.js?v=202612171100"></script>
+<script src="fb.js?v=202612171100"></script>
+<script src="payments.js?v=202612171100"></script>
+<script src="services.js?v=202612171100"></script>
+<script src="doctors.js?v=202612171100"></script>
+<script src="publicpage.js?v=202612171100"></script>
+<script src="gymad.js?v=202612171100"></script>
+<script src="gymclients.js?v=202612171100"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -490,6 +491,11 @@ button.qitem{cursor:pointer}
 .s-pharmacy{background:var(--teal-wash);color:var(--teal)}
 .s-done{background:var(--green-wash);color:var(--green)}
 .s-out{background:var(--red-wash);color:var(--red)}
+.gc-health{margin:.35rem 0;padding:.45rem .65rem;border-radius:8px;background:var(--amber-wash);color:var(--amber);font-size:.92rem}
+.gc-note{margin:.5rem 0;padding:.55rem .8rem;border-left:3px solid var(--line, #ccc);font-size:1rem;white-space:pre-wrap}
+.gc-reply{margin:.4rem 0;padding:.45rem .65rem;border-radius:8px;background:var(--green-wash)}
+.gc-quick{display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0 .6rem}
+#gc-text{width:100%}
 
 label{display:block;font-size:.85rem;color:var(--ink-soft);margin-bottom:.2rem}
 input,select,textarea{width:100%;padding:.55rem .6rem;border:1px solid var(--line);border-radius:7px;background:var(--paper)}
@@ -945,7 +951,7 @@ const FREQ = ["1-0-1","1-1-1","1-0-0","0-0-1","0-1-0","1-1-1-1","As needed","Onc
 const STATUS = {waiting:"Waiting", pharmacy:"At pharmacy", done:"Done"};
 const ROLE_NAME = {doctor:"Doctor", consultant:"Doctor", receptionist:"Reception", pharmacist:"Pharmacy", nurse:"Daycare nurse"};
 const VIEWS = {
-  doctor:       [["doctor","Consultation"],["daycare","Daycare"],["patients","Patients"],["followups","Follow-ups"],["analysis","Analysis"],["whatsapp","WhatsApp"],["tasks","Tasks"],["team","Staff"],["payments","Payments"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
+  doctor:       [["doctor","Consultation"],["daycare","Daycare"],["patients","Patients"],["followups","Follow-ups"],["gym","Gym clients"],["analysis","Analysis"],["whatsapp","WhatsApp"],["tasks","Tasks"],["team","Staff"],["payments","Payments"],["reception","Reception"],["pharmacy","Pharmacy"],["stock","Stock register"],["settings","Settings"]],
   receptionist: [["reception","Reception"],["daycare","Daycare"],["patients","Patients"],["payments","Payments"],["tasks","Tasks"],["team","Staff"]],
   pharmacist:   [["pharmacy","Pharmacy"],["daycare","Daycare"],["stock","Stock register"],["payments","Payments"],["tasks","Tasks"],["team","Staff"]],
   consultant:   [["doctor","Consultation"],["daycare","Daycare"],["patients","Patients"],["followups","Follow-ups"],["tasks","Tasks"],["team","Staff"]],
@@ -1371,6 +1377,7 @@ function renderShell(){
   fitHeader();
   wireNav();
   updateTaskBadge();
+  if(S.me.role === "doctor" && typeof gymBadge === "function") gymBadge();
   $("pwBtn").onclick = showPasswordDialog;
   if($("myDocBtn")) $("myDocBtn").onclick = () => S.me.role === "doctor" ? (setTab = "clinic", goView("settings")) : doctorDetailsForm(S.me.id);
   drawThemeBtn();
@@ -1384,6 +1391,7 @@ const NAV_SVG = {
   daycare:  '<svg viewBox="0 0 24 24"><path d="M2 18V6"/><path d="M2 12h20v6"/><path d="M22 18H2"/><path d="M6 12V9a2 2 0 0 1 2-2h3v5"/><path d="M11 9h7a4 4 0 0 1 4 4"/></svg>',
   patients: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg>',
   followups:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15.5 2 2 4-4"/></svg>',
+  gym:      '<svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>',
   analysis: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   whatsapp: '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>',
   tasks:    '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>',
@@ -1492,6 +1500,7 @@ function renderView(){
   else if(S.view === "pharmacy") renderPharmacy();
   else if(S.view === "patients") renderPatients();
   else if(S.view === "followups") renderFollowups();
+  else if(S.view === "gym") S.me.role === "doctor" ? renderGymClients() : renderHome();
   else if(S.view === "whatsapp") renderWhatsApp();
   else renderSettings();
 }
@@ -3879,12 +3888,13 @@ function renderSettings(){
                 ["clinic", "Clinic details", "Printed on every prescription, plus fees, WhatsApp and signature"],
                 ["services", "Services", "Nutrition, training plans and other services reception can offer, with prices"],
                 ["public", "Public page", "The clinic’s page for patients: timings, doctors, services, Giants Gym and social links"],
+                ["gym", "Giants Gym link", "Gym members’ consultation requests come to Gym clients"],
                 ["notif", "Notifications", "What the bell announces and who hears about it"],
                 ["look", "Appearance", "Light or dark, text size, animations and a compact layout"]];
   $("left").innerHTML = `<h2>Settings</h2><p class="muted" style="margin:.2rem 0 0;font-size:.92rem">Only you can see and change these.</p>
     <div class="setnav" role="group" aria-label="Settings sections">${tabs.map(([k, l, d]) => `<button class="setbtn" data-set="${k}" aria-pressed="${setTab === k}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>`;
   $("left").querySelectorAll("[data-set]").forEach(b => b.onclick = () => { setTab = b.dataset.set; renderSettings(); });
-  setTab === "staff" ? renderStaff() : setTab === "look" ? renderLookSettings() : setTab === "notif" ? renderNotifSettings() : setTab === "services" ? renderServiceSettings() : setTab === "public" ? renderPublicSettings() : renderClinicSettings();
+  setTab === "staff" ? renderStaff() : setTab === "look" ? renderLookSettings() : setTab === "notif" ? renderNotifSettings() : setTab === "services" ? renderServiceSettings() : setTab === "public" ? renderPublicSettings() : setTab === "gym" ? renderGymLinkSettings() : renderClinicSettings();
 }
 function renderLookSettings(){
   const groups = [

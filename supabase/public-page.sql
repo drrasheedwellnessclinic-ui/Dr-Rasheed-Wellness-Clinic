@@ -59,7 +59,11 @@ begin
     'services_text', to_jsonb(c) ->> 'public_services', 'map', to_jsonb(c) ->> 'public_map', 'review', to_jsonb(c) ->> 'public_review',
     'days', i -> 'days', 'shifts', i -> 'shifts',
     'gym_url', i ->> 'gym_url', 'show_gym', coalesce((i ->> 'show_gym')::boolean, true), 'instagram', i ->> 'instagram', 'facebook', i ->> 'facebook', 'tiktok', i ->> 'tiktok', 'youtube', i ->> 'youtube',
-    'services', svc, 'doctors', docs);
+    'services', svc, 'doctors', docs,
+    -- the website front: headline, why-us points, photos, video, booking, PMDC number
+    'site', jsonb_build_object('headline', i -> 'headline', 'subline', i -> 'subline', 'why', i -> 'why', 'photos', i -> 'photos',
+      'video', i -> 'video', 'show_video', coalesce((i ->> 'show_video')::boolean, true), 'show_visit', coalesce((i ->> 'show_visit')::boolean, true),
+      'reg_no', i -> 'reg_no'));
 end $$;
 revoke all on function public.public_clinic_page() from public;
 grant execute on function public.public_clinic_page() to anon, authenticated;
@@ -74,10 +78,27 @@ begin
       raise exception 'Links should start with https://';
     end if;
   end loop;
+  if jsonb_typeof(new.public_info -> 'photos') = 'array' and jsonb_array_length(new.public_info -> 'photos') > 16 then
+    raise exception 'Up to 16 photos';
+  end if;
   return new;
 end $$;
 drop trigger if exists clinic_settings_public_info on public.clinic_settings;
 create trigger clinic_settings_public_info before insert or update of public_info on public.clinic_settings
   for each row execute function public.guard_public_info();
+
+-- Photos and video for the website (Settings → Public page → Website photos)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('site-media', 'site-media', true, 26214400, array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists site_media_insert on storage.objects;
+drop policy if exists site_media_update on storage.objects;
+drop policy if exists site_media_delete on storage.objects;
+create policy site_media_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'site-media' and (storage.foldername(name))[1] = 'site' and public.my_role() = 'doctor');
+create policy site_media_update on storage.objects for update to authenticated
+  using (bucket_id = 'site-media' and (storage.foldername(name))[1] = 'site' and public.my_role() = 'doctor');
+create policy site_media_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'site-media' and (storage.foldername(name))[1] = 'site' and public.my_role() = 'doctor');
 
 -- Done. You should see "Success. No rows returned".

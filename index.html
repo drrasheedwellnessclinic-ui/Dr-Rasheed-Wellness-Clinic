@@ -35,21 +35,22 @@ if(L.motion==="off")d.dataset.motion="off";if(L.density==="compact")d.dataset.de
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="clinical-lists.js?v=202612261411"></script>
-<script src="qr.js?v=202612261411"></script>
-<script src="analysis.js?v=202612261411"></script>
-<script src="labs.js?v=202612261411"></script>
-<script src="staff.js?v=202612261411"></script>
-<script src="notify.js?v=202612261411"></script>
-<script src="fb.js?v=202612261411"></script>
-<script src="payments.js?v=202612261411"></script>
-<script src="services.js?v=202612261411"></script>
-<script src="doctors.js?v=202612261411"></script>
-<script src="publicpage.js?v=202612261411"></script>
-<script src="gymad.js?v=202612261411"></script>
-<script src="background.js?v=202612261411"></script>
-<script src="gymclients.js?v=202612261411"></script>
-<script src="backclose.js?v=202612261411"></script>
+<script src="clinical-lists.js?v=202612281533"></script>
+<script src="qr.js?v=202612281533"></script>
+<script src="analysis.js?v=202612281533"></script>
+<script src="labs.js?v=202612281533"></script>
+<script src="staff.js?v=202612281533"></script>
+<script src="notify.js?v=202612281533"></script>
+<script src="fb.js?v=202612281533"></script>
+<script src="payments.js?v=202612281533"></script>
+<script src="services.js?v=202612281533"></script>
+<script src="doctors.js?v=202612281533"></script>
+<script src="publicpage.js?v=202612281533"></script>
+<script src="webmedia.js?v=202612281533"></script>
+<script src="gymad.js?v=202612281533"></script>
+<script src="background.js?v=202612281533"></script>
+<script src="gymclients.js?v=202612281533"></script>
+<script src="backclose.js?v=202612281533"></script>
 <style>
 :root{
   --ink:#231f20; --ink-soft:#5f5c57; --line:#dcdcd3; --paper:#f6f6f2; --surface:#ffffff;
@@ -322,6 +323,22 @@ button.qitem{cursor:pointer}
 tr.bg-hit td{background:color-mix(in srgb,var(--red) 8%,transparent)}
 .bg-flag{display:inline-block;font-size:.72rem;font-weight:800;color:#fff;background:var(--red);border-radius:5px;padding:0 .35rem;margin-right:.2rem;vertical-align:1px}
 .bg-warn h2{color:var(--red);margin-top:0}
+.pub-why{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.5rem;margin-bottom:.5rem}
+@media (max-width:560px){.pub-why{grid-template-columns:1fr;gap:.3rem;padding-bottom:.4rem;border-bottom:1px dashed var(--line)}}
+.wm-list{list-style:none;margin:.6rem 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.8rem}
+.wm-list li{position:relative;display:grid;gap:.35rem}
+.wm-list img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.wm-top{position:absolute;top:6px;left:6px;font-size:.72rem;background:var(--lime);color:#231f20;border-radius:6px;padding:1px 7px}
+.wm-row{display:flex;flex-wrap:wrap;gap:.3rem}
+.wm-busy{opacity:.6;pointer-events:none}
+.wm-tips{margin:.4rem 0;font-size:.92rem}.wm-tips summary{cursor:pointer;font-weight:700}
+.wm-vid video{width:100%;max-width:420px;border-radius:12px;display:block;margin-bottom:.4rem;background:#000}
+.wm-chk{list-style:none;margin:.6rem 0;padding:0;display:grid;gap:.7rem;max-height:55vh;overflow:auto}
+.wm-chk li{display:grid;grid-template-columns:120px 1fr;gap:.7rem;align-items:start;border:1px solid var(--line);border-radius:12px;padding:.5rem;border-left:5px solid var(--line)}
+.wm-chk li.good{border-left-color:var(--green)}.wm-chk li.ok{border-left-color:var(--amber)}.wm-chk li.bad{border-left-color:var(--red)}
+.wm-chk img{width:120px;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+.wm-chk small{display:block;color:var(--ink-soft);margin:.2rem 0}
+.wm-v{display:block}.wm-chk li.bad .wm-v{color:var(--red)}
 .pub-card{display:flex;gap:.9rem;align-items:center;margin-top:.6rem}
 .pub-qr{flex:none;width:96px;height:96px;padding:6px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;transition:transform .15s,box-shadow .2s}
 .pub-qr:hover{transform:scale(1.04);box-shadow:0 6px 16px -8px rgba(0,0,0,.35)}

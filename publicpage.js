@@ -56,6 +56,19 @@ async function renderPublicSettings(){
     <div class="panel-head"><h2>Public page</h2><a class="btn ghost small" href="${esc(url)}" target="_blank" rel="noopener">Open the page ↗</a></div>
     <p class="muted" style="margin-top:0">What anyone sees at <b>${esc(url.replace(/^https?:\/\//, ""))}</b>. Clinic name, doctor, qualifications, address, phone and WhatsApp come from <b>Clinic details</b>. The feedback form (patient QR codes) links here after a patient sends feedback.</p>
 
+    <h3>The top of the page</h3>
+    <p class="muted" style="margin-top:0;font-size:.9rem">Leave empty to use the suggested wording. In Urdu the page always uses its own Urdu wording.</p>
+    <label for="pp-h1">Headline</label><input id="pp-h1" maxlength="70" value="${esc(I.headline || "")}" placeholder="Your family doctor, close to home" autocomplete="off">
+    <label for="pp-sub" style="margin-top:.5rem">Line under it</label><textarea id="pp-sub" maxlength="200" style="min-height:3rem" placeholder="General medicine, pain management and rehab. Daycare, pharmacy and lab tests under one roof.">${esc(I.subline || "")}</textarea>
+    <label class="tick" style="margin-top:.5rem"><input type="checkbox" id="pp-visit" ${I.show_visit === false ? "" : "checked"}> Show “Book a visit on WhatsApp” (patients choose a day, time and reason; WhatsApp opens with the message ready)</label>
+    <label for="pp-reg" style="margin-top:.5rem">PMDC registration no. <span class="muted" style="font-weight:400">(shown under “Why patients choose us”)</span></label>
+    <input id="pp-reg" maxlength="30" value="${esc(I.reg_no || "")}" placeholder="e.g. 12345-P" autocomplete="off">
+
+    <h3>Why patients choose us</h3>
+    <p class="muted" style="margin-top:0;font-size:.9rem">Three short points. Plain and factual works best: avoid words like “cure” or “guaranteed”.</p>
+    ${[0, 1, 2].map(i => { const w = (Array.isArray(I.why) ? I.why : [])[i] || {}; const ph = [["A qualified doctor, every visit", "You are seen by the doctor, with time to explain and ask questions."], ["Pain, rehab and everyday illness", "From fever and blood pressure to back and joint pain, with a plan you can follow at home."], ["Everything in one place", "Daycare drips and procedures, pharmacy and lab tests without running around."]][i];
+      return `<div class="pub-why"><input id="pp-w${i}t" maxlength="60" value="${esc(w.t || "")}" placeholder="${esc(ph[0])}" aria-label="Point ${i + 1}" autocomplete="off"><input id="pp-w${i}d" maxlength="140" value="${esc(w.d || "")}" placeholder="${esc(ph[1])}" aria-label="Point ${i + 1}, one line" autocomplete="off"></div>`; }).join("")}
+
     <h3>Timings</h3>
     <p class="muted" style="margin-top:0;font-size:.9rem">Used for the “Open now / Closed” sign at the top of the page.</p>
     <div class="pub-days" role="group" aria-label="Days open">${PUB_DAYS.map(([k, l]) => `<label class="tick pub-day"><input type="checkbox" data-pday="${k}" ${days.has(k) ? "checked" : ""}> ${l}</label>`).join("")}</div>
@@ -99,7 +112,9 @@ async function renderPublicSettings(){
       <div><label for="pp-yt">YouTube</label><input id="pp-yt" value="${esc(I.youtube || "")}" placeholder="https://youtube.com/@…" autocomplete="off" inputmode="url"></div>
     </div>
     <div class="actions"><button class="btn" id="ppSave">Save</button><a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">See the page</a></div>
-  </div>`;
+  </div>
+  ${wmPanelHtml()}`;
+  wireWebMedia(I);
   // live preview of the advert with what's ticked
   const drawGymPrev = () => {
     const keep = S.clinic.public_info;
@@ -123,10 +138,15 @@ async function renderPublicSettings(){
       else if(o || cl){ toast(`Fill both times for the ${n === 1 ? "first" : "second"} timing, or clear both`, true); return; }
     }
     const pdays = [...document.querySelectorAll("[data-pday]:checked")].map(x => +x.dataset.pday);
-    const info = {...I, days: pdays, shifts, show_prices: $("pp-prices").checked, show_doctors: $("pp-docs").checked,
+    const why = [0, 1, 2].map(i => ({t: val(`pp-w${i}t`), d: val(`pp-w${i}d`)})).filter(w => w.t);
+    const patch = {headline: val("pp-h1") || null, subline: val("pp-sub") || null, show_visit: $("pp-visit").checked, reg_no: val("pp-reg") || null, why: why.length ? why : null,
+      days: pdays, shifts, show_prices: $("pp-prices").checked, show_doctors: $("pp-docs").checked,
       show_gym: $("pp-showgym").checked, gym_ad: $("pp-gymad").checked, gym_ad_note: val("pp-gymnote") || null, gym_ad_parts: gymPartsPicked(),
       gym_url: links.gym_url || null, instagram: links.instagram || null, facebook: links.facebook || null, tiktok: links.tiktok || null, youtube: links.youtube || null};
-    const {error} = await sb.from("clinic_settings").update({public_info: info, public_hours: val("pp-hours") || null, public_about: val("pp-about") || null,
+    const e1 = await wmSave(patch);   // onto the newest saved details, so photos added meanwhile stay
+    if(e1){ fail(e1, "Couldn’t save"); return; }
+    const info = WM.info;
+    const {error} = await sb.from("clinic_settings").update({public_hours: val("pp-hours") || null, public_about: val("pp-about") || null,
       public_services: val("pp-svc") || null, public_map: links.map || null, public_review: links.review || null}).eq("id", c.id);
     if(error){ fail(error, "Couldn’t save"); return; }
     S.clinic = {...S.clinic, public_info: info};

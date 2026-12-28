@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /clinic
+Disallow: /
+Sitemap: https://drrasheedwellnessclinic.vercel.app/sitemap.xml

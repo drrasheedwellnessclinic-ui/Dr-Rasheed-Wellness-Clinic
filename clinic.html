@@ -14,6 +14,15 @@
 <title>Dr Rasheed Wellness Clinic · Feedback, timings, doctors & services</title>
 <meta name="description" content="Dr Rasheed Wellness Clinic: timings, call, WhatsApp, directions, doctors and services.">
 <meta name="theme-color" content="#231f20">
+<link rel="canonical" href="https://drrasheedwellnessclinic.vercel.app/clinic">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dr Rasheed Wellness Clinic">
+<meta property="og:title" content="Dr Rasheed Wellness Clinic">
+<meta property="og:description" content="Family doctor, pain management and rehab. Daycare, pharmacy and lab tests under one roof. Timings, directions and WhatsApp booking.">
+<meta property="og:url" content="https://drrasheedwellnessclinic.vercel.app/clinic">
+<meta property="og:image" content="https://drrasheedwellnessclinic.vercel.app/share-clinic.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -174,6 +183,90 @@ footer{text-align:center;color:var(--soft);font-size:.85rem;margin-top:20px}
 .nl > span:nth-child(2){flex:1;min-width:0}
 .nl-a{font-size:1.3rem;font-weight:700;color:var(--lime)}.nl.gymlink .nl-a{color:#ffd400}
 [dir="rtl"] .next-links{text-align:right}[dir="rtl"] .nl-a{transform:scaleX(-1)}
+/* ================= the new front: lime plate, the clinic's own photo, book on WhatsApp ================= */
+.bar{display:flex;align-items:center;gap:10px;max-width:1160px;margin:0 auto;padding:10px 16px}
+.bn{display:flex;align-items:center;gap:10px;text-decoration:none;margin-inline-end:auto;min-width:0}
+.bn img{height:40px;width:auto;display:block}
+.bar .lang,[dir="rtl"] .bar .lang{position:static;min-height:44px;min-width:58px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:700;cursor:pointer}
+.hero2{display:grid;background:var(--lime);color:var(--ink);overflow:hidden}
+.h-pic{position:relative;display:grid;place-items:center;min-height:220px;background:repeating-linear-gradient(45deg,rgba(0,0,0,.07) 0 2px,transparent 2px 13px),var(--lime)}
+.h-mark{width:150px;height:150px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 8px var(--ink),0 18px 40px rgba(0,0,0,.3);margin:26px 0 14px}
+.hero2.has-pic .h-pic{aspect-ratio:4/3;clip-path:polygon(0 0,100% 0,100% 90%,0 100%)}
+.hero2.has-pic .h-pic img,.h-pic video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.h-pic video{opacity:0;transition:opacity .5s}.h-pic video.on{opacity:1}
+.h-pause{position:absolute;inset-inline-start:12px;top:12px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center;cursor:pointer;z-index:2}.h-pause[hidden]{display:none}
+.h-tx{padding:12px 18px 26px;max-width:640px;width:100%;margin:0 auto}
+.hero2 h1{font-size:clamp(2.1rem,9.6vw,3.6rem);line-height:1.02;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.hero2 .h-sub{color:#2c2a06;font-weight:600;font-size:1.03rem;margin:12px 0 0;max-width:46ch}
+.hero2 .h-doc{margin:10px 0 0;font-size:.92rem;font-weight:700}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 26px;border:0;border-radius:14px;background:var(--ink);color:#fff;font:700 1.08rem "Atkinson Hyperlegible",system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.cta[hidden]{display:none}.cta:active{transform:scale(.98)}.cta svg{width:22px;height:22px}
+.hero2 .cta{width:100%;margin-top:18px}
+.hero2 .h-look{margin:8px 0 0;font-size:.88rem;text-align:center;color:#2c2a06}.hero2 .h-look[hidden]{display:none}
+.hero2 .now,.hero2 .now.closed{background:var(--ink);color:#8ef0b0;border:0;margin-top:14px;padding:7px 14px}.hero2 .now.closed{color:#ffb1a8}
+.hero2 .acts{margin:12px 0 0;gap:8px}
+.hero2 .act{background:rgba(0,0,0,.08);border:0;box-shadow:none;color:var(--ink)}
+.hero2 .act.wa{background:rgba(0,0,0,.08);color:var(--ink)}
+.hero2 .act svg{color:var(--ink)}
+.wrap{max-width:1160px}
+#info{display:grid;gap:14px;margin:18px 0 14px}#info .card{margin:0;min-width:0}
+.card h2{font-size:1.3rem}
+.why ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.why li{border-inline-start:4px solid var(--lime);padding-inline-start:14px}
+.why b{display:block;font-size:1.05rem}.why li span{color:var(--soft)}
+.reg{display:inline-block;margin-top:10px;font-size:.8rem;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--ink);color:var(--lime)}
+.two-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.two-b .copy{min-height:44px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+.pics{min-width:0}.pics h2{margin-bottom:10px}
+.pics ul{list-style:none;margin:0 -16px;padding:0 16px;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:16px;scrollbar-width:none}.pics ul::-webkit-scrollbar{display:none}
+.pics li{flex:none;width:80%;scroll-snap-align:start}.pics .n1 li{width:100%}
+.pics button{position:relative;display:block;width:100%;padding:0;border:0;border-radius:16px;overflow:hidden;background:var(--card);cursor:pointer}
+.pics img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.pics button span{position:absolute;inset-inline-start:10px;bottom:10px;padding:4px 11px;border-radius:9px;background:rgba(0,0,0,.75);color:#fff;font-weight:700;font-size:.86rem}
+.stick{position:fixed;inset:auto 0 0;z-index:30;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(246,246,242,.96) 35%)}.stick[hidden]{display:none}
+.stick .cta{width:100%;max-width:520px;margin:0 auto;background:var(--ink)}
+body:has(.stick:not([hidden])) footer{padding-bottom:84px}
+dialog{border:0;color:var(--ink);background:var(--card)}dialog::backdrop{background:rgba(0,0,0,.6)}
+#visit{width:min(460px,100%);max-width:none;margin:auto auto 0;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom))}
+#visit h2{font-size:1.6rem;margin:0}#visit p{margin:6px 0 0;color:var(--soft)}#visit h3{margin:16px 0 8px;font-size:.95rem}
+.v-ch{display:flex;flex-wrap:wrap;gap:8px}
+.v-ch button{flex:1 1 auto;min-height:46px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font:700 .93rem "Atkinson Hyperlegible",system-ui,sans-serif;cursor:pointer}
+.v-ch [aria-pressed="true"]{background:var(--lime);border-color:var(--ink)}
+#visit input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;background:var(--paper)}
+#visit .cta{margin-top:18px;width:100%;background:#25d366;color:#052e16}
+#visit .v-n2{font-size:.82rem;text-align:center}
+.v-x{position:absolute;top:12px;inset-inline-end:12px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.08);color:inherit;font-size:1.1rem;cursor:pointer}
+.view{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;background:#000;color:#fff;overflow:hidden}
+.v-row{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.v-row::-webkit-scrollbar{display:none}
+.v-row figure{flex:none;width:100%;margin:0;display:grid;place-content:center;scroll-snap-align:center;position:relative}
+.v-row img{max-width:100vw;max-height:88dvh;object-fit:contain}
+.v-row figcaption{position:absolute;left:0;right:0;bottom:18px;text-align:center;font-weight:700}
+.view .v-x{background:rgba(255,255,255,.15);color:#fff;z-index:2}
+.v-n{position:absolute;top:50%;width:48px;height:48px;margin-top:-24px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:1.8rem;line-height:1;cursor:pointer;z-index:2}.v-n.l{left:10px}.v-n.r{right:10px}
+@media (hover:none){.v-n{display:none}}
+[dir="rtl"] .hero2 h1{font-family:"Noto Nastaliq Urdu",serif;font-size:clamp(1.6rem,7.4vw,2.6rem);line-height:1.9}
+.waiting .hero2 .h-tx,.waiting .bar{opacity:0}.ready .h-tx{animation:rise .5s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+@media (min-width:900px){
+  .bar{padding:14px 24px}.wrap{padding:0 24px 40px}.stick{display:none}
+  .hero2{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);min-height:min(560px,70vh)}
+  .h-tx{grid-column:1;grid-row:1;align-self:center;margin:0;max-width:none;padding-block:40px;padding-inline:max(24px,calc((100vw - 1112px)/2)) 34px}
+  .h-pic,.hero2.has-pic .h-pic{grid-column:2;grid-row:1;aspect-ratio:auto;clip-path:none}
+  .h-mark{width:min(300px,22vw);height:min(300px,22vw);margin:0}
+  .hero2 h1{font-size:clamp(3rem,4.8vw,4.4rem)}
+  .hero2 .cta{width:auto;display:inline-flex;min-width:290px}.hero2 .h-look{text-align:start}.hero2 .acts{max-width:430px}
+  #info{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:28px 0 18px}#info > *{grid-column:1/-1}#info > .half{grid-column:auto}#info > .half.solo{grid-column:1/-1}
+  .why ul{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+  .pics ul{margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;overflow:visible}.pics li,.pics .n1 li{width:auto}
+  .pics .n1{grid-template-columns:1fr}.pics .n1 img{aspect-ratio:21/9}.pics .n2{grid-template-columns:1fr 1fr}.pics .n3{grid-template-columns:repeat(3,1fr)}
+  .pics .n5{grid-template-rows:repeat(2,clamp(150px,14vw,200px))}.pics .n5 li:first-child{grid-column:span 2;grid-row:span 2}
+  .pics .n5 li,.pics .n5 button{height:100%}.pics .n5 img{height:100%;aspect-ratio:auto}
+  .prices{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}.half .prices{grid-template-columns:1fr}
+  .fb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);grid-template-rows:auto 1fr;column-gap:48px;padding:28px}.fb #fbStep{grid-column:2;grid-row:1/3;min-width:0}.fb .prog{align-self:start}
+  .gym{display:block}.gym .gplans{grid-template-columns:1fr 1fr}
+  #visit{margin:auto;border-radius:22px}
+  main > .share{max-width:420px;margin-inline:auto}
+}
 /* ---- public page ---- */
 .now{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:5px 12px;border-radius:99px;font-size:.85rem;font-weight:700;background:rgba(222,233,51,.16);color:var(--lime);border:1px solid rgba(222,233,51,.5)}
 .now::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.8s infinite}
@@ -261,20 +354,26 @@ html,body{overflow-x:hidden}
   <p class="hello"><b id="introHi">Welcome</b><span>خوش آمدید</span></p>
   <span class="skip">Tap to skip</span>
 </div>
-<header class="hero"><div class="in">
-  <button class="lang" id="lang" type="button">اردو</button>
-  <img src="logo-on-dark.png" alt="Dr Rasheed Wellness Clinic" id="logo">
-  <h1 id="cName">Dr Rasheed Wellness Clinic</h1>
-  <p id="cDoc" class="skel">&nbsp;</p>
-  <span class="now" id="now"></span>
-</div></header>
-<main class="wrap">
-  <nav class="acts" aria-label="Contact the clinic">
+<header class="bar"><a class="bn" href="clinic"><img src="logo-print.png" alt="Dr Rasheed Wellness Clinic" width="95" height="40"></a>
+  <button class="lang" id="lang" type="button">اردو</button></header>
+<section class="hero2" id="hero">
+  <div class="h-pic" id="hPic"><img class="h-mark" src="icon-512.png" alt="" width="300" height="300"></div>
+  <div class="h-tx">
+    <h1 id="h1">Your family doctor, close to home</h1>
+    <p class="h-sub" id="hSub">General medicine, pain management and rehab. Daycare, pharmacy and lab tests under one roof.</p>
+    <p class="h-doc" id="cDoc"></p>
+    <button type="button" class="cta" id="book"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg><span data-t="book">Book a visit on WhatsApp</span></button>
+    <p class="h-look" id="hLook" data-t="bookSub">Choose a day and time. We’ll confirm on WhatsApp.</p>
+    <span class="now" id="now"></span>
+    <nav class="acts" aria-label="Contact the clinic">
     <a class="act" id="aCall" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span data-t="call">Call</span></a>
     <a class="act wa" id="aWa" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-3.4-.9-2.9-1.2-4.7-4.1-4.8-4.3-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.5-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg><span>WhatsApp</span></a>
     <a class="act" id="aMap" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span data-t="dir">Directions</span></a>
-  </nav>
-
+    </nav>
+  </div>
+</section>
+<main class="wrap">
+  <h1 id="cName" hidden>Dr Rasheed Wellness Clinic</h1>
   <div id="info"><section class="card"><p class="skel" data-t="loading">Loading…</p></section></div>
   <section class="card fb" id="fbCard" aria-labelledby="fbH">
     <h2 id="fbH" data-t="fbTitle">Tell us how we did</h2>
@@ -286,6 +385,10 @@ html,body{overflow-x:hidden}
   <canvas id="confetti" aria-hidden="true"></canvas>
   <input class="hp" id="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 </main>
+<div class="stick" id="stick" hidden><button type="button" class="cta" id="book2"><span data-t="book">Book a visit on WhatsApp</span></button></div>
+<dialog id="visit" aria-labelledby="vH"><button type="button" class="v-x" id="vX" aria-label="Close">✕</button><div id="vBody"></div></dialog>
+<dialog class="view" id="view" aria-label="Photos"><button type="button" class="v-x" id="viewX" aria-label="Close" style="top:14px;inset-inline-end:14px">✕</button>
+  <button type="button" class="v-n l" id="vPrev" aria-label="Previous">‹</button><button type="button" class="v-n r" id="vNext" aria-label="Next">›</button><div class="v-row" id="vRow"></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
 const SUPABASE_URL = "https://igaggkrsdhwczlcejkml.supabase.co";
@@ -305,7 +408,19 @@ const T = {
     gymWhy:"Every personal training and nutrition plan at Giants Gym is checked and approved by our doctor. Ideal after an injury, for back or joint pain, weight loss or getting fit safely.",
     gents:"Gents", ladies:"Ladies", gOpen:"Open now", gClosed:"Closed now", gTimings:"Timings", gPlans:"Plans & fees", gAddr:"Gym address", gSvc:"At the gym", withPT:"with personal trainer",
     month1:"1 month", monthsN:"{n} months", dayN:"{n} days", day1:"1 day", gBoth:"Gents & ladies",
-    offline:"Couldn't load the latest details. Check your internet."},
+    offline:"Couldn't load the latest details. Check your internet.",
+    h1:"Your family doctor, close to home", h1sub:"General medicine, pain management and rehab. Daycare, pharmacy and lab tests under one roof.",
+    book:"Book a visit on WhatsApp", bookSub:"Choose a day and time. We’ll confirm on WhatsApp.",
+    why:"Why patients choose us", w1:"A qualified doctor, every visit", w1t:"You are seen by the doctor, with time to explain and ask questions.",
+    w2:"Pain, rehab and everyday illness", w2t:"From fever and blood pressure to back and joint pain, with a plan you can follow at home.",
+    w3:"Everything in one place", w3t:"Daycare drips and procedures, pharmacy and lab tests without running around.",
+    findUs:"Find us", openMap:"Open in Google Maps", pics:"Inside the clinic", reg:"PMDC reg. {n}",
+    pc_reception:"Reception", pc_room:"Consultation room", pc_daycare:"Daycare", pc_pharmacy:"Pharmacy", pc_lab:"Lab", pc_outside:"Entrance", pc_waiting:"Waiting area", pc_team:"Our team", pc_other:"",
+    vidStop:"Pause video", vidPlay:"Play video",
+    vH:"Book a visit", vP:"Pick what suits you. WhatsApp opens with your message ready to send.", vDay:"Which day?", vTime:"What time?", vWhy:"What is it for? (optional)",
+    vName:"Your name (optional)", vToday:"Today", vTomorrow:"Tomorrow", vAny:"Any time", vSend:"Send on WhatsApp", vNote:"We reply during clinic timings. In an emergency, go to the nearest hospital.",
+    r_check:"Check-up", r_pain:"Pain", r_fever:"Fever / flu", r_bp:"BP / sugar", r_daycare:"Daycare / drip", r_lab:"Lab test", r_follow:"Follow-up",
+    vMsg:"Assalam-o-Alaikum. I’d like to book a visit at {c}.", vMsgDay:"Day: {d}", vMsgTime:"Time: {t}", vMsgWhy:"For: {r}", vMsgName:"Name: {n}"},
   ur: {call:"کال کریں", dir:"راستہ", share:"یہ صفحہ شیئر کریں", copied:"لنک کاپی ہو گیا", copy:"پتہ کاپی کریں", loading:"لوڈ ہو رہا ہے…", lang:"English",
     fbCta:"اپنی رائے یا شکایت بھیجیں", fbCtaSub:"سیدھا ڈاکٹر تک پہنچتی ہے۔ ایک منٹ سے کم۔",
     hours:"اوقات", address:"پتہ", about:"کلینک کے بارے میں", services:"سہولیات", doctors:"ہمارے ڈاکٹر", follow:"ہمیں فالو کریں",
@@ -317,7 +432,19 @@ const T = {
     gents:"مرد", ladies:"خواتین", gOpen:"ابھی کھلا ہے", gClosed:"ابھی بند ہے", gTimings:"اوقات", gPlans:"پلان اور فیس", gAddr:"جم کا پتہ", gSvc:"جم میں سہولیات", withPT:"پرسنل ٹرینر کے ساتھ",
     month1:"1 مہینہ", monthsN:"{n} مہینے", dayN:"{n} دن", day1:"1 دن", gBoth:"مرد و خواتین",
     gymP:"جائنٹس جم میں پرسنل ٹریننگ اور غذائی پلان ہمارے ڈاکٹر چیک کرتے ہیں۔ اوقات، فیس اور واٹس ایپ ان کے صفحے پر۔", gymGo:"جائنٹس جم دیکھیں",
-    offline:"تازہ معلومات لوڈ نہیں ہو سکیں۔ انٹرنیٹ چیک کریں۔"}
+    offline:"تازہ معلومات لوڈ نہیں ہو سکیں۔ انٹرنیٹ چیک کریں۔",
+    h1:"آپ کا فیملی ڈاکٹر، آپ کے قریب", h1sub:"جنرل میڈیسن، درد کا علاج اور بحالی۔ ڈے کیئر، فارمیسی اور لیب ٹیسٹ ایک ہی جگہ۔",
+    book:"واٹس ایپ پر وقت لیں", bookSub:"دن اور وقت چنیں۔ ہم واٹس ایپ پر تصدیق کریں گے۔",
+    why:"مریض ہمیں کیوں چنتے ہیں", w1:"ہر بار مستند ڈاکٹر", w1t:"آپ کو ڈاکٹر خود دیکھتے ہیں، سمجھانے اور سوال پوچھنے کا پورا وقت۔",
+    w2:"درد، بحالی اور روزمرہ بیماریاں", w2t:"بخار اور بلڈ پریشر سے لے کر کمر اور جوڑوں کے درد تک، ایسے پلان کے ساتھ جو گھر پر چل سکے۔",
+    w3:"سب کچھ ایک جگہ", w3t:"ڈے کیئر میں ڈرپ اور پروسیجر، فارمیسی اور لیب ٹیسٹ، بغیر بھاگ دوڑ کے۔",
+    findUs:"ہمیں تلاش کریں", openMap:"گوگل میپس میں کھولیں", pics:"کلینک کے اندر", reg:"پی ایم ڈی سی رجسٹریشن {n}",
+    pc_reception:"استقبالیہ", pc_room:"معائنہ کا کمرہ", pc_daycare:"ڈے کیئر", pc_pharmacy:"فارمیسی", pc_lab:"لیب", pc_outside:"داخلی راستہ", pc_waiting:"انتظار گاہ", pc_team:"ہماری ٹیم", pc_other:"",
+    vidStop:"ویڈیو روکیں", vidPlay:"ویڈیو چلائیں",
+    vH:"وقت لیں", vP:"جو مناسب ہو چنیں۔ واٹس ایپ آپ کے پیغام کے ساتھ کھلے گا۔", vDay:"کون سا دن؟", vTime:"کس وقت؟", vWhy:"کس لیے؟ (اختیاری)",
+    vName:"آپ کا نام (اختیاری)", vToday:"آج", vTomorrow:"کل", vAny:"کسی بھی وقت", vSend:"واٹس ایپ پر بھیجیں", vNote:"ہم کلینک کے اوقات میں جواب دیتے ہیں۔ ایمرجنسی میں قریبی ہسپتال جائیں۔",
+    r_check:"معائنہ", r_pain:"درد", r_fever:"بخار / فلو", r_bp:"بی پی / شوگر", r_daycare:"ڈے کیئر / ڈرپ", r_lab:"لیب ٹیسٹ", r_follow:"دوبارہ معائنہ",
+    vMsg:"السلام علیکم۔ میں {c} میں وقت لینا چاہتا/چاہتی ہوں۔", vMsgDay:"دن: {d}", vMsgTime:"وقت: {t}", vMsgWhy:"وجہ: {r}", vMsgName:"نام: {n}"}
 };
 const DAYS = {en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], ur: ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"]};
 const TF = {
@@ -511,8 +638,14 @@ function drawNow(){
 function draw(){
   if(!info) return;
   const c = info, sec = (title, body, cls = "") => body ? `<section class="card ${cls}"><h2><i></i>${esc(title)}</h2>${body}</section>` : "";
+  const site = c.site || {};
   $("cName").textContent = c.clinic_name || "Dr Rasheed Wellness Clinic";
-  $("cDoc").className = ""; $("cDoc").textContent = [c.doctor_name, c.qualifications].filter(Boolean).join(" · ");
+  $("cDoc").textContent = [c.doctor_name, c.qualifications].filter(Boolean).join(" · ");
+  const own = k => lang === "en" && String(site[k] || "").trim() ? String(site[k]).trim() : "";
+  $("h1").textContent = own("headline") || t("h1"); $("hSub").textContent = own("subline") || t("h1sub");
+  const wa0 = waNum(c.whatsapp || c.phone);
+  $("book").hidden = $("hLook").hidden = site.show_visit === false || !wa0;
+  drawHero(site);
   document.title = `${c.clinic_name || "Clinic"} · Timings, doctors & services`;
   drawNow();
   // timings
@@ -536,19 +669,116 @@ function draw(){
     + (extra.length ? `<ul class="svc" style="margin-top:${svc.length ? ".7rem" : "4px"}">${extra.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>` : "");
   const gym = safeUrl(c.gym_url);
   const soc = [["instagram", "Instagram"], ["facebook", "Facebook"], ["tiktok", "TikTok"], ["youtube", "YouTube"]].filter(([k]) => safeUrl(c[k]));
-  $("info").innerHTML = sec(t("hours"), hours)
-    + sec(t("doctors"), docHtml)
-    + sec(t("services"), svcHtml)
+  // your own points where written (English), the suggested ones for the rest
+  const why = Array.isArray(site.why) && lang === "en" ? site.why.filter(w => w && String(w.t || "").trim()).slice(0, 3) : [];
+  const whyList = ["w1", "w2", "w3"].map((k, i) => why[i] ? [why[i].t, why[i].d || ""] : [t(k), t(k + "t")]);
+  const map0 = safeUrl(c.map) || (c.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}` : "");
+  const half = (title, body) => sec(title, body, "half");
+  $("info").innerHTML = `<section class="card why"><h2><i></i>${esc(t("why"))}</h2><ul>${whyList.map(([a, b]) => `<li><b dir="auto">${esc(a)}</b><span dir="auto">${esc(b)}</span></li>`).join("")}</ul>${site.reg_no ? `<span class="reg">${esc(t("reg", {n: site.reg_no}))}</span>` : ""}</section>`
+    + half(t("hours"), hours)
+    + half(t("findUs"), c.address ? `<p dir="auto">${esc(c.address)}</p><div class="two-b"><button type="button" class="copy" id="copyAddr">${esc(t("copy"))}</button>${map0 ? `<a class="copy" href="${esc(map0)}" target="_blank" rel="noopener">${esc(t("openMap"))}</a>` : ""}</div>` : "")
+    + picsCard(site.photos)
+    + half(t("doctors"), docHtml)
+    + half(t("services"), svcHtml)
     + sec(t("about"), c.about ? `<p dir="auto">${esc(c.about)}</p>` : "")
-    + sec(t("address"), c.address ? `<p dir="auto">${esc(c.address)}</p><button type="button" class="copy" id="copyAddr">${esc(t("copy"))}</button>` : "")
     + gymCard(gym)
     + sec(t("follow"), soc.length ? `<div class="soc">${soc.map(([k, l]) => `<a href="${esc(safeUrl(c[k]))}" target="_blank" rel="noopener">${l}</a>`).join("")}</div>` : "");
+  $("info").querySelectorAll("[data-pic]").forEach(b => b.onclick = () => openPics(+b.dataset.pic));
+  fixHalves(); seo(c);
   if($("copyAddr")) $("copyAddr").onclick = e => { navigator.clipboard?.writeText(c.address).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1500); }); };
   const tel = String(c.phone || "").replace(/[^\d+]/g, ""), wa = waNum(c.whatsapp || c.phone);
   const map = safeUrl(c.map) || (c.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}` : "");
   const set = (id, href) => { const a = $(id); if(href){ a.href = href; a.removeAttribute("aria-disabled"); } else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } };
   set("aCall", tel ? "tel:" + tel : ""); set("aWa", wa ? `https://wa.me/${wa}` : ""); set("aMap", map);
   $("foot").textContent = `© ${new Date().getFullYear()} ${c.clinic_name || ""}`;
+}
+/* ---- the website front: photos, video, booking, photo viewer ---- */
+const MEDIA = SUPABASE_URL + "/storage/v1/object/public/site-media/";
+const mediaUrl = p => /^site\/[\w.\-\/]+$/.test(p || "") ? MEDIA + p : "";
+const picsOf = L => (Array.isArray(L) ? L : []).filter(x => x && mediaUrl(x.p));
+const wide = matchMedia("(min-width:900px)");
+const noMove = () => matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData;
+function drawHero(site){
+  const P = picsOf(site.photos), vid = site.show_video !== false && mediaUrl(site.video?.p) && !noMove() ? site.video : null;
+  const k = vid ? "v:" + vid.p : P[0] ? "p:" + P[0].p : "logo"; if(drawHero.was === k) return; drawHero.was = k;
+  const box = $("hPic"); $("hero").classList.toggle("has-pic", k !== "logo");
+  if(k === "logo"){ box.innerHTML = `<img class="h-mark" src="icon-512.png" alt="" width="300" height="300">`; return; }
+  const still = vid && mediaUrl(vid.poster) ? mediaUrl(vid.poster) : P[0] ? mediaUrl(P[0].p) : "";
+  box.innerHTML = (still ? `<img src="${esc(still)}" alt="${esc(t("pics"))}" fetchpriority="high">` : "") ;
+  if(!vid) return;
+  const v = document.createElement("video"); v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true"); v.preload = "metadata";
+  v.src = mediaUrl(vid.p); box.appendChild(v);
+  const b = document.createElement("button"); b.type = "button"; b.className = "h-pause"; b.hidden = true; b.setAttribute("aria-label", t("vidStop"));
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+  box.appendChild(b);
+  v.addEventListener("playing", () => { v.classList.add("on"); b.hidden = false; });
+  b.onclick = () => { if(v.paused){ v.play(); b.setAttribute("aria-label", t("vidStop")); b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'; } else { v.pause(); b.setAttribute("aria-label", t("vidPlay")); b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'; } };
+  v.play().catch(() => {});
+}
+const cap = k => k && k !== "other" && T.en["pc_" + k] ? t("pc_" + k) : "";
+function picsCard(L){
+  const P = picsOf(L); if(!P.length) return "";
+  return `<section class="pics"><h2>${esc(t("pics"))}</h2><ul class="n${Math.min(P.length, 5)}">${P.map((x, i) => `<li><button type="button" data-pic="${i}" aria-label="${esc(cap(x.k) || t("pics"))}"><img src="${esc(mediaUrl(x.s || x.p))}" alt="${esc(cap(x.k) || t("pics"))}" loading="lazy" width="${x.w || 800}" height="${x.h || 600}">${cap(x.k) ? `<span>${esc(cap(x.k))}</span>` : ""}</button></li>`).join("")}</ul></section>`;
+}
+function openPics(i){
+  const P = picsOf(info?.site?.photos); if(!P.length) return;
+  const d = $("view"), row = $("vRow");
+  row.innerHTML = P.map(x => `<figure><img src="${esc(mediaUrl(x.p))}" alt="${esc(cap(x.k) || t("pics"))}"><figcaption>${esc(cap(x.k))}</figcaption></figure>`).join("");
+  d.showModal(); requestAnimationFrame(() => { row.scrollLeft = i * row.clientWidth; });
+  const go = n => row.scrollBy({left: n * row.clientWidth, behavior: "smooth"});
+  $("vPrev").onclick = () => go(lang === "ur" ? 1 : -1); $("vNext").onclick = () => go(lang === "ur" ? -1 : 1); $("viewX").onclick = () => d.close();
+  d.onkeydown = e => { if(e.key === "ArrowLeft") go(-1); if(e.key === "ArrowRight") go(1); };
+}
+// on computers two cards share a row; a card left on its own takes the whole row
+function fixHalves(){
+  const kids = [...$("info").children]; let run = [];
+  const flush = () => { if(run.length % 2) run[run.length - 1].classList.add("solo"); run = []; };
+  kids.forEach(k => { k.classList.remove("solo"); if(k.classList.contains("half")) run.push(k); else flush(); }); flush();
+}
+// Book a visit: day, time, what for; then WhatsApp opens with the message written
+const VB = {day: null, time: null, why: null};
+function openVisit(){
+  const c = info || {}, wa = waNum(c.whatsapp || c.phone); if(!wa) return;
+  const days = Array.isArray(c.days) && c.days.length ? c.days.map(Number) : [0, 1, 2, 3, 4, 5, 6], {d} = nowPK();
+  const opts = []; for(let k = 0; k < 8 && opts.length < 4; k++){ const dd = (d + k) % 7; if(days.includes(dd)) opts.push([k, k === 0 ? t("vToday") : k === 1 ? t("vTomorrow") : DAYS[lang][dd]]); }
+  const sh = validShifts(), times = sh.length ? sh.map((x, i) => `${sh.length === 2 ? t(i ? "evening" : "morning") : t("timing")} (${fmtT(x[0])}–${fmtT(x[1])})`) : [];
+  times.push(t("vAny"));
+  if(VB.day == null || !opts.some(o => o[1] === VB.day)) VB.day = opts[0]?.[1] || null;
+  if(!times.includes(VB.time)) VB.time = times[times.length - 1];
+  const why = ["r_check", "r_pain", "r_fever", "r_bp", "r_daycare", "r_lab", "r_follow"];
+  const ch = (name, list, cur) => `<div class="v-ch" data-g="${name}">${list.map(x => `<button type="button" aria-pressed="${x === cur}">${esc(x)}</button>`).join("")}</div>`;
+  $("vBody").innerHTML = `<h2 id="vH">${esc(t("vH"))}</h2><p>${esc(t("vP"))}</p>
+    ${opts.length ? `<h3>${esc(t("vDay"))}</h3>${ch("day", opts.map(o => o[1]), VB.day)}` : ""}
+    <h3>${esc(t("vTime"))}</h3>${ch("time", times, VB.time)}
+    <h3>${esc(t("vWhy"))}</h3>${ch("why", why.map(k => t(k)), VB.why)}
+    <h3><label for="vName">${esc(t("vName"))}</label></h3><input id="vName" autocomplete="name" maxlength="60">
+    <a class="cta" id="vGo" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>${esc(t("vSend"))}</a>
+    <p class="v-n2">${esc(t("vNote"))}</p>`;
+  const link = () => { const name = $("vName").value.trim();
+    const msg = [t("vMsg", {c: c.clinic_name || "the clinic"}), VB.day ? t("vMsgDay", {d: VB.day}) : "", VB.time ? t("vMsgTime", {t: VB.time}) : "", VB.why ? t("vMsgWhy", {r: VB.why}) : "", name ? t("vMsgName", {n: name}) : ""].filter(Boolean).join("\n");
+    $("vGo").href = `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`; };
+  $("vBody").querySelectorAll(".v-ch").forEach(g => g.addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return;
+    const k = g.dataset.g, v = b.textContent; VB[k] = k === "why" && VB.why === v ? null : v;
+    g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.textContent === VB[k]))); link(); }));
+  $("vName").oninput = link; link();
+  $("vGo").addEventListener("click", () => setTimeout(() => $("visit").close(), 300));
+  $("visit").showModal();
+}
+$("vX").onclick = () => $("visit").close();
+$("visit").addEventListener("click", e => { if(e.target === $("visit")) $("visit").close(); });
+$("book").onclick = $("book2").onclick = openVisit;
+// the "Book" bar at the bottom of phones, once the big button has scrolled away
+if("IntersectionObserver" in window) new IntersectionObserver(([e]) => { $("stick").hidden = e.isIntersecting || $("book").hidden || wide.matches; }).observe($("book"));
+// what Google reads: the clinic as a medical business
+function seo(c){
+  const ld = {"@context": "https://schema.org", "@type": "MedicalClinic", name: c.clinic_name || "Dr Rasheed Wellness Clinic", url: location.origin + location.pathname,
+    image: location.origin + location.pathname.replace(/[^/]*$/, "") + "share-clinic.jpg", telephone: c.phone || undefined, address: c.address || undefined,
+    medicalSpecialty: ["PrimaryCare", "PainMedicine"], hasMap: safeUrl(c.map) || undefined};
+  const sh = validShifts(), days = Array.isArray(c.days) ? c.days.map(Number) : [];
+  if(sh.length && days.length) ld.openingHoursSpecification = sh.map(x => ({"@type": "OpeningHoursSpecification", dayOfWeek: days.map(k => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][k]), opens: x[0], closes: x[1]}));
+  let el = document.getElementById("ld"); if(!el){ el = document.createElement("script"); el.type = "application/ld+json"; el.id = "ld"; document.head.appendChild(el); }
+  el.textContent = JSON.stringify(ld);
+  const md = document.querySelector('meta[name="description"]'); if(md && c.clinic_name) md.content = `${c.clinic_name}: ${t("h1sub")}`;
 }
 /* ---- Giants Gym: details read live from the gym app (like the gym's page shows the clinic) ---- */
 const GYM_SRC = {url: "https://jvqrkimwvlfqkeopsdbl.supabase.co", key: "sb_publishable_-nqMsILciKpT58sdfOhF4Q_x8PkKGyu"};
